@@ -1,1911 +1,893 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Findia - Financial Independence Retirement Calculator</title>
-    <link rel="stylesheet" href="styles.css">
-    <style>
-body {
-    font-family: Arial, sans-serif;
-    margin: 0;
-    padding: 0;
-    background: #f4f4f4;
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Findia Retirement Calculator</title>
+<meta name="description" content="India retirement calculator: Monte Carlo and historical Nifty simulations, Indian tax rules, bucket and guardrail withdrawal strategies.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f3f5f4; --card:#ffffff; --text:#1d2421; --muted:#5f6b66; --line:#dfe5e2;
+  --brand:#2E865F; --brand-2:#1f6e4c; --brand-soft:#e5f3ec; --accent:#007BFF;
+  --good:#2E865F; --warn:#c98a00; --bad:#c0392b; --input:#fbfcfb;
+  --band1:rgba(46,134,95,.16); --band2:rgba(46,134,95,.32);
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04);
 }
-
-.radio-group {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111614; --card:#1a201d; --text:#e6ece9; --muted:#9aa8a1; --line:#2c3531;
+    --brand:#4cb886; --brand-2:#6fd0a2; --brand-soft:#1f2f28; --accent:#4c9dff;
+    --good:#4cb886; --warn:#e0a92e; --bad:#e8675a; --input:#141a17;
+    --band1:rgba(76,184,134,.16); --band2:rgba(76,184,134,.32); --shadow:none;
+  }
 }
-
-.radio-label {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 14px;
-    font-weight: bold;
-    padding: 10px;
-    border: 2px solid #ccc;
-    border-radius: 5px;
-    cursor: pointer;
-    transition: all 0.3s;
+:root[data-theme="dark"]{
+  --bg:#111614; --card:#1a201d; --text:#e6ece9; --muted:#9aa8a1; --line:#2c3531;
+  --brand:#4cb886; --brand-2:#6fd0a2; --brand-soft:#1f2f28; --accent:#4c9dff;
+  --good:#4cb886; --warn:#e0a92e; --bad:#e8675a; --input:#141a17;
+  --band1:rgba(76,184,134,.16); --band2:rgba(76,184,134,.32); --shadow:none;
 }
-
-.radio-label input {
-    display: none;
-}
-
-.radio-label span {
-    flex-grow: 1;
-    text-align: center;
-}
-
-.radio-label:hover, 
-.radio-label input:checked + span {
-    background: #2E865F;
-    color: white;
-    border-color: #444;
-}
-
-/* Centered Layout with Max Width */
-.container {
-    max-width: 800px;
-    margin: auto;
-    padding: 20px;
-}
-
-/* Sticky Header */
-.sticky-header {
-    background: #222;
-    color: white;
-    text-align: center;
-    padding: 10px;
-    position: sticky;
-    top: 0;
-}
-
-/* ===== Panels (Consistent Design) ===== */
-.panel {
-    background: white;
-    padding: 15px;
-    margin-bottom: 10px;
-    border-radius: 5px;
-    box-shadow: 0 0 5px #aaa;
-}
-
-/* ===== Input Fields ===== */
-.input-group {
-    display: flex;
-    flex-direction: column;
-    margin-bottom: 10px;
-}
-
-.input-group label {
-    font-weight: bold;
-    margin-bottom: 5px;
-}
-
-.input-group input, .input-group select {
-    padding: 8px;
-    font-size: 16px;
-    width: 100%;
-}
-
-.input-group input[type="range"] {
-    width: 100%;
-}
-
-.chart-container {
-    width: 100%; /* Make it fit within the panel */
-    height: 300px; /* Set a fixed height for mobile */
-    overflow-x: auto; /* Allow scrolling if needed */
-    display: flex;
-    justify-content: center;
-}
-
-/* ===== Tabs Styling ===== */
-.tabs {
-    display: flex;
-    width: 100%;
-}
-
-.tab-button {
-    flex: 1;
-    padding: 10px;
-    cursor: pointer;
-    background: lightgray;
-    border: none;
-}
-
-.tab-button.active {
-    background: #444;
-    color: white;
-}
-
-.tab-content {
-    display: none;
-    padding: 15px;
-    border: 1px solid #ccc;
-    background: white;
-}
-
-.tab-content.active {
-    display: block;
-}
-
-/* ===== Tables (Responsive + Consistent Styling) ===== */
-.responsive-table {
-    width: 100%;
-    overflow-x: auto;
-}
-
-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-th, td {
-    padding: 10px;
-    border: 1px solid #ddd;
-    text-align: center;
-}
-
-th {
-    background: #007BFF;
-    color: white;
-}
-
-/* ===== Input Boxes for Tables ===== */
-.input-box, .editable-box {
-    width: 80%;
-    padding: 5px;
-    text-align: center;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-}
-
-/* ===== Buttons (Mobile-Friendly) ===== */
-button {
-    padding: 10px 20px;
-    font-size: 15px;
-    font-weight: bold;
-    margin: 10px auto;
-    display: block;
-    background: #007BFF;
-    color: white;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-}
-
-button:hover {
-    background: #0056b3;
-}
-
-
-/* ===== Mobile Responsiveness ===== */
-@media (max-width: 600px) {
-    th, td {
-        padding: 8px;
-        font-size: 14px;
-    }
-
-    table {
-        font-size: 14px;
-    }
-
-    .input-box, .editable-box {
-        width: 90%;
-        font-size: 14px;
-    }
-
-    .panel {
-        padding: 10px;
-    }
-}
-
-/* ===== Desktop Optimization ===== */
-@media (min-width: 768px) {
-    .container {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 20px;
-    }
-
-    .panel {
-        flex: 1 1 calc(50% - 20px);
-    }
-
-    .responsive-table {
-        text-align: center;
-    }
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.5}
+a{color:var(--accent)}
+.topbar{background:#222;color:#fff;text-align:center;padding:8px 16px;font-size:13px;position:sticky;top:0;z-index:20}
+.topbar a{color:#ff5c5c;font-weight:700}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+.hero{padding:18px 0 6px}
+.hero h1{margin:0 0 4px;font-size:clamp(22px,4vw,30px)}
+.hero p{margin:0;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;box-shadow:var(--shadow)}
+.card h2{font-size:17px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h2 .num{background:var(--brand);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.card h3{font-size:16px;margin:0 0 8px}
+.field{display:flex;flex-direction:column;margin-bottom:10px}
+.field label{font-weight:600;font-size:13.5px;margin-bottom:3px}
+.field .hint{font-size:12px;color:var(--muted);margin-top:2px}
+.field .words{font-size:12px;color:var(--brand);font-weight:600;margin-top:2px;min-height:16px}
+input[type=number],input[type=text],select{padding:8px 10px;font-size:15px;border:1px solid var(--line);border-radius:6px;background:var(--input);color:var(--text);width:100%}
+input[type=range]{width:100%;accent-color:var(--brand)}
+input:focus,select:focus{outline:2px solid var(--brand);outline-offset:0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1.4fr 1fr .8fr;gap:8px}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:6px 0}
+.check input{margin-top:3px;accent-color:var(--brand)}
+.choices{display:flex;flex-direction:column;gap:8px}
+.choice{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--line);border-radius:8px;padding:10px;cursor:pointer;transition:border-color .15s,background .15s}
+.choice input{margin-top:4px;accent-color:var(--brand)}
+.choice b{display:block;font-size:14px}
+.choice span{font-size:12.5px;color:var(--muted)}
+.choice:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
+.cond{display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.cond.show{display:block}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.btn{padding:10px 18px;font-size:15px;font-weight:700;border:none;border-radius:7px;cursor:pointer;background:var(--accent);color:#fff}
+.btn:hover{filter:brightness(.93)}
+.btn.small{padding:6px 10px;font-size:12.5px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn.green{background:var(--brand)}
+.runbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center;margin:18px 0}
+.runbar .btn.big{font-size:17px;padding:14px 34px;min-width:260px}
+#status{text-align:center;font-weight:600;color:var(--brand);min-height:22px}
+.results{display:none}
+.results.show{display:block}
+.verdict{border-radius:10px;padding:16px 18px;margin-bottom:14px;border-left:6px solid var(--good);background:var(--card);box-shadow:var(--shadow)}
+.verdict.warn{border-color:var(--warn)} .verdict.bad{border-color:var(--bad)}
+.verdict h2{margin:0 0 4px;font-size:20px}
+.verdict p{margin:0;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi .k{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.kpi .v{font-size:22px;font-weight:800;margin-top:2px}
+.kpi .s{font-size:12px;color:var(--muted)}
+.chartbox{position:relative;height:320px}
+.tablewrap{width:100%;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{background:var(--brand);color:#fff;font-weight:600;position:sticky;top:0}
+td:first-child,th:first-child{text-align:left}
+tr.fail td{color:var(--bad);font-weight:600}
+#cfTable td:first-child,#cfTable th:first-child{position:sticky;left:0;background:var(--card);z-index:1}
+#cfTable th:first-child{background:var(--brand)}
+.cfwrap{max-height:520px;overflow:auto}
+.pill{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;font-weight:700}
+.pill.good{background:var(--brand-soft);color:var(--good)} .pill.bad{background:rgba(192,57,43,.12);color:var(--bad)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.toolbar select{width:auto}
+.note{font-size:13px;color:var(--muted)}
+details.method{margin-top:14px}
+details.method summary{cursor:pointer;font-weight:700;font-size:15px}
+details.method li{margin-bottom:6px}
+.mt{margin-top:14px}
+footer{color:var(--muted);font-size:12.5px;text-align:center;padding:24px 16px 40px}
+@media (max-width:600px){
+  .wrap{padding:12px}
+  .row3{grid-template-columns:1fr 1fr}
+  .row3 .gname{grid-column:1 / -1}
+  .chartbox{height:260px}
+  .kpi .v{font-size:19px}
 }
 </style>
-
 </head>
 <body>
 
-    <!-- ✅ Sticky YouTube Subscribe Section -->
-<header class="sticky-header">
-  <p>📺 Check out our YouTube Channel for more insights!
-    <a href="https://www.youtube.com/channel/UClQFU3EiP6DoEq0ylb16fwg" 
-       target="_blank" 
-       style="color: red;">
-      Subscribe Now
-    </a> for questions please email findiafindiafindia gmail 
-  </p>
+<header class="topbar">
+  📺 More insights on our YouTube channel —
+  <a href="https://www.youtube.com/channel/UClQFU3EiP6DoEq0ylb16fwg" target="_blank" rel="noopener">Subscribe Now</a>
+  · Questions: findiafindiafindia@gmail.com
 </header>
-<section class="panel">
-  <div style="text-align: center;">
-    <label>INDIA Retirement Calculator - Find out how long corpus will last? Monte Carlo or Historical Nifty Data</label>
-  </div>
-</section>
 
-    <div class="container">
-
-        <!-- ✅ Personal Details -->
-        <section class="panel">
-            <h2>Personal Details</h2>
-            <div class="input-group">
-                <label>Current Age:</label>
-                <input type="number" id="inputAge" value="45">
-            </div>
-            <div class="input-group">
-                <label>Current Annual Expense (₹):</label>
-                <input type="number" id="annualexpense" value="1200000">
-            </div>
-            <div class="input-group">
-                <label>Retirement Corpus (₹):</label>
-                <input type="number" id="inputTotalCorpus" value="40000000">
-            </div>
-        </section>
-
-        <!-- ✅ Monte Carlo Inputs with Sliders -->
-        <section class="panel">
-            <h2>Monte Carlo Mean Inputs (Leave default if confused)</h2>
-            <div class="input-group">
-                <label>Inflation Mean:</label>
-                <input type="number" id="inflationMean" value="7">
-                <input type="range" id="inflationMeanSlider" min="0" max="12">
-            </div>
-            <div class="input-group">
-                <label>Equity Return Mean:</label>
-                <input type="number" id="equityMean" value="10">
-                <input type="range" id="equityMeanSlider" min="-5" max="35">
-            </div>
-            <div class="input-group">
-                <label>Debt Return Mean:</label>
-                <input type="number" id="debtMean" value="6">
-                <input type="range" id="debtMeanSlider" min="0" max="15">
-            </div>
-        </section>
-
-        <!-- ✅ Standard Deviation Inputs -->
-        <section class="panel">
-            <h2>Monte Carlo Standard Deviation Inputs (Leave default if confused)</h2>
-            <div class="input-group">
-				<label>Inflation Std Dev:</label>
-                <input type="number" id="inflationStdDev" value="2">
-                <input type="range" id="inflationSDSlider" min="0" max="12">
-            </div>
-            <div class="input-group">
-                <label>Equity Return Std Dev:</label>
-                <input type="number" id="equityStdDev" value="15">
-                <input type="range" id="equitySDSlider" min="0" max="40">
-            </div>
-            <div class="input-group">
-                <label>Debt Return Std Dev:</label>
-                <input type="number" id="debtStdDev" value="2">
-                <input type="range" id="debtSDSlider" min="0" max="12">
-            </div>
-        </section>
-
-        <!-- ✅ Tax Strategies -->
-        <section class="panel">
-            <h2>Tax Strategies (Leave default if confused)</h2>
-            <div class="input-group">
-                <label>Debt Tax:</label>
-          <select id="Fixed/Debt Taxation">
-            <option value="per15">15% Fixed Asset Tax (FIRE)</option>
-            <option value="per10">10% Fixed Asset Tax (FIRE)</option>
-            <option value="per20">20% Fixed Asset Tax (FIRE/FAT)</option>
-            <option value="per0">0% Fixed Asset Tax (Lean/FIRE)</option>
-          </select>
-            </div>
-            <div class="input-group">
-                <label>Equity Tax:</label>
-          <select id="LTCG Taxation">
-		  <option value="ltcgper15">15% Long Term Capital Gain (LTCG) Taxes</option>
-		  <option value="ltcgper0">0% LTCG (To check for tax impact)</option>
-		  <option value="ltcgperstrat">LTCG as per strategy (present 12.5%, 2.5% increment every 3 years till 30% max)</option>		
-          </select>
-            </div>
-        </section>
-	        <section class="panel">
-			<h2>Choose Simulation Parameters</h2>
-            <div class="input-group">
-                <label>Number of Simulations:</label>
-                <input type="number" id="inputNumSimulations" value="1">
-            </div>
-            <div class="input-group">
-                <label>Initial Equity Proportion (%): Confused? 60% EQ is ideal for retirement</label>
-                <input type="number" id="equityProportion" value="60">
-            </div>
-        </section>
-        <!-- ✅ Simulation Type Selection -->
-<section class="panel">
-    <h2>Choose Simulation Method</h2>
-    <div class="radio-group">
-        <label class="radio-label">
-            <input type="radio" name="simulationType" value="Montecarlo" checked>
-            <span>Monte Carlo for Simulations</span>
-        </label>
-        <label class="radio-label">
-            <input type="radio" name="simulationType" value="Historical">
-            <span>Historical India NIFTY Data (Jan 2000 - Dec 2023)</span>
-        </label>
-    </div>
-</section>
-		
-		<section class="panel">
-		<div id="processingStatus" style="text-align:center; font-weight:bold; font-size:18px; color:green; margin:10px;"></div>
-<div style="display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 20px;">
-    <button onclick="runSimulationBucket(1)" style="width: 100%; max-width: 400px; padding: 15px; font-size: 16px; font-weight: bold; text-align: center; border: none; border-radius: 5px; background-color: #007bff; color: white; cursor: pointer;">Click to Run Static SWR Simulation</button>    
-    <button onclick="runSimulationBucket(0)" style="width: 100%; max-width: 400px; padding: 15px; font-size: 16px; font-weight: bold; text-align: center; border: none; border-radius: 5px; background-color: #28a745; color: white; cursor: pointer;">Click to Run Bucket Simulation</button>
-	 </section>
-	
-	<div id="results"></div>	
-	<!-- Table Panel -->
-<section class="panel">
-    <h5>Example Cash Flow Statement (Only appears if Num of simulation is set to one)</h5>
-    <div class="responsive-table">
-        <table id="simulationTable">
-            <thead>
-                <tr>
-                    <th>Equity Corpus</th>
-                    <th>Equity Withdrawal</th>
-                    <th>Tax Adjusted Withdrawal</th>
-                    <th>Rebalance</th>
-                    <th>...</th>
-                </tr>
-            </thead>
-            <tbody id="CashFlowStatement"></tbody>
-        </table>
-    </div>
-</section>
-<!-- Real Rate of Return Analysis -->
-<div class="panel">
-    <h3>Real Rate of Return Analysis - For reference</h3>
-    <div class="responsive-table">
-        <table>
-            <tr>
-                <th>Real Rate of Return</th>
-                <th>Corpus lasts till age</th>
-            </tr>
-            <tr>
-                <td>1%</td>
-                <td><input type="text" id="rrrone" class="input-box" disabled></td>
-            </tr>
-            <tr>
-                <td>0%</td>
-                <td><input type="text" id="rrrzero" class="input-box" disabled></td>
-            </tr>
-            <tr>
-                <td>-1.5%</td>
-                <td><input type="text" id="rrrminus15" class="input-box" disabled></td>
-            </tr>
-            <tr>
-                <td>-2.0%</td>
-                <td><input type="text" id="rrrtwo" class="input-box" disabled></td>
-            </tr>
-        </table>
-    </div>
-</div>
-<section class="panel">
-<h3>Your retirement confidence graph, also scroll below to see the table and the failure analysis</h3>
-	<div class="chart-container">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <canvas id="myChart"></canvas>
-  </div>
+<main class="wrap">
+  <section class="hero">
+    <h1>Findia — India Retirement Calculator</h1>
+    <p>How long will your corpus last? Thousands of Monte Carlo or historical-Nifty simulations, Indian tax rules, and three withdrawal strategies. Defaults are sensible — change only what you know.</p>
   </section>
-<!-- Monte Carlo Confidence Table (Fixed) -->
-<div class="panel">
-    <h3 id="MonteConf">The Results are OUT !</h3>
-    <div class="responsive-table">
-        <table>
-            <tr>
-                <th>Retirement Confidence</th>
-                <th>Corpus lasts till age</th>
-            </tr>
-            <tr>
-                <td>65% Confidence</td>
-                <td><input type="text" id="conf65" class="editable-box" disabled></td>
-            </tr>
-            <tr>
-                <td>75% Confidence</td>
-                <td><input type="text" id="conf75" class="editable-box" disabled></td>
-            </tr>
-            <tr>
-                <td>80% Confidence</td>
-                <td><input type="text" id="conf80" class="editable-box" disabled></td>
-            </tr>
-            <tr>
-                <td>90% Confidence</td>
-                <td><input type="text" id="conf90" class="editable-box" disabled></td>
-            </tr>
-        </table>
+
+  <div class="grid mt">
+    <!-- 1. Basics -->
+    <section class="card">
+      <h2><span class="num">1</span>You &amp; your money</h2>
+      <div class="row2">
+        <div class="field"><label for="age">Current age</label><input type="number" id="age" min="18" max="95"></div>
+        <div class="field"><label for="planAge">Plan until age</label><input type="number" id="planAge" min="50" max="105"><div class="hint">Success = money lasts till this age</div></div>
+      </div>
+      <div class="field"><label for="corpus">Retirement corpus (₹)</label><input type="number" id="corpus" step="100000"><div class="words" data-for="corpus"></div></div>
+      <div class="field"><label for="expense">Current annual living expense (₹)</label><input type="number" id="expense" step="10000"><div class="words" data-for="expense"></div><div class="hint">In today's money, excluding healthcare & one-time goals entered below.</div></div>
+      <div class="field"><label for="eqGainPct">Unrealised gain already in your equity (%)</label><input type="number" id="eqGainPct" min="0" max="95"><div class="hint">E.g. 40 if ₹1 of today's equity value was bought for ₹0.60. Affects capital-gains tax.</div></div>
+    </section>
+
+    <!-- 2. Expenses -->
+    <section class="card">
+      <h2><span class="num">2</span>Expenses over time</h2>
+      <div class="row2">
+        <div class="field"><label for="health">Healthcare / insurance (₹/yr)</label><input type="number" id="health" step="5000"><div class="words" data-for="health"></div></div>
+        <div class="field"><label for="healthInfl">Medical inflation (%)</label><input type="number" id="healthInfl" step="0.5"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="lateAge">From age</label><input type="number" id="lateAge"></div>
+        <div class="field"><label for="latePct">Change lifestyle spend by (%)</label><input type="number" id="latePct" step="5"><div class="hint">−20 = spend 20% less (slow-go years)</div></div>
+      </div>
+      <label style="font-weight:600;font-size:13.5px">One-time goals (today's ₹, at age)</label>
+      <div class="row3 mt" style="margin-top:4px"><input class="gname" type="text" id="g1n" placeholder="e.g. Child's wedding"><input type="number" id="g1a" placeholder="Amount"><input type="number" id="g1age" placeholder="Age"></div>
+      <div class="row3" style="margin-top:6px"><input class="gname" type="text" id="g2n" placeholder="e.g. Car"><input type="number" id="g2a" placeholder="Amount"><input type="number" id="g2age" placeholder="Age"></div>
+      <div class="row3" style="margin-top:6px"><input class="gname" type="text" id="g3n" placeholder="e.g. Home repair"><input type="number" id="g3a" placeholder="Amount"><input type="number" id="g3age" placeholder="Age"></div>
+      <div class="hint" style="font-size:12px;color:var(--muted);margin-top:4px">Goals are inflated with general inflation until the year they happen.</div>
+    </section>
+
+    <!-- 3. Income -->
+    <section class="card">
+      <h2><span class="num">3</span>Other income</h2>
+      <div class="field"><label for="incAmt">Pension / rent / annuity (₹/yr, after tax, in today's money)</label><input type="number" id="incAmt" step="10000"><div class="words" data-for="incAmt"></div></div>
+      <div class="row2">
+        <div class="field"><label for="incAge">Starts at age</label><input type="number" id="incAge"></div>
+        <div class="field"><label for="incMode">After it starts</label>
+          <select id="incMode"><option value="infl">Rises with inflation</option><option value="fixed">Grows at fixed %</option></select></div>
+      </div>
+      <div class="field" id="incGrowthWrap"><label for="incGrowth">Fixed growth per year (%)</label><input type="number" id="incGrowth" step="0.5"><div class="hint">0 = fixed pension/annuity that never increases</div></div>
+    </section>
+
+    <!-- 4. Markets -->
+    <section class="card">
+      <h2><span class="num">4</span>Market assumptions</h2>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="model" value="mc"><div><b>Monte Carlo (normal)</b><span>Random yearly returns from the mean & std-dev below.</span></div></label>
+        <label class="choice"><input type="radio" name="model" value="mct"><div><b>Monte Carlo with fat tails</b><span>Same mean & std-dev, but crashes and booms happen more often (Student-t, 5 d.f.).</span></div></label>
+        <label class="choice"><input type="radio" name="model" value="hist"><div><b>Historical Nifty (Jan 2000 – Dec 2023)</b><span>Equity returns resampled in 6-year blocks from real Nifty rolling returns. Debt & inflation stay Monte Carlo.</span></div></label>
+      </div>
+      <div class="presets mt"><span class="note" style="align-self:center">Presets:</span>
+        <button class="btn small ghost" data-preset="findia">Findia default</button>
+        <button class="btn small ghost" data-preset="pess">Pessimistic</button>
+        <button class="btn small ghost" data-preset="opt">Optimistic</button>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="inflMean">Inflation mean (%)</label><input type="number" id="inflMean" step="0.5"><input type="range" data-sync="inflMean" min="0" max="15" step="0.5"></div>
+        <div class="field"><label for="inflSD">Inflation std-dev (%)</label><input type="number" id="inflSD" step="0.5"><input type="range" data-sync="inflSD" min="0" max="8" step="0.5"></div>
+      </div>
+      <div class="row2" id="eqInputs">
+        <div class="field"><label for="eqMean">Equity return mean (%)</label><input type="number" id="eqMean" step="0.5"><input type="range" data-sync="eqMean" min="-5" max="25" step="0.5"></div>
+        <div class="field"><label for="eqSD">Equity std-dev (%)</label><input type="number" id="eqSD" step="0.5"><input type="range" data-sync="eqSD" min="0" max="40" step="0.5"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="debtMean">Debt return mean (%)</label><input type="number" id="debtMean" step="0.5"><input type="range" data-sync="debtMean" min="0" max="15" step="0.5"></div>
+        <div class="field"><label for="debtSD">Debt std-dev (%)</label><input type="number" id="debtSD" step="0.5"><input type="range" data-sync="debtSD" min="0" max="8" step="0.5"></div>
+      </div>
+      <div class="hint note">Means are average yearly (arithmetic) returns. With volatility, the long-run CAGR is lower: 10% mean with 15% std-dev ≈ 9% CAGR.</div>
+    </section>
+
+    <!-- 5. Strategy -->
+    <section class="card">
+      <h2><span class="num">5</span>Withdrawal strategy</h2>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="strategy" value="static"><div><b>Fixed spending, rebalanced (SWR)</b><span>Withdraw the inflation-adjusted expense every year; rebalance back to your equity %.</span></div></label>
+        <label class="choice"><input type="radio" name="strategy" value="bucket"><div><b>Bucket strategy</b><span>Keep N years of expenses in debt; spend from debt; refill from equity only after non-negative equity years.</span></div></label>
+        <label class="choice"><input type="radio" name="strategy" value="guardrails"><div><b>Guardrails (flexible spending)</b><span>Cut lifestyle spend 10% when withdrawals get too high, raise it when markets do well.</span></div></label>
+      </div>
+      <div class="cond" data-strat="static guardrails">
+        <div class="row2">
+          <div class="field"><label for="eqPct">Equity % at start</label><input type="number" id="eqPct" min="0" max="100"></div>
+          <div class="field"><label for="eqEndPct">Equity % at plan age</label><input type="number" id="eqEndPct" min="0" max="100"><div class="hint">Same as start = no glide path</div></div>
+        </div>
+        <div class="field"><label for="band">Rebalance only if allocation drifts by more than (%)</label><input type="number" id="band" min="0" max="30"></div>
+      </div>
+      <div class="cond" data-strat="bucket">
+        <div class="field"><label for="buffer">Years of expenses kept in debt</label><input type="number" id="buffer" min="1" max="30"><div class="hint">Rest of the corpus goes to equity. Typical: 5–10 years.</div></div>
+      </div>
+      <div class="cond" data-strat="guardrails">
+        <div class="row2">
+          <div class="field"><label for="gUp">Upper guardrail (%)</label><input type="number" id="gUp"><div class="hint">Cut when withdrawal rate is this % above start rate</div></div>
+          <div class="field"><label for="gLow">Lower guardrail (%)</label><input type="number" id="gLow"><div class="hint">Raise when this % below start rate</div></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="gAdj">Adjustment size (%)</label><input type="number" id="gAdj"></div>
+          <div class="field"><label for="gFloor">Never spend below (% of plan)</label><input type="number" id="gFloor"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Tax -->
+    <section class="card">
+      <h2><span class="num">6</span>Tax</h2>
+      <div class="field"><label for="taxMode">Tax model</label>
+        <select id="taxMode">
+          <option value="india">Indian rules (FY 2026-27, new regime)</option>
+          <option value="flat">Flat rates on gains</option>
+          <option value="none">No tax (to see tax impact)</option>
+        </select></div>
+      <div class="cond" data-tax="india">
+        <p class="note" style="margin-top:0">Equity: 12.5% LTCG on gains above ₹1.25 lakh/yr + 4% cess. Debt fund gains: slab rates, with the ₹12 lakh 87A rebate. Tax applies only to the <i>gain</i> part of what you sell, tracked via cost basis.</p>
+        <label class="check"><input type="checkbox" id="indexTax"><span>Raise slabs & exemption with inflation (assumes the government keeps revising them)</span></label>
+        <label class="check"><input type="checkbox" id="ltcgHike"><span>Stress test: LTCG rises 2.5% every 3 years up to 30%</span></label>
+      </div>
+      <div class="cond" data-tax="flat">
+        <div class="row2">
+          <div class="field"><label for="flatEq">Tax on equity gains (%)</label><input type="number" id="flatEq" step="0.5"></div>
+          <div class="field"><label for="flatDebt">Tax on debt gains (%)</label><input type="number" id="flatDebt" step="0.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Simulation -->
+    <section class="card">
+      <h2><span class="num">7</span>Simulation settings</h2>
+      <div class="row2">
+        <div class="field"><label for="sims">Number of simulations</label><input type="number" id="sims" min="1" max="20000" step="500"><div class="hint">2,000–5,000 is plenty</div></div>
+        <div class="field"><label for="target">Target confidence (%)</label><input type="number" id="target" min="50" max="99"><div class="hint">Used for "safe spend" and "corpus needed"</div></div>
+      </div>
+      <div class="field"><label for="seed">Random seed</label>
+        <div style="display:flex;gap:6px"><input type="number" id="seed"><button class="btn small ghost" id="reseed" type="button">🎲 New</button></div>
+        <div class="hint">Same seed = same results, so you can compare changes fairly.</div></div>
+      <div class="toolbar">
+        <button class="btn small ghost" id="shareBtn" type="button">🔗 Copy share link</button>
+        <button class="btn small ghost" id="resetBtn" type="button">↺ Reset defaults</button>
+        <button class="btn small ghost" id="themeBtn" type="button">🌓 Theme</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="runbar">
+    <button class="btn big green" id="runBtn" type="button">▶ Run simulation</button>
+  </div>
+  <div id="status"></div>
+
+  <!-- RESULTS -->
+  <section class="results" id="results">
+    <div class="verdict" id="verdict"><h2 id="verdictTitle"></h2><p id="verdictText"></p></div>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="card">
+      <h3>Your corpus over time (in today's ₹)</h3>
+      <p class="note" style="margin-top:0">Shaded bands show the range of outcomes across simulations. Values are inflation-adjusted, so ₹1 Cr here buys what ₹1 Cr buys today.</p>
+      <div class="chartbox"><canvas id="fanChart"></canvas></div>
     </div>
-</div>
 
-<!-- Retirement Failure Analysis -->
-<div class="panel">
-    <h4 id="failureAnalysisTitle">Retirement Failure Analysis (For Equity Returns)- Black swan events ?</h4>
-    <div class="responsive-table">
-        <table id="failureAnalysisTable">
-            <thead>
-                <tr>
-                    <th>Percentile</th>
-                    <th>Failures Count</th>
-                    <th>Total Simulations</th>
-                    <th>Failure Rate (%)</th>
-                    <th>Mean Return</th>
-                    <th>Std Dev</th>
-                    <th>Worst 3-Yr</th>
-                    <th>Worst 5-Yr</th>
-                    <th>Worst 10-Yr</th>
-                    <th>Max Drawdown</th>
-                    <th>Negative Years</th>
-                </tr>
-            </thead>
-            <tbody id="failureTableBody"></tbody>
-        </table>
+    <div class="grid mt">
+      <div class="card">
+        <h3>Retirement confidence graph</h3>
+        <p class="note" style="margin-top:0">Share of simulations where money is still there at each age.</p>
+        <div class="chartbox"><canvas id="survChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Corpus lasts till age…</h3>
+        <div class="tablewrap"><table id="confTable"></table></div>
+        <h3 class="mt">Simple check: fixed real returns</h3>
+        <p class="note" style="margin-top:0">No randomness, no tax. Real return = return after inflation.</p>
+        <div class="tablewrap"><table id="rrrTable"></table></div>
+      </div>
     </div>
-</div>
-<div class="table-explanation">
-    <h3>Understanding the Retirement Failure Analysis Table (Analysis is only for Equity Returns)</h3>
-   
-    <p><strong>Percentile:</strong> This represents different confidence levels in failure cases.
-    For example, "Bottom 10%" means the worst 10% of failed cases, while "Bottom 100%" includes all failures.</p>
 
-    <p><strong>Failures Count:</strong> The total number of simulations that failed (i.e., lasted less than the retirement failure limit).
-    Example: If 50,000 simulations were run and 12,000 failed, this column will show numbers like 1,200 for bottom 10%.</p>
-
-    <p><strong>Total Simulations:</strong> The total number of retirement simulations run. This provides context for failure rates.</p>
-
-    <p><strong>Failure Rate (%):</strong> The percentage of simulations that failed out of the total runs.
-    Example: If 12,000 out of 50,000 simulations failed, the failure rate is (12,000/50,000) × 100 = 24%.</p>
-
-    <p><strong>Mean Return:</strong> The average annual return across all failed simulations in the given percentile.
-    Example: A mean return of 4.5% means the average portfolio return across all failures was 4.5% per year.</p>
-
-    <p><strong>Standard Deviation:</strong> Measures the volatility of returns. A higher value means returns fluctuated more,
-    increasing uncertainty.</p>
-
-    <p><strong>Worst 3-Year Return:</strong> The worst return experienced over any 3-year period in that percentile.
-    If this is -25%, it means the worst 3-year stretch saw a 25% decline.</p>
-
-    <p><strong>Worst 5-Year Return:</strong> The worst return experienced over any 5-year period.
-    Example: If -30%, it means at some point, a retiree’s portfolio dropped 30% over 5 years.</p>
-
-    <p><strong>Worst 10-Year Return:</strong> The worst return over any 10-year period in the simulation. 
-    This is crucial for understanding long-term downturns and sequence risk.</p>
-
-    <p><strong>Max Drawdown:</strong> The maximum loss from peak to bottom during the failed simulations. 
-    Example: If this is -50%, it means the portfolio at some point lost half of its value.</p>
-
-    <p><strong>Negative Years Count:</strong> The absolute number of years with negative returns in each percentile. 
-    If this is 12, it means 12 years had negative returns within that percentile’s failures.</p>
-</div>
-				
-<script>
-    function syncSliderInput(textboxId, sliderId) {
-        let textbox = document.getElementById(textboxId);
-        let slider = document.getElementById(sliderId);
-
-        textbox.addEventListener("input", () => slider.value = textbox.value);
-        slider.addEventListener("input", () => textbox.value = slider.value);
-    }
-	
-
-    syncSliderInput("inflationMean", "inflationMeanSlider");
-    syncSliderInput("equityMean", "equityMeanSlider");
-    syncSliderInput("debtMean", "debtMeanSlider");
-	
-	syncSliderInput("inflationStdDev", "inflationSDSlider");
-    syncSliderInput("equityStdDev", "equitySDSlider");
-    syncSliderInput("debtStdDev", "debtSDSlider");
-	
-	</script>
-
-    <script>
-
-	
-function showValueInWords(input, spanId) {
-    const value = parseInt(input.value);
-    const words = numberToWords(value);
-    document.getElementById(spanId).textContent = `(${words})`; 
-  }
-  
-function RRR_Analysis(Corpus, Expense, RRR, Age) {
-  let i;
-  let RRR_Analysis = 0;
-  i = Age;
-
-  for (i = 0; i <= 3000; i++) {
-    if (Corpus < 0) {
-      // RRR_Analysis = i // Uncomment this line if you want to return the number of years until corpus becomes negative
-      break; 
-    } else {
-      Corpus = (Corpus - Expense) * (1 + RRR);
-      RRR_Analysis = i - 1 + Age;
-    }
-  }
-
-  if (i + Age > 100) {
-    return "Above 100";
-  }
-
-  return RRR_Analysis;
-}
-
-function updateResults() {
-      const corpus = parseFloat(document.getElementById('inputTotalCorpus').value);
-      const expense = parseFloat(document.getElementById('annualexpense').value);
-      const age = parseInt(document.getElementById('inputAge').value);
-
-	  const result1 = RRR_Analysis(corpus, expense, 0.01, age); 
-      const result0 = RRR_Analysis(corpus, expense, 0, age); 
-      const result15 = RRR_Analysis(corpus, expense, -0.015, age); 
-	  const result20 = RRR_Analysis(corpus, expense, -0.02, age); 
-
-      // Update the input fields with the results
-      document.getElementById("rrrzero").value = (result0 === "Above 100") ? "Above 100" : result0; 
-      document.getElementById("rrrminus15").value = (result15 === "Above 100") ? "Above 100" : result15; 
-	  document.getElementById("rrrone").value = (result1 === "Above 100") ? "Above 100" : result1; 
-	  document.getElementById("rrrtwo").value = (result20 === "Above 100") ? "Above 100" : result20; 
-
-      // ... (Update other input fields with Monte Carlo results) ...
-    }
-
-function numberToWords(num) {
-  if (num === 0) return "Zero";
-
-  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
-  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
-  const lakhs = ["", "Ten", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
-  const crores = ["", "Ten"]; 
-
-  if (num < 20) {
-    return ones[num];
-  }
-
-  if (num < 100) {
-    return tens[Math.floor(num / 10)] + (num % 10 !== 0 ? " " + ones[num % 10] : "");
-  }
-
-  if (num < 1000) {
-    return ones[Math.floor(num / 100)] + " Hundred" + (num % 100 !== 0 ? " " + numberToWords(num % 100) : "");
-  }
-
-  if (num < 100000) {
-    return numberToWords(Math.floor(num / 1000)) + " Thousand" + (num % 1000 !== 0 ? " " + numberToWords(num % 1000) : "");
-  }
-
-  if (num < 10000000) {
-    return numberToWords(Math.floor(num / 100000)) + " Lakh" + (num % 100000 !== 0 ? " " + numberToWords(num % 100000) : "");
-  }
-
-  if (num < 1000000000) {
-    return numberToWords(Math.floor(num / 10000000)) + " Crore" + (num % 10000000 !== 0 ? " " + numberToWords(num % 10000000) : "");
-  }
-
-  // Handle numbers beyond 100 crores (if needed)
-
-  return "Number out of range"; 
-}
-
-function updateValue(id, inputElement) {
-    const slider = document.getElementById(id);
-    const valueSpan = document.getElementById(id + 'Value');
-    const inputField = document.getElementById(id + 'Input'); 
-
-    // Update slider value when input field changes
-    slider.value = inputElement.value; 
-    valueSpan.textContent = inputElement.value;
-
-    // Update input field value when slider changes
-    slider.addEventListener('input', () => {
-        inputField.value = slider.value;
-        valueSpan.textContent = slider.value;
-    });
-}
-
-function generateRandomNormal(mean, stdDev) {
-      let u1 = 1.0 - Math.random();
-      let u2 = Math.random();
-      let z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
-      return z0 * stdDev + mean;
-    }
-function calculateConfidenceLevels(cmfArray, numRows, inputAge) {
-  let totf = 0;
-  let conf65 = -1;
-  let conf75 = -1;
-  let conf80 = -1;
-  let conf90 = -1;
-
-  // Calculate total frequency
-  for (let i = 0; i < numRows; i++) {
-    totf += cmfArray[i];
-  }
-
-  // Calculate cumulative frequency
-  for (let i = 1; i < numRows; i++) {
-    cmfArray[i] += cmfArray[i - 1];
-  }
-
-  // Normalize cumulative frequency
-  for (let i = 0; i < numRows; i++) {
-    cmfArray[i] /= totf; 
-	cmfArray[i] = 1 - cmfArray[i];
-  }
-  let temp = 0;
-    for (let i = 0; i < numRows; i++) {
-    if(cmfArray[i]  < 1) {
-	temp = i;
-	break;
-	}
-  }
-
-  // Find 75% and 85% confidence levels
-  for (let i = 0; i < numRows; i++) {
-
-    if (cmfArray[i] <= 0.90 && conf90 === -1) {
-      conf90 = i + inputAge-1;
-	   //conf90=temp - 1+inputAge;
-      //break; // Exit the loop early once 85% confidence level is found
-    }
-	    if (cmfArray[i] <= 0.80 && conf80 === -1) {
-      conf80 = i + inputAge-1;
-      //break; // Exit the loop early once 85% confidence level is found
-    }
-	    if (cmfArray[i] <= 0.75 && conf75 === -1) {
-      conf75 = i + inputAge-1;
-      //break; // Exit the loop early once 85% confidence level is found
-    }
-	    if (cmfArray[i] <= 0.65 && conf65 === -1) { 
-      conf65 = i + inputAge-1;	 
-	  break;
-    }
-  }
-
-  return { conf65, conf75,conf80, conf90 };
-}
-function runSimulationBucket(sim_flag) {
-  const numRows = 75;
-  const numCols = 20;
-
-  // Get input values
-  const inputAge = parseInt(document.getElementById('inputAge').value);
-  const inputTotalCorpus = parseFloat(document.getElementById('inputTotalCorpus').value);
-  const inputNumSimulations = parseInt(document.getElementById('inputNumSimulations').value);
-  const inflationMean = parseFloat(document.getElementById('inflationMean').value);
-  const inflationStdDev = parseFloat(document.getElementById('inflationStdDev').value);
-  const equityMean = parseFloat(document.getElementById('equityMean').value);
-  const equityStdDev = parseFloat(document.getElementById('equityStdDev').value);
-  const debtMean = parseFloat(document.getElementById('debtMean').value);
-  const debtStdDev = parseFloat(document.getElementById('debtStdDev').value);
-  const annualexpense = parseFloat(document.getElementById('annualexpense').value);
-  const equityProportion = parseFloat(document.getElementById('equityProportion').value);
-const dropdown = document.getElementById("Fixed/Debt Taxation");
-const dropdown_ltcg = document.getElementById("LTCG Taxation");
-const dropdown_sim = document.getElementById("simulationType");
-let debttaxdrop = 0,ltcgperstrat=1,simulationtype = 1;
-let lastingyears = 0;
-
- let tracker = new ReturnMetricsTracker();
-//let sim_flag = 0; //0 Static, 1 Bucket
-	if(dropdown.value == "per10")
-	{
-		debttaxdrop = 10;
-	}
-	else if (dropdown.value == "per15"){
-	debttaxdrop = 15;
-	}
-	else if (dropdown.value == "per20")
-	{
-	debttaxdrop = 20;
-	}
-	else{
-	debttaxdrop = 0;
-	}
-	
-	if(dropdown_ltcg.value == "ltcgperstrat")
-	{
-		ltcgperstrat = 1;
-	}
-	else if(dropdown_ltcg.value =="ltcgper15")
-	{
-		ltcgperstrat = 15;
-	}
-	else {
-	ltcgperstrat = 0;
-	}
-	
-	    const selectedOption = document.querySelector('input[name="simulationType"]:checked');
-		
-    if (selectedOption.value=="Montecarlo") {
-        simulationtype = 1;
-		//console.log(selectedOption.value);
-    } else {
-        simulationtype = 0;
-		}
-
-
-
-
-  // Create the table
-  const simulationTable = document.getElementById('simulationTable');
-  simulationTable.innerHTML = ''; // Clear previous results
-
-  // Create table header (only "Sl. No." and "Age")
-  const headerRow = simulationTable.insertRow();
-  headerRow.insertCell().textContent = "Sl. No.";
-  headerRow.insertCell().textContent = "Age";
-  headerRow.insertCell().textContent = "Year";
-  headerRow.insertCell().textContent = "Annual Expense";
-  headerRow.insertCell().textContent = "Fixed Tax %";
-  headerRow.insertCell().textContent = "Long Term Tax %";
-  headerRow.insertCell().textContent = "Inflation %";
-  headerRow.insertCell().textContent = "Equity Returns %";
-  headerRow.insertCell().textContent = "Equity Corpus";
-  headerRow.insertCell().textContent = "Equity Withdrawal";
-  headerRow.insertCell().textContent = "Actual EQ Contribution % of total corpus";
-  headerRow.insertCell().textContent = "Target EQ Contribution % of withdrawal";
-  headerRow.insertCell().textContent = "Rebalance";
-  headerRow.insertCell().textContent = "Debt Returns %";
-  headerRow.insertCell().textContent = "Debt Corpus";
-  headerRow.insertCell().textContent = "Debt Withdrawal";
-  headerRow.insertCell().textContent = "Actual Dbt Contribution % of total corpus";
-  headerRow.insertCell().textContent = "Target Dbt Contribution % of withdrawal";
-  headerRow.insertCell().textContent = "Total Tax Adjusted Withdrawal";  
-  headerRow.insertCell().textContent = "Withdrawal %";
-  //headerRow.insertCell().textContent = "Frequency";
-  //headerRow.insertCell().textContent = "CMF";
-  updateResults();
-  let cmfArray = new Array(75);
-  for (let i = 0; i < numRows; i++) {
-  cmfArray[i]=0;
-  }
-let sim = 0,indout=0;
-let localtotalsim =inputNumSimulations;
-if(inflationStdDev ==0 && debtStdDev==0 && equityStdDev ==0)
-{
-	localtotalsim = 1;
-}
-
-
-let kurtosisValues = [];
-let retirementYears = [];
-
-
-let belowEquityTrailing = new Array(10).fill(0);
-let aboveEquityTrailing = new Array(10).fill(0);
-let atEquityTrailing = new Array(10).fill(0);
-let rollingCAGRTrailing = [];
-
-let belowEquity = new Array(10).fill(0);
-let aboveEquity = new Array(10).fill(0);
-let atEquity = new Array(10).fill(0);
-let rollingCAGR = [];
-
-
-let belowEquity5 = new Array(10).fill(0);
-let aboveEquity5 = new Array(10).fill(0);
-let atEquity5 = new Array(10).fill(0);
-let rollingCAGR5 = [];
-
-
-let belowEquity7 = new Array(10).fill(0);
-let aboveEquity7 = new Array(10).fill(0);
-let atEquity7 = new Array(10).fill(0);
-let rollingCAGR7 = [];
-
-//let normalityResult = 0;
-let countNormality = 0;
-  let wilkArray = new Array(50);
-
-for(sim = 0; sim < localtotalsim; sim++)
- {
- 
-  // Create 2D array to store matrix values
-	let matrix = Array.from({ length: numRows }, () => Array(numCols).fill(0));
-  
-  matrix[0][5] = 12.5;
-  let eqtlocalproportion = equityProportion;
-	let  tempProp = 0,rebalancecount = 5;
-
-
-	const currentYear = new Date().getFullYear();
-  // Create table data rows
-  // Logic here
-  let currentAge = inputAge;
-  let balanceAmount = 0, debtCorpus = 0, eqtCorpus = 0;
-
-  
-  let ind =0, initialReturn=0,cagrReturn = 0,marketValue = 1;
-
-  let annualCAGRReturns = new Array(75);
-  let annualDebtReturns = new Array(75);
-  let annualInflationReturns = new Array(75);
-  
-   annualCAGRReturns = GetEquityReturns(equityMean,equityStdDev,simulationtype);// 1 Monte Carlo, 0 Historical
-
-	 annualDebtReturns    = generateMonteCarloCoefficients(debtMean, debtStdDev);
-	 annualInflationReturns = generateMonteCarloCoefficients(inflationMean, inflationStdDev);
-
-  const windowSize = 3;
- let epp = 0;
-  for (let i = 0; i < numRows; i++) {
-  ind = i;
-  indout = i;
-	matrix[i][0]=i+1;
-	matrix[i][1]=currentAge;
-	currentAge++;
-	matrix[i][2] = parseInt(currentYear) + i;	
-	let inflationReturn = 0;//	
-	let equityReturn = 0;//		
-	let debtReturn = 0;
-	
-	//do{
-	inflationReturn = annualInflationReturns[i];//generateRandomNormal(inflationMean, inflationStdDev);
-	//} while (inflationReturn >15 || inflationReturn <5)
-
-	//do{
-	//console.log(annualCAGRReturns[i])
-	equityReturn = annualCAGRReturns[i]*100;//generateRandomNormal(equityMean, equityStdDev);
-	//} while (equityReturn >25 || equityReturn <-35)
-	
-	//do{
-	debtReturn = annualDebtReturns[i];//generateRandomNormal(debtMean, debtStdDev);
-	//} while (debtReturn >8.5 || debtReturn <3)
-	
-	// Start making a count array for Display
-	if(i<=0)
-	{
-		marketValue = 1;//equityReturn/100;
-	}
-	else{
-		marketValue = marketValue*(1+matrix[i][7]/100);
-		cagrReturn = 100*(Math.pow(marketValue, 1/(i )) - 1);
-	}
-	
-	matrix[i][6] = inflationReturn;
-	matrix[i][7] = equityReturn;
-	matrix[i][13] = debtReturn;	
-	
-	//matrix[i][3] = annualexpense * Math.pow((1 + inflationReturn/100),i);	
-	matrix[i][4] = debttaxdrop;
-	
-	//Compute LTCG - Increment 2.5 every 3 years till 30%
-	if (i>0 && i % 3 === 0 && i !== 0) { // Increment every 3 years
-    matrix[i][5] = matrix[i-1][5] + 2.5;
-	}
-	else if (i>0){
-	matrix[i][5] = matrix[i-1][5];
-	}	
-	if(matrix[i][5] > 30){
-	matrix[i][5] = 30;
-	}	
-	
-	if(ltcgperstrat == 15)
-	{
-		matrix[i][5] = 15;
-	}
-	else{
-	matrix[i][5]= ltcgperstrat * matrix[i][5];
-	}
-
-
-	if(i==0) 
-	{	//Main logic
-		matrix[0][8] = equityProportion*inputTotalCorpus/100;//annualexpense*7;
-		matrix[0][14] = inputTotalCorpus-matrix[0][8];//inputTotalCorpus - annualexpense*7;
-
-		matrix[0][3] = annualexpense;
-		debtCorpus = matrix[0][14];
-		eqtCorpus = matrix[0][8];
-	}	
-	else
-	{
-		//annualCAGRReturns[i-1]=equityReturn/100;
-		matrix[i][3] = matrix[i-1][3] * (1 + inflationReturn/100);
-
-		if(sim_flag)
-		{
-			let ret1 = rebalancePortfolios(eqtCorpus, debtCorpus, equityProportion, matrix[i][5], matrix[i][4])
-			eqtCorpus = ret1.adjustedEquityCorpus;
-			debtCorpus = ret1.adjustedDebtCorpus;
-			matrix[i][12]=1;
-			matrix[i][17] = 100 - equityProportion;
-
-		}
-		else{
-		ret1 = determineWithdrawalStrategy(eqtCorpus, debtCorpus, matrix[i][3], equityReturn, debtReturn);//instead of 0, make debtreturn
-			if(ret1 == "Equity" )
-			{
-				eqtlocalproportion = 100;
-				matrix[i][17] = 0;
-
-			}
-
-			if(ret1 == "Debt")
-			{
-				eqtlocalproportion = 0;
-				matrix[i][17] = 100;
-			}
-			
-			if(ret1 =="Balanced")
-			{
-				eqtlocalproportion = 50;
-				matrix[i][12] = 1;
-				matrix[i][17] = 100-eqtlocalproportion;
-			}
-		}
-
-		matrix[i][11] = eqtlocalproportion;
-		//eqtlocalproportion = matrix[i][11];
-		matrix[i][9] = matrix[i][3]*(1+((matrix[i][5]/100)/(1-(matrix[i][5]/100))))*eqtlocalproportion/100;	//Eqt withdrawal part of expense with tax
-		matrix[i][15] = matrix[i][3]*(1+((matrix[i][4]/100)/(1-(matrix[i][4]/100))))*((100-eqtlocalproportion)/100);	// Dbt withdrawal part of expense with tax
-		
-		if(eqtCorpus > matrix[i][9] && debtCorpus > matrix[i][15])
-		{			
-			eqtCorpus = eqtCorpus - matrix[i][9];
-			debtCorpus = debtCorpus - matrix[i][15];
-			
-			eqtCorpus = eqtCorpus * (1+ matrix[i][7]/100);
-			debtCorpus = debtCorpus *(1+ matrix[i][13]/100);			
-		
-		}
-		else if((eqtCorpus > matrix[i][9] && debtCorpus <= matrix[i][15]) || (eqtCorpus <= matrix[i][9] && debtCorpus > matrix[i][15]))
-		{
-			debtCorpus = debtCorpus + eqtCorpus/ (1+ (matrix[i][5]/100));
-			//matrix[i-1][14] = debtCorpus; // Dont show to user
-			matrix[i][15] = (1+(matrix[i][4]/100))*matrix[i][3]; //100% expense from debt
-			debtCorpus = debtCorpus - matrix[i][15];
-			debtCorpus = debtCorpus * (1+matrix[i][13]/100);		
-			eqtCorpus = 0;	
-			matrix[i][9] = 0;	
-		}
-		else
-		{
-			eqtCorpus = 0;			
-			matrix[i][9] = 0;
-			debtCorpus = 0;
-			matrix[i][15] = 0;
-			matrix[i][19] = 987654321;
-			//console.log(i)
-
-			retirementYears.push(i);
-			break;
-			
-		}
-		
-		matrix[i][8] = eqtCorpus;
-		matrix[i][14] = debtCorpus;		
-		
-		matrix[i][18] = matrix[i][9] + matrix[i][15]; // Total tax adjusted expense, no use just to show use (Calculate SWR below)
-		matrix[i][19] = (matrix[i][18]/inputTotalCorpus)*100; // Update withdrawal %
-		matrix[i][10] = (matrix[i][8]/(matrix[i][8]+matrix[i][14]))*100; // Actual EQ to total corpus ratio
-		matrix[i][16] = 100-(matrix[i][8]/(matrix[i][8]+matrix[i][14]))*100; // Actual Dbt to total corpus ratio
-		if(i == numRows -1)
-		{
-			retirementYears.push(i); //becasue it wont enter break
-		}
-	}
-
-  } //loop running for numRows 
-  
-	tracker.addSimulation(annualCAGRReturns, retirementYears[sim]);
-	//console.log(annualCAGRReturns,retirementYears[sim]);
-	   
-	lastingyears = 0;
-  	for(let i=0;i<50;i++)
-	{
-	wilkArray[i]=annualCAGRReturns[i];
-	}
-	
-	let ret5 = ShapiroWilkW_Findia(wilkArray);
-  
-  if(ret5.isNormal == 1)
-  {
-	countNormality = countNormality+1;
-  }
-
-
-   //Update the cmf table
-  cmfArray[ind]= cmfArray[ind]+1;
-  //calculateTrailingCAGR(annualCAGRReturns,equityMean,belowEquityTrailing, atEquityTrailing, aboveEquityTrailing);
-  //categorizeRollingCAGR(annualCAGRReturns,equityMean, belowEquity, atEquity, aboveEquity,3);  
-  //categorizeRollingCAGR(annualCAGRReturns,equityMean, belowEquity5, atEquity5, aboveEquity5,5);
-  //categorizeRollingCAGR(annualCAGRReturns,equityMean, belowEquity7, atEquity7, aboveEquity7,10);
-  
-	const existingTable = document.getElementById('simulationTable'); 
-	if (existingTable) {
-		let g=retirementYears[0]+1;
-		if(g>73){g=73;}
-		if ((inflationStdDev == 0 && debtStdDev == 0 && equityStdDev == 0) || localtotalsim <= 1) {
-			// Create cells and populate with matrix values
-			for (let i = 0; i < g; i++) {
-				const row = simulationTable.insertRow();
-				for (let j = 0; j < numCols; j++) {
-					const cell = row.insertCell();
-					cell.innerHTML = `<span>${(j === 0 || j === 1 || j === 2 || j === 3 || j === 8 || j === 9 || j === 12 || j === 14 || j === 15 || j === 18) 
-						? matrix[i][j].toLocaleString('en-IN', { maximumFractionDigits: 0 }) 
-						: matrix[i][j].toFixed(1)}</span>`;
-				}
-			}
-		} else {
-existingTable.innerHTML = ''; // Clear previous results
-		}
-	}
-
-	
-  } //Sim ends, looping
-  
-  if(sim ==1)
-  {
-		let ret5 = ShapiroWilkW_Findia(wilkArray);
-	let formattedArray = wilkArray.map(num=>num.toFixed(5)).join("\n");
-	const resultsDiv = document.getElementById("results");
-	const color = countNormality ? 'green' : 'red'; // Use 'black' or any other default color
-	const status_n = " (NORMAL)";
-	const status_nn = " (NOT - NORMAL)"
-	const status =  countNormality ? status_n : status_nn; //
-	
-	resultsDiv.innerHTML = ''; // Clear previous results
-      resultsDiv.innerHTML = `
-	  <div style="font-size: 10px; line-height: 1.5;">
-        <h3>Shapiro-Wilk Test Results - We choose to NOT simulate 100% of cases as normal for now, for some unpredictability:</h3>
-		<p><strong>Total Simulations which satisfy Shapiro Wilk:</strong> ${countNormality} ${status}</p> 
-		
-      `;
-  }
-  else{
-		//let ret5 = ShapiroWilkW_Findia(wilkArray);
-	let formattedArray = wilkArray.map(num=>num.toFixed(5)).join("\n");
-	const resultsDiv = document.getElementById("results");
-	let check_swc = 100*countNormality/localtotalsim;
-	resultsDiv.innerHTML = ''; // Clear previous results
-      resultsDiv.innerHTML = `
-        <h3>Shapiro-Wilk Test Results (To check the normality of Monte Carlo):</h3>
-		<p><strong>Percentage Simulations which satisfy Shapiro Wilk: ${check_swc.toFixed(2)}%</strong></p> 
-      `;
-  }
-  
-	//populateTable(belowEquity, atEquity, aboveEquity, localtotalsim);	
-	//populateTable5(belowEquity5, atEquity5, aboveEquity5, localtotalsim);
-	//populateTable7(belowEquity7, atEquity7, aboveEquity7, localtotalsim);
-  
-// Example usage:
-// Assuming cmfArray, numRows, and inputAge are defined elsewhere
-//const data = [5, 8, 10, 12, 15, 18, 20, 25]; 
-	  let cmfarraybkup = new Array(75);
-  for (let i = 0; i < numRows; i++) {
-  cmfarraybkup[i]=cmfArray[i];
-  }
-	plotCumulativeFrequency(cmfarraybkup,inputAge, numRows);
-	let { conf65, conf75,conf80, conf90 } = calculateConfidenceLevels(cmfArray, numRows, inputAge);
-
-	if((inflationStdDev ==0 && debtStdDev==0 && equityStdDev ==0) || localtotalsim <=1)
-	{
-		conf75 = conf65;
-		conf80 = conf65;
-		conf90 = conf65;		
-	}
-	
-	document.getElementById("conf65").value = conf65;
-	document.getElementById("conf75").value = conf75;
-	document.getElementById("conf80").value = conf80;
-	document.getElementById("conf90").value = conf90;
-	
-	/*if(conf90 > 90){
-	let val = 100*annualexpense/inputTotalCorpus;
-	let title = `Your SWR is ${val} %)`;
-	document.getElementById("MonteConf").innerText = title;
-	}*/
-    
-
-	  // Plotting (using Chart.js - requires Chart.js library)
-	
-	//console.log(tracker.getReturnMetricsMatrix());
-	
-	console.log(tracker.getReturnMetricsMatrix());
-	let result_final = analyzeRetirementFailures(tracker.getReturnMetricsMatrix(),retirementYears, 90-inputAge, inputNumSimulations);
-	//console.log(retirementYears);
-	updateFailureAnalysisTitle(inputAge);
-	displayRetirementFailuresTable(result_final);
-	
-}
-
-function updateFailureAnalysisTitle(age) {
-	let val = 0.99*(90-age);
-    let title = `Retirement Failure Analysis for Equity Returns ONLY(Failure definition: A failure occurs if a simulation does not sustain your retirement for atleast ${val.toFixed(0)} years). Table empty if no failures`;
-    document.getElementById("failureAnalysisTitle").innerText = title;
-}
-
-function displayRetirementFailuresTable(percentileSummaries) {
-    let tableBody = document.getElementById("failureTableBody");
-    tableBody.innerHTML = ""; // Clear previous data
-
-    Object.entries(percentileSummaries).forEach(([percentile, data]) => {
-        let row = document.createElement("tr");
-
-        if (data.isFullFailureSet) {
-            row.classList.add("highlight-100");
-        }
-
-        row.innerHTML = `
-            <td>${percentile}</td>
-            <td>${data.count}</td>
-            <td>${data.totalSimulations}</td>
-            <td>${data.failureRate}</td>
-            <td>${data.meanReturn}</td>
-            <td>${data.stdDev}</td>
-            <td>${data.worst3YrReturn}</td>
-            <td>${data.worst5YrReturn}</td>
-            <td>${data.worst10YrReturn}</td>
-            <td>${data.maxDrawdown}</td>
-            <td>${data.numNegativeYears}</td>
-        `;
-        tableBody.appendChild(row);
-    });	
-}	
-
-function rebalancePortfolios(equityCorpus, debtCorpus, equityProportion, equityTax, debtTax) {
-  const totalCorpus = equityCorpus + debtCorpus;
-  const targetEquityCorpus = (equityProportion / 100) * totalCorpus;
-  const targetDebtCorpus = totalCorpus - targetEquityCorpus;
-
-  const equityDifference = targetEquityCorpus - equityCorpus;
-  const debtDifference = targetDebtCorpus - debtCorpus;
-
-  let adjustedEquityCorpus = equityCorpus;
-  let adjustedDebtCorpus = debtCorpus;
-
-  if (equityDifference > 0) { 
-    // Need to buy more equities
-    adjustedEquityCorpus = equityCorpus + equityDifference / (1 - equityTax/100); 
-    adjustedDebtCorpus = debtCorpus - equityDifference; 
-  } else if (equityDifference < 0) { 
-    // Need to sell equities
-    adjustedEquityCorpus = equityCorpus + equityDifference; 
-    adjustedDebtCorpus = debtCorpus - equityDifference / (1 - debtTax/100); 
-  } 
-
-  return {
-    adjustedEquityCorpus: adjustedEquityCorpus,
-    adjustedDebtCorpus: adjustedDebtCorpus
-  };
-}
-// Histogram calculation function
-function calculateHistogram(data, numBins = 10) {
-  const min = Math.min(...data);
-  const max = Math.max(...data);
-  const binWidth = (max - min) / numBins;
-  
-  return Array.from({ length: numBins }, (_, index) => {
-    const binStart = min + (index * binWidth);
-    const binEnd = binStart + binWidth;
-    const count = data.filter(value => 
-      (index === numBins - 1) ? 
-      (value >= binStart && value <= binEnd) : 
-      (value >= binStart && value < binEnd)
-    ).length;
-    
-    return {
-      start: binStart,
-      end: binEnd,
-      center: binStart + (binWidth / 2),
-      count: count
-    };
-  });
-}
-
-function calculateCAGR(annualCAGRReturns, endIndex) {
-  if (endIndex < 0 || endIndex >= annualCAGRReturns.length) {
-    throw new Error("Invalid endIndex. Should be within the range of the array.");
-  }
-
-  const cumulativeReturn = annualCAGRReturns
-    .slice(0, endIndex + 1) // Extract returns from year 0 to endIndex
-    .reduce((acc, curr) => acc * (1 + curr), 1); 
-
-  const years = endIndex + 1; // Number of years 
-
-  const cagr = Math.pow(cumulativeReturn, 1 / years) - 1;
-  return cagr;
-}
-
-function calculateCumulativeCAGRs(annualCAGRReturns) {
-  const cagrArray = [];
-
-  for (let i = 0; i < annualCAGRReturns.length; i++) {
-    cagrArray.push(calculateCAGR(annualCAGRReturns, i));
-  }
-
-  return cagrArray;
-}
-
-function calculateTrailingCAGR(annualCAGRReturns,equityMean,belowEquityTrailing, atEquityTrailing, aboveEquityTrailing) {
-	let cagrArray =[];
-	cagrArray = calculateCumulativeCAGRs(annualCAGRReturns);
-
-  for (let i = 0; i < 10; i++) { 
-    if (cagrArray[i] > equityMean / 100 + 0.25 / 100) {
-      aboveEquityTrailing[i ]++; 
-    } else if (cagrArray[i] < equityMean / 100 - 0.25 / 100) {
-      belowEquityTrailing[i ]++;
-    } else {
-      atEquityTrailing[i]++;
-    }
-  }
-}
-
-function categorizeRollingCAGR(annualCAGRReturns,equityMean, belowEquity, atEquity, aboveEquity,windowSize) {
-let rollingCAGR=[];
-rollingCAGR=calculateShortTermRollingCAGR(annualCAGRReturns, windowSize);
-  for (let i = 0; i < 10; i++) { 
-    if (rollingCAGR[i] > equityMean / 100 + 0.25 / 100) {
-      aboveEquity[i]++; 
-    } else if (rollingCAGR[i] < equityMean / 100 - 0.25 / 100) {
-      belowEquity[i]++;
-    } else {
-      atEquity[i]++;
-    }
-  }
-}
-
-function populateTable(belowEquity, atEquity, aboveEquity, localtotalsim) {
-  const table = document.getElementById('resultsTable').getElementsByTagName('tbody')[0];
-
-  // Clear existing rows in the table
-  while (table.hasChildNodes()) {
-    table.removeChild(table.firstChild);
-  }
-
-  // Add rows for rolling CAGR
-  for (let i = 0; i < 10; i++) {
-    const newRow = table.insertRow();
-
-    const cell1 = newRow.insertCell(0);
-    cell1.textContent = `CAGR from Year ${i + 1}` + " To"+ " Year " + `${i + 3}`;
-
-    const cell2 = newRow.insertCell(1);
-    cell2.textContent = (100 * belowEquity[i] / localtotalsim).toFixed(1) + " %";
-
-    const cell3 = newRow.insertCell(2);
-    cell3.textContent = (100 * atEquity[i] / localtotalsim).toFixed(1) + " %";
-
-    const cell4 = newRow.insertCell(3);
-    cell4.textContent = (100 * aboveEquity[i] / localtotalsim).toFixed(1) + " %";
-  }
-}
-
-function populateTable5(belowEquity5, atEquity5, aboveEquity5, localtotalsim) {
-  const table = document.getElementById('resultsTable5').getElementsByTagName('tbody')[0];
-
-  // Clear existing rows in the table
-  while (table.hasChildNodes()) {
-    table.removeChild(table.firstChild);
-  }
-
-  // Add rows for rolling CAGR
-  for (let i = 0; i < 10; i++) {
-    const newRow = table.insertRow();
-
-    const cell1 = newRow.insertCell(0);
-    cell1.textContent = `CAGR from Year ${i + 1}` + " To"+ " Year " + `${i + 5}`;
-
-    const cell2 = newRow.insertCell(1);
-    cell2.textContent = (100 * belowEquity5[i] / localtotalsim).toFixed(1) + " %";
-
-    const cell3 = newRow.insertCell(2);
-    cell3.textContent = (100 * atEquity5[i] / localtotalsim).toFixed(1) + " %";
-
-    const cell4 = newRow.insertCell(3);
-    cell4.textContent = (100 * aboveEquity5[i] / localtotalsim).toFixed(1) + " %";
-  }
-}
-
-function populateTable7(belowEquity7, atEquity7, aboveEquity7, localtotalsim) {
-  const table = document.getElementById('resultsTable7').getElementsByTagName('tbody')[0];
-
-  // Clear existing rows in the table
-  while (table.hasChildNodes()) {
-    table.removeChild(table.firstChild);
-  }
-
-  // Add rows for rolling CAGR
-  for (let i = 0; i < 10; i++) {
-    const newRow = table.insertRow();
-
-    const cell1 = newRow.insertCell(0);
-    cell1.textContent = `CAGR from Year ${i + 1}` + " To"+ " Year " + `${i + 10}`;
-
-    const cell2 = newRow.insertCell(1);
-    cell2.textContent = (100 * belowEquity7[i] / localtotalsim).toFixed(1) + " %";
-
-    const cell3 = newRow.insertCell(2);
-    cell3.textContent = (100 * atEquity7[i] / localtotalsim).toFixed(1) + " %";
-
-    const cell4 = newRow.insertCell(3);
-    cell4.textContent = (100 * aboveEquity7[i] / localtotalsim).toFixed(1) + " %";
-  }
-}
-
-function GetNifty50Returns() {
-
-let sampleReturns = [
-	-0.146665, -0.161942,  0.032463,  0.719064,  0.106864, 0.363463,  0.398171,  0.547822, -0.517924,  0.757721,  0.179646, -0.246078, 0.276839,  0.067665,  0.314007,-0.040716,  0.030061,  0.286591,   0.03154,  0.120135,0.148791,  0.241131,  0.043109,  0.200232,
-	-0.113002, -0.216135,  0.031189,  0.737106,  0.136984,  0.458589, 0.360244,  0.258498, -0.440391,  0.698377,   0.12787, -0.055561,  0.160659,  0.009162,  0.446632,  -0.14147,  0.131898,   0.28819, -0.017811,  0.104295,  0.139675, 0.271548,   0.01847,  0.230007,
-	-0.183451,  -0.15503,  0.068865,  0.693028,    0.1683,   0.46187,  0.218045, 0.394719, -0.470884,  0.781237,   0.08357,  0.009963, 0.057121,  0.102655,  0.418283, -0.215209,  0.270843, 0.181752,  0.028538,  0.037798,  0.296922,  0.151982,  0.033556,  0.270309,
-	-0.248874,  -0.01629,   0.13401,  0.811368,  0.148951, 0.671356,  0.123164,    0.2389, -0.361897,  0.737729, 0.111411, -0.091975,   0.07303,  0.179869,  0.266509, -0.088744,   0.18547,  0.102595,  0.149222, -0.260437,  0.708557,  0.188669,  -0.00617,  0.286137,
-	-0.200062, -0.036265,    0.1387,  0.922907,  0.059297,  0.869859,  0.149052,  0.263685, -0.327451,   0.51938,  0.089415, -0.087,  0.129984,   0.12922,  0.221747, -0.040604, 0.185236,  0.154452,  0.093812, -0.160848,  0.483739,  0.168856,   0.05604,  0.251283, 
-	-0.154009, -0.119184,  0.021299,  0.473533,  0.407224,   0.47094,   0.39891,0.133577, -0.086312,  0.143301,  0.093259, -0.114189, 0.215609,  0.207865,  0.166414, -0.032506,  0.179079, 0.116048,  0.110443,  -0.19665,  0.626371,  0.064263, 0.117353,  0.213232,
-	-0.247108, -0.045272,  0.072268,  0.327422,  0.475034, 0.408573,  0.380506, -0.064337,  0.062133,  0.238132, 0.063114, -0.065089,  0.106749,   0.30291,  0.099385, -0.009789,  0.148894,  0.125522,  0.100206, -0.126373, 0.525943,  0.003713,  0.215759,  0.248857,
-	-0.195076, -0.106298,  0.236805,  0.376426,  0.416669,  0.359199, 0.440959, -0.043283,  0.070156,  0.157805,  0.021343, -0.046019,  0.098145,  0.344802,  0.105021,  0.012257,  0.166641,  0.127117, -0.021036, -0.004282,  0.423305,  0.088507,  0.151019,  0.260746,
-	-0.244171, -0.041058, 0.342424,  0.202914,  0.461449,  0.431423,  0.307755, -0.023385,  0.069411,  0.158957, -0.074246,  0.051544, 0.040595,  0.453894,  0.002049,  0.102084,  0.128904, 0.17785, -0.056254,  0.032775,  0.504269,   0.03653,  0.083959,  0.308217,
-	-0.281457,  0.053818, 0.471455,  0.231818,  0.490413,  0.379199,  0.399575, -0.21916,  0.296634,   0.18627, -0.180158,  0.153773, 0.005672,  0.388841, -0.002055, 0.083185,  0.136851,  0.11675,  0.049739, -0.020009, 0.565189,  -0.02923, 0.148715,  0.311808,
-	-0.171362, -0.021192,  0.635463, 0.148567,  0.326915,  0.578952, 0.576233, -0.511003, 0.632995,  0.277403, -0.114768, 0.054949,  0.121008, 0.321315, -0.030897,  0.069308, 0.198364,  0.004958, 0.143533, -0.020009,  0.517708, 0.019129,  0.059212, 0.266173,
-	-0.158564, -0.016022, 0.538118,   0.21285, 0.354029,  0.490872,  0.457441,-0.521919,  0.826772, 0.165103, -0.175649,  0.216703, 0.05051,  0.390716, -0.07616,  0.036374,  0.243609, 0.06356,  0.108371, 0.075479,  0.309516,  0.104278, 0.073248,  0.196216
+    <div class="card mt" id="spendCard" style="display:none">
+      <h3>Guardrails: how much you actually get to spend</h3>
+      <p class="note" style="margin-top:0">Lifestyle spending as % of your plan. Below 100% = guardrail cuts.</p>
+      <div class="chartbox"><canvas id="spendChart"></canvas></div>
+    </div>
+
+    <div class="grid mt">
+      <div class="card">
+        <h3>Why plans fail: sequence of returns</h3>
+        <p class="note" style="margin-top:0">Failed vs successful simulations, comparing equity returns (all figures are CAGR unless noted).</p>
+        <div class="tablewrap"><table id="failTable"></table></div>
+        <p class="note" id="failNote"></p>
+      </div>
+      <div class="card">
+        <h3>What the return model produced</h3>
+        <p class="note" style="margin-top:0">Equity CAGR across simulations — check these look reasonable to you.</p>
+        <div class="tablewrap"><table id="diagTable"></table></div>
+        <p class="note" id="diagNote"></p>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h3>Year-by-year cash flow</h3>
+      <div class="toolbar">
+        <label for="pathSel" class="note">Show simulation:</label>
+        <select id="pathSel">
+          <option value="0">Worst case</option>
+          <option value="0.05">5th percentile (very bad)</option>
+          <option value="0.1">10th percentile (bad)</option>
+          <option value="0.25">25th percentile</option>
+          <option value="0.5" selected>Median</option>
+          <option value="0.75">75th percentile</option>
+          <option value="0.9">90th percentile (good)</option>
+        </select>
+        <button class="btn small ghost" id="csvBtn" type="button">⬇ Download CSV</button>
+      </div>
+      <div class="tablewrap cfwrap"><table id="cfTable"></table></div>
+    </div>
+
+    <details class="method card mt">
+      <summary>How this calculator works (methodology & assumptions)</summary>
+      <ul>
+        <li><b>Timing:</b> each year starts with the withdrawal (expense + healthcare + goals − other income, plus tax), then the rest earns that year's returns, then the portfolio is rebalanced or buckets refilled.</li>
+        <li><b>Inflation:</b> random each year; your expense grows with the simulated inflation path. Healthcare grows at the medical-inflation rate you set.</li>
+        <li><b>Taxes:</b> cost basis is tracked for equity and debt, so only the gain portion of a sale is taxed. Rebalancing sales are taxed too. Indian mode uses 12.5% LTCG over ₹1.25 lakh (+4% cess) for equity and new-regime slabs (0–4L nil, 5/10/15/20/25/30% bands, ₹12L 87A rebate with marginal relief, +4% cess) for debt-fund gains. All equity sales are treated as long-term. Pension/rent should be entered after tax.</li>
+        <li><b>Monte Carlo:</b> every year's equity, debt and inflation figures are drawn independently. Draws are not forced to hit the mean exactly, so bad decades can occur — that's the point.</li>
+        <li><b>Historical:</b> equity returns are block-bootstrapped (6-year blocks) from Nifty rolling annual returns, Jan 2000 – Dec 2023, preserving real crash-and-recovery patterns.</li>
+        <li><b>Same random paths for every comparison:</b> "safe spend" and "corpus needed" are found by re-running the same simulated markets, so the answers are consistent.</li>
+        <li><b>Guardrails:</b> each year the lifestyle withdrawal rate is compared with your starting rate. Above the upper guardrail → cut spending by the adjustment size (not below your floor); below the lower guardrail → raise it (capped at 150% of plan).</li>
+        <li><b>Limits:</b> no correlation between equity and inflation, no STCG, no surcharge, no exit loads, single person (no spouse tax split). This is an educational tool, not financial advice.</li>
+      </ul>
+    </details>
+  </section>
+</main>
+
+<footer>
+  Findia · Educational tool only, not investment, tax or financial advice. Tax rules can change; verify with a qualified professional.<br>
+  Your inputs stay in your browser.
+</footer>
+
+<!-- ======================= ENGINE (no DOM access) ======================= -->
+<script id="engine">
+"use strict";
+const NIFTY_ROLLING = [
+ -0.146665,-0.161942,0.032463,0.719064,0.106864,0.363463,0.398171,0.547822,-0.517924,0.757721,0.179646,-0.246078,0.276839,0.067665,0.314007,-0.040716,0.030061,0.286591,0.03154,0.120135,0.148791,0.241131,0.043109,0.200232,
+ -0.113002,-0.216135,0.031189,0.737106,0.136984,0.458589,0.360244,0.258498,-0.440391,0.698377,0.12787,-0.055561,0.160659,0.009162,0.446632,-0.14147,0.131898,0.28819,-0.017811,0.104295,0.139675,0.271548,0.01847,0.230007,
+ -0.183451,-0.15503,0.068865,0.693028,0.1683,0.46187,0.218045,0.394719,-0.470884,0.781237,0.08357,0.009963,0.057121,0.102655,0.418283,-0.215209,0.270843,0.181752,0.028538,0.037798,0.296922,0.151982,0.033556,0.270309,
+ -0.248874,-0.01629,0.13401,0.811368,0.148951,0.671356,0.123164,0.2389,-0.361897,0.737729,0.111411,-0.091975,0.07303,0.179869,0.266509,-0.088744,0.18547,0.102595,0.149222,-0.260437,0.708557,0.188669,-0.00617,0.286137,
+ -0.200062,-0.036265,0.1387,0.922907,0.059297,0.869859,0.149052,0.263685,-0.327451,0.51938,0.089415,-0.087,0.129984,0.12922,0.221747,-0.040604,0.185236,0.154452,0.093812,-0.160848,0.483739,0.168856,0.05604,0.251283,
+ -0.154009,-0.119184,0.021299,0.473533,0.407224,0.47094,0.39891,0.133577,-0.086312,0.143301,0.093259,-0.114189,0.215609,0.207865,0.166414,-0.032506,0.179079,0.116048,0.110443,-0.19665,0.626371,0.064263,0.117353,0.213232,
+ -0.247108,-0.045272,0.072268,0.327422,0.475034,0.408573,0.380506,-0.064337,0.062133,0.238132,0.063114,-0.065089,0.106749,0.30291,0.099385,-0.009789,0.148894,0.125522,0.100206,-0.126373,0.525943,0.003713,0.215759,0.248857,
+ -0.195076,-0.106298,0.236805,0.376426,0.416669,0.359199,0.440959,-0.043283,0.070156,0.157805,0.021343,-0.046019,0.098145,0.344802,0.105021,0.012257,0.166641,0.127117,-0.021036,-0.004282,0.423305,0.088507,0.151019,0.260746,
+ -0.244171,-0.041058,0.342424,0.202914,0.461449,0.431423,0.307755,-0.023385,0.069411,0.158957,-0.074246,0.051544,0.040595,0.453894,0.002049,0.102084,0.128904,0.17785,-0.056254,0.032775,0.504269,0.03653,0.083959,0.308217,
+ -0.281457,0.053818,0.471455,0.231818,0.490413,0.379199,0.399575,-0.21916,0.296634,0.18627,-0.180158,0.153773,0.005672,0.388841,-0.002055,0.083185,0.136851,0.11675,0.049739,-0.020009,0.565189,-0.02923,0.148715,0.311808,
+ -0.171362,-0.021192,0.635463,0.148567,0.326915,0.578952,0.576233,-0.511003,0.632995,0.277403,-0.114768,0.054949,0.121008,0.321315,-0.030897,0.069308,0.198364,0.004958,0.143533,-0.020009,0.517708,0.019129,0.059212,0.266173,
+ -0.158564,-0.016022,0.538118,0.21285,0.354029,0.490872,0.457441,-0.521919,0.826772,0.165103,-0.175649,0.216703,0.05051,0.390716,-0.07616,0.036374,0.243609,0.06356,0.108371,0.075479,0.309516,0.104278,0.073248,0.196216
 ];
 
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function makeNormal(rng){let spare=null;return function(){if(spare!==null){const s=spare;spare=null;return s;}let u,v,s;do{u=rng()*2-1;v=rng()*2-1;s=u*u+v*v;}while(s>=1||s===0);const m=Math.sqrt(-2*Math.log(s)/s);spare=v*m;return u*m;};}
 
-//let sampleReturns = Array.from({ length: 288 }, () => Math.random() * 0.02 - 0.01); // Simulated random monthly returns
-let simulatedReturns = generateBootstrapReturn(sampleReturns);
+function horizon(p){ const endAge=Math.max(100,p.planAge); return {endAge, Y:endAge-p.age+1, planIdx:p.planAge-p.age}; }
 
-return simulatedReturns;
-
-}
-
-function GetEquityReturns(equityMean, equityStdDev, flag) {
-
-let annualCAGRReturns = new Array(75);
-//console.log(equityMean, equityStdDev);
-if(flag == 0)
-{
-	// Add historical returns here	
-	annualCAGRReturns = GetNifty50Returns();//
-}
-else
-{
-annualCAGRReturns=generateMonteCarloCoefficients(equityMean/100,equityStdDev/100);
-}
-return annualCAGRReturns;
-}
-
-function generateMonteCarloCoefficients(mean, stdDev, maxErrorPercent = 10, numSamples = 75, maxAttempts = 2000) {
-    function generateRandomNormal_int(mean, stdDev) {
-        let u1 = 1.0 - Math.random(); // Avoid log(0)
-        let u2 = Math.random();
-        let z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
-        return z0 * stdDev + mean;
+/* Generate random market paths once; every run reuses them (common random numbers). */
+function genPaths(p){
+  const {Y}=horizon(p); const n=Math.max(1,Math.floor(p.sims));
+  const rng=mulberry32(Math.floor(p.seed)||1), N=makeNormal(rng);
+  const eq=new Float64Array(n*Y), debt=new Float64Array(n*Y), infl=new Float64Array(n*Y);
+  const tScale=Math.sqrt(3/5);
+  const tDraw=()=>{const z=N();let c=0;for(let k=0;k<5;k++){const x=N();c+=x*x;}return z/Math.sqrt(c/5)*tScale;};
+  for(let s=0;s<n;s++){
+    const b=s*Y;
+    if(p.model==='hist'){
+      let filled=0;
+      while(filled<Y){
+        const slice=Math.floor(rng()*12)*24, start=Math.floor(rng()*24);
+        for(let k=0;k<6&&filled<Y;k++){eq[b+filled]=NIFTY_ROLLING[slice+((start+k)%24)];filled++;}
+      }
+    } else {
+      for(let i=0;i<Y;i++){const z=p.model==='mct'?tDraw():N();eq[b+i]=Math.max(-0.95,p.eqMean/100+p.eqSD/100*z);}
     }
-
-    function calculateMean(arr) {
-        return arr.reduce((sum, val) => sum + val, 0) / arr.length;
+    for(let i=0;i<Y;i++){
+      debt[b+i]=Math.max(-0.5,p.debtMean/100+p.debtSD/100*N());
+      infl[b+i]=Math.max(-0.05,p.inflMean/100+p.inflSD/100*N());
     }
-
-    function calculateStdDev(arr, mean) {
-        let variance = arr.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / arr.length;
-        return Math.sqrt(variance);
-    }
-
-    let coefficients = [];
-    let bestCoefficients = [];
-    let bestMeanError = Infinity;
-    let bestStdDevError = Infinity;
-
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        coefficients = Array.from({ length: numSamples }, () => generateRandomNormal_int(mean, stdDev));
-        let calculatedMean = calculateMean(coefficients);
-        let calculatedStdDev = calculateStdDev(coefficients, calculatedMean);
-
-        let meanErrorPercent = (Math.abs(calculatedMean - mean) / mean) * 100;
-        let stdDevErrorPercent = (Math.abs(calculatedStdDev - stdDev) / stdDev) * 100;
-
-        // Check if within the acceptable percentage error
-        if (meanErrorPercent <= maxErrorPercent && stdDevErrorPercent <= maxErrorPercent) {
-            return coefficients; // Return immediately if within range
-        }
-
-        // Save the best attempt based on total error
-        let totalError = meanErrorPercent + stdDevErrorPercent;
-        if (totalError < bestMeanError + bestStdDevError) {
-            bestCoefficients = coefficients;
-            bestMeanError = meanErrorPercent;
-            bestStdDevError = stdDevErrorPercent;
-        }
-    }
-
-    //console.warn(Warning: Could not generate coefficients within ${maxErrorPercent}% error after ${maxAttempts} attempts.);
-    return bestCoefficients; // Return best attempt found
-}
-
-function generateBootstrapReturn(returns, yearsToGenerate = 75, blockSize = 6) {
-    /**
-     * Generates one 75-year bootstrap sequence using rolling annual returns.
-     *
-     * @param {number[]} returns - 1D array of length 288 (24 years × 12 rolling windows).
-     * @param {number} yearsToGenerate - Number of years per sequence (default = 75).
-     * @param {number} blockSize - Number of years per sampled block (default = 6).
-     * @returns {number[]} - Simulated bootstrap returns for 75 years.
-     */
-
-    let simulatedReturns = [];
-
-    while (simulatedReturns.length < yearsToGenerate) {
-        // Pick a random starting index
-		let randomYear = Math.floor(Math.random() * 12); //pick a random year select the time slice
-		let timeslice = new Array(24);
-		for(let i = 0;i<24;i++)
-		{
-			timeslice[i]=returns[i+randomYear*24];
-		}
-        let startIdx = Math.floor(Math.random() * 24); //pick a random index to pick within that time slice window
-       
-        // Select a block of returns, handling wrap-around
-        let endIdx = startIdx + blockSize;
-        if (endIdx > 24) {
-            let block = timeslice.slice(startIdx).concat(timeslice.slice(0, endIdx - 24));
-            simulatedReturns.push(...block);
-        } else {
-            simulatedReturns.push(...timeslice.slice(startIdx, endIdx));
-        }
-    }
-
-    return simulatedReturns.slice(0, yearsToGenerate); // Ensure exactly 75 years
-}
-
-function determineWithdrawalStrategy(equityCorpus, debtCorpus, annualExpense, equityGrowth, meanEquityGrowth) {
-
-  // Check for insufficient funds first
-  if (equityCorpus + debtCorpus < annualExpense) {
-    return "No Funds Left"; 
   }
-
-  // Prioritize Equity with Strong Growth & Sufficient Corpus
-  if (equityCorpus > 2 * annualExpense && equityGrowth > meanEquityGrowth) { 
-    return "Equity"; 
-  }
-
-  // Consider Balanced Approach (Significant Equity & Debt)
-  if (equityCorpus > annualExpense && debtCorpus > annualExpense) { 
-    return "Balanced"; 
-  }
-
-  // Prioritize Debt (Sufficient Debt)
-  if (debtCorpus > annualExpense) {
-    return "Debt"; 
-  }
-
-  // Default to No Withdrawal (Insufficient funds for either)
-  return "No Withdrawal"; 
+  return {n,Y,eq,debt,infl};
 }
 
-function plotCumulativeFrequency(cmfarraybkup, initialAge,numRows) {
-  // Sort the data in ascending order (if not already sorted)
-  // const sortedData = [...data].sort((a, b) => a - b); 
-
-  // Create Chart.js data structure
-  
-    // Calculate total frequency
-	let totf = 0;
-  for (let i = 0; i < numRows; i++) {
-    totf += cmfarraybkup[i];
-  }
-
-  // Calculate cumulative frequency
-  for (let i = 1; i < numRows; i++) {
-    cmfarraybkup[i] += cmfarraybkup[i - 1];
-  }
-
-  // Normalize cumulative frequency
-  for (let i = 0; i < numRows; i++) {
-    cmfarraybkup[i] /= totf; 
-	cmfarraybkup[i] = 1 - cmfarraybkup[i];
-  }
-  
-  let data=cmfarraybkup;
-// Get the canvas and adjust for high-resolution screens
-const canvas = document.getElementById('myChart');
-const ctx = canvas.getContext('2d');
-
-// Ensure high-resolution rendering
-const dpi = window.devicePixelRatio || 1;
-canvas.width = canvas.clientWidth * dpi;
-canvas.height = canvas.clientHeight * dpi;
-ctx.scale(dpi, dpi);
-
-// Prepare chart data
-const chartData = {
-    labels: data.map((_, index) => index + initialAge), // Add initial age and increment by 1
-    datasets: [{
-        label: 'Confidence Graph',
-        data: data.map(value => value * 100), // Convert to percentages
-        backgroundColor: 'rgba(75, 192, 192, 0.7)',
-        borderColor: 'rgba(75, 192, 192, 1)',
-        borderWidth: 1
-    }]
-};
-
-// Destroy existing chart (if any)
-const existingChart = Chart.getChart('myChart');
-if (existingChart) {
-    existingChart.destroy();
+function slabTax(x,k){
+  if(x<=0) return 0;
+  const reb=1200000*k; if(x<=reb) return 0;
+  const br=[400000,800000,1200000,1600000,2000000,2400000], rt=[0,.05,.10,.15,.20,.25,.30];
+  let tax=0, prev=0;
+  for(let j=0;j<rt.length;j++){const top=j<br.length?br[j]*k:Infinity; if(x>prev) tax+=(Math.min(x,top)-prev)*rt[j]; prev=top;}
+  tax=Math.min(tax,x-reb); // marginal relief just above the rebate limit
+  return tax*1.04;
+}
+function taxFor(p,eqG,dG,i,k){
+  if(p.taxMode==='none') return 0;
+  if(p.taxMode==='flat') return Math.max(0,eqG)*p.flatEq/100+Math.max(0,dG)*p.flatDebt/100;
+  const rate=p.ltcgHike?Math.min(30,12.5+2.5*Math.floor(i/3)):12.5;
+  return Math.max(0,eqG-125000*k)*rate/100*1.04 + slabTax(dG,k);
 }
 
-// Create a new chart
-new Chart(ctx, {
-    type: 'bar',
-    data: chartData,
-    options: {
-        responsive: true,
-        maintainAspectRatio: false, // Allow flexible resizing
-        interaction: {
-            mode: 'nearest',
-            intersect: false
-        },
-        plugins: {
-            title: {
-                display: true,
-                text: 'Retirement Confidence Graph',
-                font: { size: 18 },
-                padding: { top: 10, bottom: 20 }
-            },
-            tooltip: {
-                enabled: true,
-                callbacks: {
-                    label: function(tooltipItem) {
-                        return tooltipItem.raw.toFixed(2) + '%';
-                    }
-                }
-            }
-        },
-        scales: {
-            x: {
-                title: { display: true, text: 'Age' }
-            },
-            y: {
-                title: { display: true, text: 'Confidence Level (%)' },
-                min: 0,
-                max: 100,
-                ticks: {
-                    callback: function(value) {
-                        return value + '%';
-                    }
-                }
-            }
-        }
+/* Simulate one path. ov = overrides {corpus, expense}. out = optional arrays to fill. rec = return yearly rows. */
+function simulate(p,P,s,ov,out,rec){
+  const Y=P.Y, b=s*Y, planIdx=p.planAge-p.age;
+  const corpus=(ov&&ov.corpus!=null)?ov.corpus:p.corpus;
+  const expense=(ov&&ov.expense!=null)?ov.expense:p.expense;
+  const strat=p.strategy, goals=p.goals||[];
+  const lateF=age=>age>=p.lateAge?(1+p.latePct/100):1;
+  const rows=rec?[]:null;
+
+  // starting need (year 0, today's money)
+  const goals0=goals.reduce((a,g)=>a+(g.age===p.age?g.amt:0),0);
+  const inc0=p.age>=p.incAge?p.incAmt:0;
+  const life0=expense*lateF(p.age);
+  const need0=Math.max(0,life0+p.health+goals0-inc0);
+
+  let E,D;
+  if(strat==='bucket'){D=Math.min(corpus,p.buffer*need0);E=corpus-D;}
+  else{E=corpus*p.eqPct/100;D=corpus-E;}
+  let Eb=E*(1-p.eqGainPct/100), Db=D;
+  const WR0=corpus>0?life0/corpus:Infinity;
+  let F=1, cum=1, incVal=0, incOn=false, depl=-1, taxReal=0, realAtPlan=0;
+  const nYears=Math.max(1,planIdx);
+
+  for(let i=0;i<Y;i++){
+    if(i>0) cum*=(1+P.infl[b+i]);
+    const age=p.age+i, k=p.indexTax?cum:1;
+    const lifePlan=expense*cum*lateF(age);
+    if(strat==='guardrails' && i>0){
+      const tot=E+D;
+      if(tot>0){
+        const wr=lifePlan*F/tot;
+        if(wr>WR0*(1+p.gUp/100)) F=Math.max(p.gFloor/100,F*(1-p.gAdj/100));
+        else if(wr<WR0*(1-p.gLow/100)) F=Math.min(1.5,F*(1+p.gAdj/100));
+      }
     }
-});
-}
+    const life=lifePlan*F;
+    const health=p.health*Math.pow(1+p.healthInfl/100,i);
+    let goal=0; for(const g of goals) if(g.age===age) goal+=g.amt*cum;
+    let inc=0;
+    if(p.incAmt>0 && age>=p.incAge){
+      if(!incOn){incVal=p.incAmt*cum;incOn=true;}
+      else incVal=(p.incMode==='infl')?p.incAmt*cum:incVal*(1+p.incGrowth/100);
+      inc=incVal;
+    }
+    const need=Math.max(0,life+health+goal-inc);
+    const tot=E+D;
+    const gE=E>0?Math.max(0,1-Eb/E):0, gD=D>0?Math.max(0,1-Db/D):0;
+    const split=G=>{
+      let sE,sD;
+      if(strat==='bucket'){sD=Math.min(G,D);sE=G-sD;}
+      else{const f=tot>0?E/tot:0;sE=G*f;sD=G-sE;}
+      return [Math.min(sE,E),Math.min(sD,D)];
+    };
+    // gross-up for tax (fixed-point iteration)
+    let G=need, T=0, sE=0, sD=0;
+    for(let it=0;it<5;it++){
+      [sE,sD]=split(Math.min(G,tot));
+      T=taxFor(p,sE*gE,sD*gD,i,k);
+      const nG=need+T; if(Math.abs(nG-G)<1) {G=nG;break;} G=nG;
+    }
+    if(G>tot+0.5 || tot<=0 && need>0){
+      depl=i;
+      if(rec) rows.push({i,age,infl:i>0?P.infl[b+i]:0,re:P.eq[b+i],rd:P.debt[b+i],need,life,health,goal,inc,sE:E,sD:D,tax:0,E:0,D:0,cum,F,wr:tot>0?need/tot:Infinity,fail:true});
+      break;
+    }
+    [sE,sD]=split(G);
+    T=taxFor(p,sE*gE,sD*gD,i,k);
+    const eqGw=sE*gE, dGw=sD*gD;
+    if(E>0){Eb-=sE*(Eb/E);} E-=sE;
+    if(D>0){Db-=sD*(Db/D);} D-=sD;
+    if(E<1e-6){E=0;Eb=0;} if(D<1e-6){D=0;Db=0;}
+    const wr=tot>0?G/tot:0;
 
-function calculateShortTermRollingCAGR(cagrReturns, windowSize) {
-  const rollingCAGR = [];
+    // returns
+    const re=P.eq[b+i], rd=P.debt[b+i];
+    E*=(1+re); D*=(1+rd);
 
-  // Ensure windowSize is within valid range
-  if (windowSize <= 0 || windowSize > cagrReturns.length) {
-    console.error("Invalid window size for rolling CAGR calculation.");
-    return [];
+    // rebalance / refill
+    let addEqG=0, addDG=0;
+    if(strat==='bucket'){
+      const target=p.buffer*need*(1+(i+1<Y?P.infl[b+i+1]:p.inflMean/100));
+      if(re>=0 && D<target && E>0){
+        const x=Math.min(target-D,E), g=Math.max(0,1-Eb/E);
+        addEqG=x*g; Eb-=x*(Eb/E); E-=x; D+=x; Db+=x;
+      }
+    } else {
+      const t=(p.eqPct+(p.eqEndPct-p.eqPct)*Math.min(1,(i+1)/nYears))/100;
+      const t2=E+D;
+      if(t2>0){
+        const cur=E/t2;
+        if(Math.abs(cur-t)*100>p.band){
+          if(cur>t){const x=E-t*t2, g=Math.max(0,1-Eb/E); addEqG=x*g; Eb-=x*(Eb/E); E-=x; D+=x; Db+=x;}
+          else{const x=D-(1-t)*t2, g=Math.max(0,1-Db/D); addDG=x*g; Db-=x*(Db/D); D-=x; E+=x; Eb+=x;}
+        }
+      }
+    }
+    let rebTax=0;
+    if(addEqG>0||addDG>0){
+      rebTax=Math.max(0,taxFor(p,eqGw+addEqG,dGw+addDG,i,k)-T);
+      if(rebTax>0){
+        if(D>=rebTax){Db-=rebTax*(Db/D);D-=rebTax;}
+        else if(E+D>=rebTax){const r=rebTax-D;D=0;Db=0;Eb-=r*(Eb/E);E-=r;}
+        else{E=0;D=0;Eb=0;Db=0;}
+      }
+    }
+    taxReal+=(T+rebTax)/cum;
+    const real=(E+D)/cum;
+    if(i===planIdx) realAtPlan=real;
+    if(out){out.wealth[b+i]=real; out.spend[b+i]=F;}
+    if(rec) rows.push({i,age,infl:i>0?P.infl[b+i]:0,re,rd,need,life,health,goal,inc,sE,sD,tax:T+rebTax,E,D,cum,F,wr,fail:false});
   }
+  if(out && depl>=0){for(let i=depl;i<Y;i++){out.wealth[b+i]=0;out.spend[b+i]=0;}}
+  return {depl,realAtPlan,taxReal,need0,rows};
+}
 
-  // Calculate rolling CAGR
-  for (let i = 0; i < cagrReturns.length - windowSize + 1; i++) {
-    const windowReturns = cagrReturns.slice(i, i + windowSize); 
-    const cumulativeReturn = windowReturns.reduce((acc, curr) => acc * (1 + curr), 1);
-    const rollingCAGRValue = Math.pow(cumulativeReturn, 1 / windowSize) - 1;
-    rollingCAGR.push(rollingCAGRValue);
+function successOf(depl,planIdx){return depl===-1||depl>planIdx;}
+
+function runAll(p,P,ov,collect){
+  const planIdx=p.planAge-p.age;
+  const out=collect?{wealth:new Float32Array(P.n*P.Y),spend:new Float32Array(P.n*P.Y)}:null;
+  const depl=new Int32Array(P.n), realAtPlan=new Float64Array(P.n), taxReal=new Float64Array(P.n);
+  let ok=0, need0=0;
+  for(let s=0;s<P.n;s++){
+    const r=simulate(p,P,s,ov,out,false);
+    depl[s]=r.depl; realAtPlan[s]=r.realAtPlan; taxReal[s]=r.taxReal; need0=r.need0;
+    if(successOf(r.depl,planIdx)) ok++;
   }
-
-  return rollingCAGR;
+  return {success:ok/P.n,depl,realAtPlan,taxReal,out,need0};
 }
 
-function ShapiroWilkW_Findia(data) {
-    // Sort the data in ascending order
-    let sortedAsc = [...data].sort((a, b) => a - b);
-   
-    // Calculate the mean
-    let mean = data.reduce((sum, val) => sum + val, 0) / data.length;
-
-    // Shapiro-Wilk coefficients
-    let aCoeffSW = [
-        0.3751, 0.2574, 0.226, 0.2032, 0.1847, 0.1691, 0.1554, 0.143, 0.1317,
-        0.1212, 0.1113, 0.102, 0.0932, 0.0846, 0.0764, 0.0685, 0.0608, 0.0532,
-        0.0459, 0.0386, 0.0314, 0.0244, 0.0174, 0.104, 0.0035, -0.0035, -0.0174,
-        -0.0244, -0.0314, -0.0386, -0.0459, -0.0532, -0.0608, -0.0685, -0.0764,
-        -0.0846, -0.0932, -0.102, -0.104, -0.1113, -0.1212, -0.1317, -0.143,
-        -0.1554, -0.1691, -0.1847, -0.2032, -0.226, -0.2574, -0.3751
-    ];
-
-    let sum_xx1 = 0, sum_ax1 = 0;
-
-    // Compute sums in a single loop
-    for (let i = 0; i < data.length; i++) {
-        let diff = sortedAsc[i] - mean;
-        sum_xx1 += diff * diff; // (x - mean)^2
-        sum_ax1 += sortedAsc[i] * aCoeffSW[i]; // a * x
-    }
-
-    // Compute W statistic
-    let w = 0;
-	if(sum_xx1 == 0)
-	{
-		w=0;
-	}
-	else
-	{
-		w = sum_ax1*sum_ax1 / sum_xx1;
-	}
-
-    // Reference p-value (threshold)
-    let ref_p = 0.947;
-
-    // Return both W value and decision
-	if(w>1){w=1;}
-    return { w, isNormal: w > ref_p ? 1 : 0 };
-}
-function analyzeRetirementFailures(returnMetricsMatrix, retirementYears, failureLimit, totalSimulations) {
-    if (!Array.isArray(returnMetricsMatrix) || !Array.isArray(retirementYears) || returnMetricsMatrix.length !== retirementYears.length) {
-        console.error("Error: Mismatch between return metrics count and retirement years count.");
-        return {};
-    }
-
-    // Step 1: Filter and process failure cases
-    let filteredData = returnMetricsMatrix
-        .map((metrics, index) => {
-            let validRetirementYears = retirementYears[index];
-
-            if (typeof validRetirementYears !== "number" || validRetirementYears <= 0) {
-                console.warn(`Skipping invalid retirement years at index ${index}:`, validRetirementYears);
-                return null;
-            }
-
-            let processedMetrics = {};
-            for (let [key, value] of Object.entries(metrics)) {
-                if (Array.isArray(value)) {
-                    processedMetrics[key] = value.slice(0, validRetirementYears);
-                } else {
-                    processedMetrics[key] = value;
-                }
-            }
-
-            return { ...processedMetrics, retirementYears: validRetirementYears };
-        })
-        .filter(data => data !== null && data.retirementYears < failureLimit); // Only consider failures
-
-    let totalFailures = filteredData.length;
-
-    if (totalFailures === 0) {
-        console.warn("No failed simulations found below the given limit.");
-        return {};
-    }
-
-    // Step 2: Compute cumulative failure counts properly
-    let cumulativeCount = 0;
-    let cumulativeNegativeYears = 0;
-    let cumulativeData = [];
-    let seenYears = new Set();
-
-    filteredData
-        .sort((a, b) => a.retirementYears - b.retirementYears)
-        .forEach((data) => {
-            if (!seenYears.has(data.retirementYears)) {
-                let newFailures = filteredData.filter(d => d.retirementYears === data.retirementYears);
-                cumulativeCount += newFailures.length;
-                cumulativeNegativeYears += newFailures.reduce((sum, d) => sum + (d.numNegativeYears || 0), 0);
-                seenYears.add(data.retirementYears);
-            }
-            cumulativeData.push({
-                ...data,
-                cumulativeCount,
-                cumulativeNegativeYears,
-                percentile: (cumulativeCount / totalFailures) * 100
-            });
-        });
-
-    // Step 3: Compute percentile thresholds dynamically
-    let percentiles = [];
-    for (let p = 10; p <= 100; p += 10) {
-        let percentileEntry = cumulativeData.find(d => d.percentile >= p) || cumulativeData[cumulativeData.length - 1];
-        if (!percentiles.includes(percentileEntry)) {
-            percentiles.push(percentileEntry);
-        }
-    }
-
-    // Step 4: Summarize Data for Percentiles
-    function summarizeData(slice, isFullFailureSet = false) {
-        if (!slice.length) return {};
-
-        let keys = Object.keys(slice[0]).filter(k =>
-            k !== "simulationID" && k !== "retirementYears" &&
-            k !== "cumulativeCount" && k !== "percentile"
-        );
-
-        let summary = {
-            count: isFullFailureSet ? totalFailures : slice.length,
-            totalSimulations: totalSimulations,
-            failureRate: ((slice.length / totalSimulations) * 100).toFixed(2) + "%",
-            isFullFailureSet
-        };
-
-        let cumulativeNegativeYears = 0;
-
-        keys.forEach(key => {
-            let values = slice.map(row => row[key]).filter(v => v !== undefined && v !== null);
-
-            if (key === "numNegativeYears") {
-                cumulativeNegativeYears = values.reduce((sum, val) => sum + val, 0);
-                summary[key] = cumulativeNegativeYears; // Now properly summing
-            } else {
-                let meanValue = values.reduce((sum, val) => sum + val, 0) / values.length;
-                if (["meanReturn", "stdDev", "worst3YrReturn", "worst5YrReturn", "worst10YrReturn", "maxDrawdown"].includes(key)) {
-                    meanValue = meanValue * 100;
-                    summary[key] = meanValue.toFixed(2) + "%";
-                } else {
-                    summary[key] = meanValue.toFixed(2);
-                }
-            }
-        });
-
-        console.log(`Summary for percentile group (size: ${slice.length}):`, summary);
-        return summary;
-    }
-
-    let percentileSummaries = {};
-    percentiles.forEach((entry) => {
-        let label = `Bottom ${entry.percentile.toFixed(1)}%`;
-        percentileSummaries[label] = summarizeData(cumulativeData.filter(d => d.retirementYears <= entry.retirementYears));
-    });
-
-    percentileSummaries["Bottom 100% (All Failures)"] = summarizeData(filteredData, true);
-
-    // Final validation to check count consistency
-    //console.log("Final Failure Count Validation:");
-    //console.log("Total Failures:", totalFailures);
-    //console.log("Bottom 100% Count:", percentileSummaries["Bottom 100% (All Failures)"].count);
-    //console.log("Cumulative Negative Years in Bottom 100%:", percentileSummaries["Bottom 100% (All Failures)"].numNegativeYears);
-
-    return percentileSummaries;
-}
-
-class ReturnMetricsTracker {
-    constructor() {
-        this.returnMetricsMatrix = []; // Stores computed metrics for all simulations
-        this.simulationID = 1; // Track the number of processed simulations
-    }
-
-    calculateMetrics(returns) {
-        function mean(arr) {
-            return arr.reduce((sum, val) => sum + val, 0) / arr.length;
-        }
-
-        function standardDeviation(arr, meanValue) {
-            let variance = arr.reduce((sum, val) => sum + Math.pow(val - meanValue, 2), 0) / arr.length;
-            return Math.sqrt(variance);
-        }
-
-        function rollingReturns(arr, years) {
-            if (arr.length < years) return NaN; // Not enough data for rolling calculation
-            let minReturn = Infinity;
-            for (let i = 0; i <= arr.length - years; i++) {
-                let sum = arr.slice(i, i + years).reduce((a, b) => a + b, 0);
-                let avg = sum / years;
-                if (avg < minReturn) minReturn = avg;
-            }
-            return minReturn;
-        }
-
-        function maxDrawdown(arr) {
-		//console.log(arr);
-            let peak = arr[0];
-            let maxDrawdown = 0;
-            let cumulative = 0;
-            for (let i = 0; i < arr.length; i++) {
-                cumulative += arr[i];
-                peak = Math.max(peak, cumulative);
-                maxDrawdown = Math.min(maxDrawdown, cumulative - peak);
-            }
-            return maxDrawdown;
-        }
-
-        function skewness(arr, meanValue, stdDev) {
-            if (arr.length < 3) return NaN; // Not enough data
-            let n = arr.length;
-            let sum = arr.reduce((acc, val) => acc + Math.pow((val - meanValue) / stdDev, 3), 0);
-            return (n / ((n - 1) * (n - 2))) * sum;
-        }
-
-        function kurtosis(arr, meanValue, stdDev) {
-            if (arr.length < 4) return NaN; // Not enough data
-            let n = arr.length;
-            let sum = arr.reduce((acc, val) => acc + Math.pow((val - meanValue) / stdDev, 4), 0);
-            return ((n * (n + 1)) / ((n - 1) * (n - 2) * (n - 3))) * sum - (3 * Math.pow(n - 1, 2)) / ((n - 2) * (n - 3));
-        }
-
-        let meanReturn = mean(returns);
-        let stdDev = standardDeviation(returns, meanReturn);
-        let worst10YrReturn = rollingReturns(returns, 10);
-        let worst5YrReturn = rollingReturns(returns, 5);
-        let worst3YrReturn = rollingReturns(returns, 3);
-        let maxDD = maxDrawdown(returns);
-        let skew = skewness(returns, meanReturn, stdDev);
-        let kurt = kurtosis(returns, meanReturn, stdDev);
-        let numNegativeYears = returns.filter(r => r < 0).length;
-        let avgFirst10Yrs = mean(returns.slice(0, 10));
-
-        return {
-            meanReturn,
-            stdDev,
-            worst10YrReturn,
-            worst5YrReturn,
-            worst3YrReturn,
-            maxDrawdown: maxDD,
-            skewness: skew,
-            kurtosis: kurt,
-            numNegativeYears,
-            avgFirst10Yrs
-        };
-    }
-
-    addSimulation(returns, successYears) {
-        if (!Array.isArray(returns) || returns.length !== 75) {
-            console.error("Invalid input: Returns array must have exactly 75 values.");
-            return;
-        }
-        if (typeof successYears !== "number" || successYears <= 0 || successYears > 75) {
-            console.error("Invalid input: successYears must be between 1 and 75.");
-            return;
-        }
-
-        let trimmedReturns = returns.slice(0, successYears); // Use only returns up to successYears
-        let metrics = this.calculateMetrics(trimmedReturns);
-
-        this.returnMetricsMatrix.push({
-            simulationID: this.simulationID,
-            successYears: successYears,
-            ...metrics
-        });
-
-        this.simulationID++; // Increment simulation ID for the next batch
-    }
-
-    getReturnMetricsMatrix() {
-        return this.returnMetricsMatrix;
-    }
-}
-    </script>
-
-<script>
-  function showProcessing(message = "Processing... Please wait.") {
-    document.getElementById("processingStatus").innerText = message;
+/* Bisection on a monotone parameter to hit target success. */
+function solve(p,P,key,target){
+  const base=p[key];
+  let lo=0, hi=Math.max(1,base);
+  const succ=v=>runAll(p,P,{[key]:v},false).success;
+  if(key==='expense'){ let g=0; while(succ(hi)>=target && g++<12) hi*=2; if(succ(0)<target) return 0; }
+  else { let g=0; while(succ(hi)<target && g++<12) hi*=2; if(succ(hi)<target) return Infinity; }
+  for(let it=0;it<24;it++){
+    const mid=(lo+hi)/2, ok=succ(mid)>=target;
+    if(key==='expense'){ if(ok) lo=mid; else hi=mid; } else { if(ok) hi=mid; else lo=mid; }
+    if(hi-lo<Math.max(500,base*0.002)) break;
   }
+  return key==='expense'?lo:hi;
+}
 
-  function hideProcessing(message = "Processing Complete!") {
-    document.getElementById("processingStatus").innerText = message;
-  }
+function pct(sorted,q){ if(!sorted.length) return NaN; const x=(sorted.length-1)*q, a=Math.floor(x), c=Math.ceil(x); return sorted[a]+(sorted[c]-sorted[a])*(x-a); }
 
-  const originalRunSimulationBucket = runSimulationBucket;
+function eqStats(P,s,len){
+  const b=s*P.Y; len=Math.min(len,P.Y);
+  let idx=1,peak=1,mdd=0,prod=1; const ix=[1];
+  for(let i=0;i<len;i++){prod*=(1+P.eq[b+i]); idx=prod; ix.push(idx); if(idx>peak)peak=idx; mdd=Math.min(mdd,idx/peak-1);}
+  const cagr=(a,n)=>Math.pow(a,1/n)-1;
+  const n10=Math.min(10,len);
+  let worst5=Infinity; for(let i=0;i+5<=len;i++) worst5=Math.min(worst5,cagr(ix[i+5]/ix[i],5));
+  let inf10=0; for(let i=0;i<n10;i++) inf10+=P.infl[b+i]; inf10/=n10;
+  return {c10:cagr(ix[n10],n10),call:cagr(ix[len],len),worst5:isFinite(worst5)?worst5:NaN,mdd,inf10};
+}
 
-  runSimulationBucket = function(sim_flag) {
-    showProcessing();
-    setTimeout(() => {
-      originalRunSimulationBucket(sim_flag);
-      hideProcessing();
-    }, 100); // slight delay to ensure message updates
-  };
+function rrrLasts(corpus,expense,r,age,endAge){
+  let C=corpus;
+  for(let a=age;a<=endAge;a++){ if(C<expense-1e-6) return a-1; C=(C-expense)*(1+r); }
+  return Infinity;
+}
+
+if(typeof module!=='undefined') module.exports={genPaths,simulate,runAll,solve,slabTax,taxFor,horizon,pct,eqStats,rrrLasts,successOf};
 </script>
 
+<!-- ======================= UI ======================= -->
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const DEFAULTS={
+  age:45,planAge:90,corpus:40000000,expense:1200000,eqGainPct:0,
+  health:0,healthInfl:10,lateAge:75,latePct:0,
+  g1n:"",g1a:"",g1age:"",g2n:"",g2a:"",g2age:"",g3n:"",g3a:"",g3age:"",
+  incAmt:0,incAge:60,incMode:"infl",incGrowth:0,
+  model:"mc",inflMean:7,inflSD:2,eqMean:10,eqSD:15,debtMean:6,debtSD:2,
+  strategy:"static",eqPct:60,eqEndPct:60,band:5,buffer:7,gUp:20,gLow:20,gAdj:10,gFloor:75,
+  taxMode:"india",indexTax:true,ltcgHike:false,flatEq:12.5,flatDebt:15,
+  sims:2000,seed:12345,target:90
+};
+const PRESETS={
+  findia:{inflMean:7,inflSD:2,eqMean:10,eqSD:15,debtMean:6,debtSD:2},
+  pess:{inflMean:7.5,inflSD:2.5,eqMean:9,eqSD:20,debtMean:6,debtSD:2},
+  opt:{inflMean:6,inflSD:1.5,eqMean:13,eqSD:18,debtMean:7.5,debtSD:1.5}
+};
+const RADIOS=["model","strategy"], TEXTS=["g1n","g2n","g3n"], SELECTS=["incMode","taxMode"], CHECKS=["indexTax","ltcgHike"];
+
+function setForm(v){
+  for(const [k,val] of Object.entries(v)){
+    if(RADIOS.includes(k)){const r=document.querySelector(`input[name="${k}"][value="${val}"]`); if(r) r.checked=true; continue;}
+    const el=$(k); if(!el) continue;
+    if(CHECKS.includes(k)) el.checked=!!val; else el.value=val;
+  }
+  syncAll();
+}
+function getForm(){
+  const v={};
+  for(const k of Object.keys(DEFAULTS)){
+    if(RADIOS.includes(k)){v[k]=(document.querySelector(`input[name="${k}"]:checked`)||{}).value||DEFAULTS[k];continue;}
+    const el=$(k);
+    if(CHECKS.includes(k)) v[k]=el.checked;
+    else if(TEXTS.includes(k)||SELECTS.includes(k)) v[k]=el.value;
+    else v[k]=el.value===""?"":parseFloat(el.value);
+  }
+  return v;
+}
+function toParams(v){
+  const num=(x,d)=>(x===""||isNaN(x))?d:x;
+  const p={...v};
+  for(const k of Object.keys(DEFAULTS)) if(typeof DEFAULTS[k]==="number") p[k]=num(v[k],DEFAULTS[k]);
+  p.goals=[1,2,3].map(j=>({name:v["g"+j+"n"]||("Goal "+j),amt:parseFloat(v["g"+j+"a"]),age:parseInt(v["g"+j+"age"])})).filter(g=>g.amt>0&&g.age>=p.age);
+  p.sims=Math.min(20000,Math.max(1,Math.round(p.sims)));
+  p.age=Math.round(p.age); p.planAge=Math.round(p.planAge);
+  return p;
+}
+
+/* formatting */
+const inr=x=>"₹"+Math.round(x).toLocaleString("en-IN");
+function short(x){
+  if(!isFinite(x)) return "—";
+  const a=Math.abs(x), sg=x<0?"−":"";
+  if(a>=1e7) return sg+"₹"+(a/1e7).toFixed(2)+" Cr";
+  if(a>=1e5) return sg+"₹"+(a/1e5).toFixed(2)+" L";
+  return sg+"₹"+Math.round(a).toLocaleString("en-IN");
+}
+const pc=(x,d=1)=>isFinite(x)?(x*100).toFixed(d)+"%":"—";
+function words(x){
+  if(!x||isNaN(x)) return "";
+  if(x>=1e7) return (x/1e7).toLocaleString("en-IN",{maximumFractionDigits:2})+" Crore";
+  if(x>=1e5) return (x/1e5).toLocaleString("en-IN",{maximumFractionDigits:2})+" Lakh";
+  return Math.round(x).toLocaleString("en-IN");
+}
+
+function syncAll(){
+  document.querySelectorAll(".words").forEach(w=>{const v=parseFloat($(w.dataset.for).value);w.textContent=v>0?"= ₹"+words(v):"";});
+  document.querySelectorAll("input[type=range][data-sync]").forEach(r=>{r.value=$(r.dataset.sync).value;});
+  const strat=(document.querySelector('input[name="strategy"]:checked')||{}).value;
+  document.querySelectorAll(".cond[data-strat]").forEach(c=>c.classList.toggle("show",c.dataset.strat.split(" ").includes(strat)));
+  document.querySelectorAll(".cond[data-tax]").forEach(c=>c.classList.toggle("show",c.dataset.tax===$("taxMode").value));
+  $("incGrowthWrap").style.display=$("incMode").value==="fixed"?"":"none";
+  const hist=(document.querySelector('input[name="model"]:checked')||{}).value==="hist";
+  $("eqInputs").style.opacity=hist?.45:1;
+  $("eqInputs").title=hist?"Ignored in historical mode — equity returns come from Nifty data":"";
+}
+
+document.addEventListener("input",e=>{
+  if(e.target.matches("input[type=range][data-sync]")) $(e.target.dataset.sync).value=e.target.value;
+  syncAll();
+});
+document.addEventListener("change",syncAll);
+document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click",()=>setForm(PRESETS[b.dataset.preset])));
+$("reseed").addEventListener("click",()=>{$("seed").value=Math.floor(Math.random()*1e6);});
+$("resetBtn").addEventListener("click",()=>{setForm(DEFAULTS);try{localStorage.removeItem("findia_v2");}catch(e){} history.replaceState(null,"",location.pathname);});
+$("themeBtn").addEventListener("click",()=>{
+  const r=document.documentElement, dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme=dark?"light":"dark"; try{localStorage.setItem("findia_theme",r.dataset.theme);}catch(e){}
+  if(LAST) render(LAST);
+});
+$("shareBtn").addEventListener("click",async()=>{
+  const url=location.origin+location.pathname+"#"+btoa(unescape(encodeURIComponent(JSON.stringify(getForm()))));
+  history.replaceState(null,"",url);
+  try{await navigator.clipboard.writeText(url);$("status").textContent="Share link copied!";}catch(e){$("status").textContent="Link is in your address bar — copy it from there.";}
+});
+
+/* ---------- run ---------- */
+let LAST=null, charts={};
+$("runBtn").addEventListener("click",()=>{
+  const v=getForm(), p=toParams(v);
+  if(p.planAge<=p.age){$("status").textContent="⚠ 'Plan until age' must be more than current age.";return;}
+  if(p.corpus<=0){$("status").textContent="⚠ Enter a retirement corpus.";return;}
+  try{localStorage.setItem("findia_v2",JSON.stringify(v));}catch(e){}
+  $("status").textContent="Running "+p.sims.toLocaleString("en-IN")+" simulations…";
+  $("runBtn").disabled=true;
+  setTimeout(()=>{
+    try{
+      const t0=performance.now();
+      const P=genPaths(p);
+      const main=runAll(p,P,null,true);
+      $("status").textContent="Finding safe spending and required corpus…";
+      setTimeout(()=>{
+        try{
+          const tgt=p.target/100;
+          const safeExp=solve(p,P,"expense",tgt);
+          const needCorpus=solve(p,P,"corpus",tgt);
+          LAST={p,P,main,safeExp,needCorpus};
+          render(LAST);
+          $("status").textContent="Done in "+((performance.now()-t0)/1000).toFixed(1)+"s";
+        }catch(err){console.error(err);$("status").textContent="Something went wrong: "+err.message;}
+        $("runBtn").disabled=false;
+      },20);
+    }catch(err){console.error(err);$("status").textContent="Something went wrong: "+err.message;$("runBtn").disabled=false;}
+  },30);
+});
+
+function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+
+function render(R){
+  const {p,P,main,safeExp,needCorpus}=R;
+  const {endAge,Y,planIdx}=horizon(p);
+  const n=P.n, ages=Array.from({length:Y},(_,i)=>p.age+i);
+  $("results").classList.add("show");
+  Chart.defaults.color=cssVar("--muted"); Chart.defaults.borderColor=cssVar("--line");
+  Chart.defaults.font.family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif";
+
+  // survival: lastFunded age per sim
+  const lastFunded=Array.from(main.depl,d=>d===-1?Infinity:p.age+d-1);
+  const surv=ages.map(a=>lastFunded.filter(x=>x>=a).length/n);
+  const succ=main.success;
+
+  // verdict
+  const tgt=p.target/100, v=$("verdict");
+  v.className="verdict"+(succ>=tgt?"":succ>=0.75?" warn":" bad");
+  $("verdictTitle").textContent=(succ>=tgt?"✅ ":succ>=0.75?"⚠️ ":"❌ ")+`${pc(succ,1)} chance your money lasts till age ${p.planAge}`;
+  const wr0=main.need0/p.corpus;
+  let txt=`Starting withdrawal rate is ${pc(wr0,2)} of your corpus. `;
+  if(succ>=tgt) txt+=`That clears your ${p.target}% target. You could spend up to ${short(safeExp)}/yr (today's money) and still meet it.`;
+  else if(isFinite(needCorpus)) txt+=`To reach ${p.target}% confidence, either bring lifestyle spending down to about ${short(safeExp)}/yr or grow the corpus to about ${short(needCorpus)}.`;
+  else txt+=`Even a much larger corpus doesn't reach ${p.target}% under these assumptions — check the inputs.`;
+  $("verdictText").textContent=txt;
+
+  // KPIs
+  const finals=Array.from(main.realAtPlan).sort((a,b)=>a-b);
+  const taxes=Array.from(main.taxReal).sort((a,b)=>a-b);
+  const kp=[
+    ["Success to age "+p.planAge,pc(succ,1),p.sims.toLocaleString("en-IN")+" simulations"],
+    ["Safe lifestyle spend @"+p.target+"%",short(safeExp)+"/yr",safeExp>=p.expense?"vs your "+short(p.expense):"you plan "+short(p.expense)],
+    ["Corpus needed @"+p.target+"%",isFinite(needCorpus)?short(needCorpus):"Not reachable","you have "+short(p.corpus)],
+    ["Median wealth at "+p.planAge,short(pct(finals,0.5)),"in today's ₹ · 10th pct "+short(pct(finals,0.1))],
+    ["Lifetime tax (median)",short(pct(taxes,0.5)),"in today's ₹"],
+    ["Starting withdrawal rate",pc(wr0,2),"of corpus in year 1"]
+  ];
+  $("kpis").innerHTML=kp.map(([k,val,s])=>`<div class="kpi"><div class="k">${k}</div><div class="v">${val}</div><div class="s">${s}</div></div>`).join("");
+
+  // fan chart
+  const qs=[0.1,0.25,0.5,0.75,0.9], fan=qs.map(()=>[]);
+  const col=new Float64Array(n);
+  for(let i=0;i<Y;i++){
+    for(let s=0;s<n;s++) col[s]=main.out.wealth[s*Y+i];
+    const srt=Array.from(col).sort((a,b)=>a-b);
+    qs.forEach((q,j)=>fan[j].push(pct(srt,q)/1e7));
+  }
+  const brand=cssVar("--brand");
+  drawChart("fanChart",{type:"line",data:{labels:ages,datasets:[
+    {label:"",data:fan[4],borderWidth:0,pointRadius:0,fill:false},
+    {label:"10th–90th percentile",data:fan[0],borderWidth:0,pointRadius:0,fill:"-1",backgroundColor:cssVar("--band1")},
+    {label:"",data:fan[3],borderWidth:0,pointRadius:0,fill:false},
+    {label:"25th–75th percentile",data:fan[1],borderWidth:0,pointRadius:0,fill:"-1",backgroundColor:cssVar("--band2")},
+    {label:"Median",data:fan[2],borderColor:brand,backgroundColor:brand,borderWidth:2.5,pointRadius:0,fill:false}
+  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
+    plugins:{legend:{labels:{filter:i=>i.text!==""}},tooltip:{filter:i=>i.dataset.label!=="",callbacks:{title:t=>"Age "+t[0].label,label:c=>c.dataset.label+": ₹"+c.raw.toFixed(2)+" Cr"}}},
+    scales:{x:{title:{display:true,text:"Age"}},y:{title:{display:true,text:"₹ Crore (today's money)"},beginAtZero:true}}}});
+
+  // survival chart
+  const good=cssVar("--good"), warn=cssVar("--warn"), bad=cssVar("--bad");
+  drawChart("survChart",{type:"bar",data:{labels:ages,datasets:[{label:"Confidence",data:surv.map(x=>x*100),
+    backgroundColor:surv.map((x,i)=>ages[i]>p.planAge?cssVar("--line"):x>=tgt?good:x>=0.75?warn:bad)}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{title:t=>"Age "+t[0].label,label:c=>c.raw.toFixed(1)+"% of simulations still have money"}}},
+    scales:{x:{title:{display:true,text:"Age"}},y:{min:0,max:100,title:{display:true,text:"Confidence (%)"},ticks:{callback:v=>v+"%"}}}}});
+
+  // confidence table
+  const confAge=c=>{let best=null;for(let i=0;i<Y;i++) if(surv[i]>=c) best=ages[i];
+    if(best===null) return "Before "+p.age; if(best===endAge&&surv[Y-1]>=c) return endAge+"+"; return best;};
+  $("confTable").innerHTML="<tr><th>Confidence</th><th>Money lasts till age</th></tr>"+
+    [50,65,75,80,90,95].map(c=>`<tr><td>${c}% confidence</td><td><b>${confAge(c/100)}</b></td></tr>`).join("");
+
+  // RRR
+  const rr=[2,1,0,-1.5,-2];
+  $("rrrTable").innerHTML="<tr><th>Real return</th><th>Corpus lasts till age</th></tr>"+rr.map(r=>{
+    const a=rrrLasts(p.corpus,main.need0,r/100,p.age,150);
+    return `<tr><td>${r>0?"+":""}${r}%</td><td>${a===Infinity?"Forever":a>=100?"100+":a<p.age?"Not even 1 year":a}</td></tr>`;}).join("");
+
+  // guardrails spending
+  if(p.strategy==="guardrails"){
+    $("spendCard").style.display="";
+    const med=[],p10=[];
+    for(let i=0;i<Y;i++){
+      for(let s=0;s<n;s++) col[s]=main.out.spend[s*Y+i];
+      const srt=Array.from(col).sort((a,b)=>a-b); med.push(pct(srt,0.5)*100); p10.push(pct(srt,0.1)*100);
+    }
+    drawChart("spendChart",{type:"line",data:{labels:ages,datasets:[
+      {label:"Median",data:med,borderColor:brand,pointRadius:0,borderWidth:2.5},
+      {label:"10th percentile (bad markets)",data:p10,borderColor:warn,pointRadius:0,borderWidth:2,borderDash:[6,4]}]},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+": "+c.raw.toFixed(0)+"%"}}},
+      scales:{x:{title:{display:true,text:"Age"}},y:{min:0,title:{display:true,text:"% of planned lifestyle spend"},ticks:{callback:v=>v+"%"}}}}});
+  } else $("spendCard").style.display="none";
+
+  // failure analysis
+  const len=planIdx+1, F=[], S=[];
+  for(let s=0;s<n;s++){const st=eqStats(P,s,len); (successOf(main.depl[s],planIdx)?S:F).push(st);}
+  const avg=(arr,k)=>arr.length?arr.reduce((a,x)=>a+(isFinite(x[k])?x[k]:0),0)/arr.length:NaN;
+  const rowsF=[["Simulations",F.length.toLocaleString("en-IN"),S.length.toLocaleString("en-IN")],
+    ["Equity CAGR, first 10 years",pc(avg(F,"c10")),pc(avg(S,"c10"))],
+    ["Equity CAGR, whole plan",pc(avg(F,"call")),pc(avg(S,"call"))],
+    ["Worst 5-year equity CAGR",pc(avg(F,"worst5")),pc(avg(S,"worst5"))],
+    ["Max equity drawdown",pc(avg(F,"mdd")),pc(avg(S,"mdd"))],
+    ["Avg inflation, first 10 years",pc(avg(F,"inf10")),pc(avg(S,"inf10"))]];
+  $("failTable").innerHTML=`<tr><th>Average across…</th><th>Failed</th><th>Succeeded</th></tr>`+rowsF.map(r=>`<tr><td>${r[0]}</td><td>${F.length?r[1]:"—"}</td><td>${S.length?r[2]:"—"}</td></tr>`).join("");
+  if(F.length){
+    const fa=lastFunded.filter(x=>x<p.planAge).sort((a,b)=>a-b);
+    const gap=avg(S,"c10")-avg(F,"c10");
+    $("failNote").innerHTML=`Failed plans ran out of money at a median age of <b>${Math.round(pct(fa,0.5))+1}</b> (earliest ${fa[0]+1}). `+
+      (gap>0.02?`Their first-decade equity CAGR was <b>${(gap*100).toFixed(1)} points lower</b> — bad returns early in retirement (sequence risk) are the main danger, so a larger debt buffer for the first years helps.`:`Failures are driven by overall low returns and high inflation rather than just a bad start.`);
+  } else $("failNote").textContent="No simulation failed before your plan age.";
+
+  // diagnostics
+  const dg=[10,20,30].filter(y=>y<=Y).map(y=>{
+    const c=[]; for(let s=0;s<n;s++){let pr=1;for(let i=0;i<y;i++)pr*=1+P.eq[s*Y+i];c.push(Math.pow(pr,1/y)-1);} c.sort((a,b)=>a-b);
+    return [y,pct(c,0.1),pct(c,0.5),pct(c,0.9)];});
+  $("diagTable").innerHTML=`<tr><th>Period</th><th>10th pct</th><th>Median</th><th>90th pct</th></tr>`+dg.map(r=>`<tr><td>${r[0]}-year CAGR</td><td>${pc(r[1])}</td><td>${pc(r[2])}</td><td>${pc(r[3])}</td></tr>`).join("");
+  let m=0,m2=0,cnt=n*Y; for(let j=0;j<cnt;j++){m+=P.eq[j];} m/=cnt; for(let j=0;j<cnt;j++){m2+=(P.eq[j]-m)**2;} const sd=Math.sqrt(m2/cnt);
+  let im=0; for(let j=0;j<cnt;j++) im+=P.infl[j]; im/=cnt;
+  $("diagNote").textContent=`Realised yearly equity return: mean ${pc(m)}, std-dev ${pc(sd)}. Average inflation ${pc(im)}.`+(p.model==="hist"?" (Historical mode: Nifty rolling returns 2000–2023.)":"");
+
+  // path ranking for cash-flow viewer
+  const order=Array.from({length:n},(_,s)=>s).sort((a,b)=>{
+    const da=main.depl[a]===-1?1e9:main.depl[a], db=main.depl[b]===-1?1e9:main.depl[b];
+    if(da!==db) return da-db; return main.realAtPlan[a]-main.realAtPlan[b];});
+  R.order=order;
+  renderCashFlow();
+}
+
+function drawChart(id,cfg){ if(charts[id]) charts[id].destroy(); charts[id]=new Chart($(id),cfg); }
+
+let CF_ROWS=[];
+function renderCashFlow(){
+  if(!LAST) return;
+  const {p,P,order}=LAST, q=parseFloat($("pathSel").value);
+  const s=order[Math.round(q*(order.length-1))];
+  const r=simulate(p,P,s,null,null,true);
+  const yr0=new Date().getFullYear(), g=p.strategy==="guardrails";
+  const head=["Age","Year","Inflation","Equity return","Debt return","Lifestyle","Healthcare","Goals","Other income","Need","From equity","From debt","Tax paid","Equity (end)","Debt (end)","Total (end)","Total in today's ₹","Withdrawal rate","Equity %"].concat(g?["Spend level"]:[]);
+  CF_ROWS=[head];
+  const html=r.rows.map(x=>{
+    const tot=x.E+x.D;
+    const cells=[x.age,yr0+x.i,x.i?pc(x.infl):"–",pc(x.re),pc(x.rd),short(x.life),short(x.health),x.goal?short(x.goal):"–",x.inc?short(x.inc):"–",short(x.need),
+      x.fail?"–":short(x.sE),x.fail?"–":short(x.sD),x.fail?"–":short(x.tax),
+      x.fail?"Ran out":short(x.E),x.fail?"":short(x.D),x.fail?"":short(tot),x.fail?"":short(tot/x.cum),pc(x.wr,2),x.fail?"":pc(tot>0?x.E/tot:0,0)].concat(g?[pc(x.F,0)]:[]);
+    CF_ROWS.push([x.age,yr0+x.i,(x.infl*100).toFixed(2),(x.re*100).toFixed(2),(x.rd*100).toFixed(2),Math.round(x.life),Math.round(x.health),Math.round(x.goal),Math.round(x.inc),Math.round(x.need),
+      x.fail?"":Math.round(x.sE),x.fail?"":Math.round(x.sD),x.fail?"":Math.round(x.tax),x.fail?"RAN OUT":Math.round(x.E),x.fail?"":Math.round(x.D),x.fail?"":Math.round(tot),x.fail?"":Math.round(tot/x.cum),(x.wr*100).toFixed(2),x.fail?"":(tot>0?x.E/tot*100:0).toFixed(1)].concat(g?[(x.F*100).toFixed(0)]:[]));
+    return `<tr class="${x.fail?"fail":""}">`+cells.map(c=>`<td>${c}</td>`).join("")+"</tr>";
+  }).join("");
+  const last=r.rows[r.rows.length-1];
+  const status=r.depl===-1?`<span class="pill good">Money lasts beyond ${horizon(p).endAge}</span>`:
+    `<span class="pill ${successOf(r.depl,p.planAge-p.age)?"good":"bad"}">Runs out at age ${last.age}</span>`;
+  $("cfTable").innerHTML="<thead><tr>"+head.map(h=>`<th>${h}</th>`).join("")+"</tr></thead><tbody>"+html+"</tbody>";
+  const st=$("cfStatus")||(()=>{const d=document.createElement("div");d.id="cfStatus";d.className="note";d.style.marginBottom="8px";$("cfTable").parentElement.before(d);return d;})();
+  st.innerHTML="This simulation: "+status;
+}
+$("pathSel").addEventListener("change",renderCashFlow);
+$("csvBtn").addEventListener("click",()=>{
+  if(!CF_ROWS.length) return;
+  const csv=CF_ROWS.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download="findia-cashflow.csv"; a.click(); URL.revokeObjectURL(a.href);
+});
+
+/* ---------- init ---------- */
+(function init(){
+  try{const t=localStorage.getItem("findia_theme"); if(t) document.documentElement.dataset.theme=t;}catch(e){}
+  let v={...DEFAULTS};
+  try{
+    if(location.hash.length>1) v={...v,...JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1)))))};
+    else {const s=localStorage.getItem("findia_v2"); if(s) v={...v,...JSON.parse(s)};}
+  }catch(e){}
+  setForm(v);
+})();
+</script>
 </body>
 </html>
