@@ -397,6 +397,12 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:24px 16px 4
     <div class="verdict" id="verdict"><h2 id="verdictTitle"></h2><div id="verdictText"></div></div>
     <div class="info" id="accuracy"></div>
     <div class="kpis" id="kpis"></div>
+    <div class="card" id="sipCard" style="display:none;margin-bottom:14px">
+      <h3>How much SIP do you need?</h3>
+      <p class="note" style="margin-top:0" id="sipNote"></p>
+      <div class="tablewrap"><table id="sipTableEl"></table></div>
+      <p class="note" style="margin-bottom:0">Worked out automatically by re-running the same simulated markets — no need to keep changing the SIP yourself.</p>
+    </div>
 
     <div class="card">
       <h3>Your total wealth over time (in today's ₹)</h3>
@@ -962,13 +968,17 @@ $("runBtn").addEventListener("click",async()=>{
     const P=genPaths(p), main=runAll(p,P,null,true), tgt=p.target/100, nS=Math.min(P.n,1000), pre=p.retAge>p.age;
     st.textContent="Finding your safe monthly spend…"; await tick();
     const safeExp=solve(p,P,"expense",tgt,nS);
-    let needSip=null, earliest=null, extra=null;
+    let needSip=null, earliest=null, extra=null, sipTable=null;
     if(pre){
       st.textContent="Finding the SIP you need…"; await tick(); needSip=solve(p,P,"sip",tgt,nS);
       st.textContent="Finding your earliest retirement age…"; await tick(); earliest=solveRetAge(p,P,tgt,nS);
+      const H0=horizon(p), cand=[...new Set([p.retAge-5,p.retAge-2,p.retAge,p.retAge+2,p.retAge+5,earliest].filter(a=>a!=null&&a>p.age&&a<H0.planEnd))].sort((x,y)=>x-y);
+      sipTable=[];
+      for(const a of cand){ st.textContent=`Working out SIP needed to retire at ${a}…`; await tick();
+        sipTable.push([a,a===p.retAge?needSip:solve({...p,retAge:a},P,"sip",tgt,nS)]); }
     }
     st.textContent="Finding extra investment needed…"; await tick(); extra=solve(p,P,"extra",tgt,nS);
-    LAST={p,P,main,safeExp,needSip,earliest,extra,mode:v.mode};
+    LAST={p,P,main,safeExp,needSip,earliest,extra,sipTable,mode:v.mode};
     render(LAST);
     st.textContent="Done in "+((performance.now()-t0)/1000).toFixed(1)+"s";
     $("results").scrollIntoView({behavior:"smooth",block:"start"});
@@ -1005,6 +1015,7 @@ function render(R){
   let html="";
   if(succ>=tgt){
     html+=`<p>That clears your ${p.target}% target. You could spend up to <b>${short(safeExp)}/month</b> (today's money) and still meet it${safeExp>p.monthlyExp?` — ${short(safeExp-p.monthlyExp)} more than you plan`:""}.</p>`;
+    if(pre&&needSip!=null&&isFinite(needSip)) html+=`<p>${needSip===0?"Your current investments alone are enough — you don't need any further SIP.":`The minimum SIP you need is <b>${short(needSip)}/month</b>${p.sipStep?` (rising ${p.sipStep}%/yr)`:""} — you invest ${short(p.sip)}.`}</p>`;
     if(pre&&earliest!=null&&earliest<p.retAge) html+=`<p>You could even retire at <b>${earliest}</b> instead of ${p.retAge}.</p>`;
   } else {
     html+=`<p>To reach ${p.target}% confidence, any <b>one</b> of these would do it:</p><ul>`;
@@ -1047,6 +1058,15 @@ function render(R){
     acc.innerHTML=tips.length?`<h3>ℹ️ Could be more accurate</h3>These details are still at their defaults:<ul>${tips.map(t=>"<li>"+t+"</li>").join("")}</ul>`
       :`<h3>✓ Detailed plan</h3>You've filled in the main details. Try the presets in box 7 to see how sensitive the plan is to market returns.`;
   }
+
+  /* SIP by retirement age */
+  if(pre&&R.sipTable&&R.sipTable.length){
+    $("sipCard").style.display="";
+    $("sipNote").innerHTML=`Monthly SIP needed for a ${p.target}% chance the money lasts till ${H.planEnd}${p.sipStep?`, increasing ${p.sipStep}% every year`:""}. Uses everything you entered — current investments${R.mode==="detail"?", EPF/PPF/NPS, goals, income":""} and market assumptions.`;
+    $("sipTableEl").innerHTML="<tr><th>Retire at</th><th>SIP needed / month</th><th>vs your SIP</th></tr>"+R.sipTable.map(([a,v])=>{
+      const d=isFinite(v)?v-p.sip:Infinity;
+      return `<tr${a===p.retAge?' style="font-weight:700"':""}><td>${a}${a===p.retAge?" (your plan)":""}</td><td>${v===0?"₹0 — already enough":isFinite(v)?short(v):"Not reachable"}</td><td>${!isFinite(d)?"—":d<=0?'<span class="pill good">✓ covered</span>':'<span class="pill bad">+'+short(d)+'</span>'}</td></tr>`;}).join("");
+  } else $("sipCard").style.display="none";
 
   /* KPIs */
   const kp=[];
