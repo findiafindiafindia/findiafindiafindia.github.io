@@ -240,10 +240,32 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:24px 16px 4
     <section class="card" data-level="detail">
       <h2><span class="num">4</span>Expenses over time <span class="tag opt">Optional</span></h2>
       <p class="why">Not all costs rise at the same speed. Big one-time costs can sink a plan if they're forgotten.</p>
-      <div class="sub">Healthcare (from retirement)</div>
-      <div class="row2">
-        <div class="field"><label for="health">Insurance + medical (₹/yr today)</label><input type="number" id="health" step="5000"><div class="words" data-for="health"></div><div class="hint">Leave 0 if it's inside your monthly expense</div></div>
-        <div class="field"><label for="healthInfl">Medical inflation (%)</label><input type="number" id="healthInfl" step="0.5"><div class="hint">Usually 10–14% in India</div></div>
+      <div class="sub">Healthcare — prefilled with typical values, change if you know better</div>
+      <p class="note" style="margin:2px 0 8px">Counted from retirement, in today's money. <b>Remove these from your monthly expense</b> so they aren't counted twice.</p>
+      <div class="row3">
+        <div class="field"><label for="premium">Health insurance premium (₹/yr)</label><input type="number" id="premium" step="1000"><div class="words" data-for="premium"></div><div class="hint">Whole family, today's rate</div></div>
+        <div class="field"><label for="premJump">Premium jump at each age band (%)</label><input type="number" id="premJump" step="5"><div class="hint">At 60, 65, 70, 75, 80 — typically 10–25%</div></div>
+        <div class="field"><label for="healthInfl">Medical inflation (%)</label><input type="number" id="healthInfl" step="0.5"><div class="hint">Recently 10–14%; over decades a smaller gap over general inflation is more likely</div></div>
+      </div>
+      <div class="field"><label for="health">Routine medical not covered by insurance (₹/yr)</label><input type="number" id="health" step="5000"><div class="words" data-for="health"></div><div class="hint">Medicines, doctor visits, tests, dental, glasses</div></div>
+      <label class="check"><input type="checkbox" id="medEvents"><span><b>Random big medical bills</b> — the part insurance doesn't pay (room-rent caps, co-pay, exclusions, cover running out)</span></label>
+      <div class="cond" id="evBox">
+        <div class="rowg" style="grid-template-columns:1.3fr .8fr .8fr .8fr;margin-top:0">
+          <div class="field"><label for="evCost">Cost per event (₹ today)</label><input type="number" id="evCost" step="50000"></div>
+          <div class="field"><label for="ev60">Chance/yr 60s (%)</label><input type="number" id="ev60" step="0.5"></div>
+          <div class="field"><label for="ev70">70s (%)</label><input type="number" id="ev70" step="0.5"></div>
+          <div class="field"><label for="ev80">80+ (%)</label><input type="number" id="ev80" step="0.5"></div>
+        </div>
+        <div class="hint note">Chance applies per person. Defaults mean roughly one big bill every 10–15 years in your 70s and 80s.</div>
+      </div>
+      <label class="check"><input type="checkbox" id="ltcOn"><span><b>Long-term care</b> in old age — caregiver, nursing at home, assisted living</span></label>
+      <div class="cond" id="ltcBox">
+        <div class="row3">
+          <div class="field"><label for="ltcCost">Cost (₹/yr today)</label><input type="number" id="ltcCost" step="10000"><div class="words" data-for="ltcCost"></div><div class="hint">Rises with general inflation (mostly caregiver wages)</div></div>
+          <div class="field"><label for="ltcAge">Possible from age</label><input type="number" id="ltcAge"></div>
+          <div class="field"><label for="ltcProb">Chance of starting each year (%)</label><input type="number" id="ltcProb" step="1"><div class="hint">Once it starts, it continues</div></div>
+        </div>
+        <div class="hint note">Default 8%/yr from 80 ≈ half of people need care by 88.</div>
       </div>
       <div class="sub">Later-life spending</div>
       <div class="row2">
@@ -472,6 +494,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:24px 16px 4
         <li><b>Two phases.</b> Before retirement, your SIP (rising by the step-up each year) is invested in your chosen mix, and EPF, PPF and NPS grow with their own contributions. At retirement, EPF and PPF are added to your investments tax-free. NPS pays out its lump sum, and the rest buys a fixed lifelong annuity. If you entered an SCSS amount, it is invested then.</li>
         <li><b>Each year in retirement:</b> spending (lifestyle + healthcare + goals + recurring costs) minus income (pension, rent, annuity, SCSS interest) is withdrawn first. The rest earns that year's returns, then the portfolio is rebalanced (or the bucket refilled), and the year's tax is paid.</li>
         <li><b>Success</b> means money lasts till your plan age (the later of you and your spouse), and leaves your legacy target if you set one. <b>"Money outlasts you"</b> uses realistic lifespans instead: a Gompertz mortality curve (approximate, not an official Indian life table) gives each simulation a random lifespan for you (and your spouse). This shows the chance you never run out while alive.</li>
+        <li><b>Healthcare:</b> the premium rises with medical inflation and also jumps by the set % at ages 60, 65, 70, 75 and 80. Routine medical rises with medical inflation. Big medical bills happen at random each year, with the chance rising by decade (per person for couples). Long-term care can start at random after the set age, continues once it starts, and rises with general inflation. A big bill or care before retirement is paid from investments. In Simple mode, the premium and routine medical are assumed to be inside your monthly expense; only the random shocks are added.</li>
         <li><b>Couples:</b> after the first partner's planned age, lifestyle and healthcare spending drop to the survivor %. If investments are split, tax is worked out for each person separately on half the income.</li>
         <li><b>Tax (FY 2026-27, new regime):</b> cost basis is tracked, so only gains are taxed.
           <ul>
@@ -517,6 +540,7 @@ const NIFTY_MU=NIFTY_ROLLING.reduce((a,x)=>a+x,0)/NIFTY_ROLLING.length;
 const NIFTY_SD=Math.sqrt(NIFTY_ROLLING.reduce((a,x)=>a+(x-NIFTY_MU)**2,0)/NIFTY_ROLLING.length);
 const OUTLOOK_MODE={below:82,avg:86,above:90};   // Gompertz modal age of death
 const GOMP_B=10;                                  // Gompertz dispersion (years)
+const PREM_BANDS=[60,65,70,75,80];
 const SCSS_LIMIT=3000000, PPF_LIMIT=150000, EQ_EXEMPT=125000, BASIC_EXEMPT=400000;
 
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -541,7 +565,10 @@ function genPaths(p){
   const H=horizon(p), Y=H.Y, n=Math.max(1,Math.floor(p.sims));
   const rng=mulberry32(Math.floor(p.seed)||1), N=makeNormal(rng);
   const eq=new Float64Array(n*Y), intl=new Float64Array(n*Y), gold=new Float64Array(n*Y),
-        debt=new Float64Array(n*Y), infl=new Float64Array(n*Y), death=new Float64Array(n);
+        debt=new Float64Array(n*Y), infl=new Float64Array(n*Y), death=new Float64Array(n),
+        medU=new Float64Array(n*Y), ltcU=new Float64Array(n*Y);
+  const rngH=mulberry32((Math.floor(p.seed)||1)*7919+13);   // separate stream: health shocks don't change market paths
+  for(let j=0;j<n*Y;j++){medU[j]=rngH();ltcU[j]=rngH();}
   const tScale=Math.sqrt(3/5);
   const tDraw=()=>{const z=N();let c=0;for(let k=0;k<5;k++){const x=N();c+=x*x;}return z/Math.sqrt(c/5)*tScale;};
   const M=OUTLOOK_MODE[p.outlook]||86, rho=0.5, rho2=Math.sqrt(1-rho*rho);
@@ -566,7 +593,7 @@ function genPaths(p){
     if(p.couple){const ds=gompDeath(p.spAge,M,Math.max(1e-12,rng()))-p.spAge+p.age; d=Math.max(d,ds);}
     death[s]=Math.min(d,H.endAge+0.999);
   }
-  return {n,Y,eq,intl,gold,debt,infl,death};
+  return {n,Y,eq,intl,gold,debt,infl,death,medU,ltcU};
 }
 
 /* ---------- Tax (FY 2026-27, new regime) ---------- */
@@ -637,6 +664,7 @@ function simulate(p,P,s,ov,out,rec){
   const w0=weights(p,retIdx>0?p.eqPre:p.eqRet), L0=p.savings+extra;
   for(let j=0;j<4;j++){V[j]=L0*w0[j]; B[j]=j<3?V[j]*(1-p.eqGainPct/100):V[j];}
   let epf=p.epfBal, ppf=p.ppfBal, nps=p.npsBal, S=0, ann=0;
+  let ltcOn=false, healthReal=0;
   let F=1, WR0=null, cum=1, depl=-1, taxReal=0, realAtPlan=0, corpusAtRet=NaN, need0=NaN, wrRet=NaN;
   const incStart=p.incomes.map(()=>null);
   const rows=rec?[]:null;
@@ -667,7 +695,18 @@ function simulate(p,P,s,ov,out,rec){
         else if(wr<WR0*(1-p.gLow/100)) F=Math.min(1.5,F*(1+p.gAdj/100));}
     }
     const life=lifePlan*F;
-    const health=isRet?p.health*Math.pow(1+p.healthInfl/100,i)*survF(age):0;
+    // ---- healthcare: premium with age-band jumps, routine costs, random big bills, long-term care
+    const mi=Math.pow(1+p.healthInfl/100,i), alive=survF(age)<1?1:persons;
+    const bands=PREM_BANDS.filter(a=>age>=a).length;
+    const prem=isRet?p.premium*mi*Math.pow(1+p.premJump/100,bands)*(alive/persons):0;
+    const routine=isRet?p.health*mi*survF(age):0;
+    let event=0;
+    if(p.medEvents){ const pe=(age>=80?p.ev80:age>=70?p.ev70:age>=60?p.ev60:0)/100;
+      if(pe>0&&P.medU[b+i]<1-Math.pow(1-pe,alive)) event=p.evCost*mi; }
+    if(p.ltcOn&&!ltcOn&&age>=p.ltcAge&&P.ltcU[b+i]<p.ltcProb/100) ltcOn=true;
+    const ltc=ltcOn?p.ltcCost*cum:0;              // mostly caregiver wages: grows with general inflation
+    const health=prem+routine+event+ltc;
+    healthReal+=health/cum;
     let goal=0; for(const g of p.goals) if(g.age===age) goal+=g.infl==null?g.amt*cum:g.amt*Math.pow(1+g.infl/100,i);
     let recur=0; for(const r of p.recur) if(age>=r.from&&age<=r.to) recur+=r.infl?r.amt*cum:r.amt;
     let inc=0;
@@ -687,7 +726,7 @@ function simulate(p,P,s,ov,out,rec){
 
     if(isRet&&i===retIdx){
       const T0=tot();
-      need0=(life+health+goal+recur-inc-ann-scssInt)/cum;
+      need0=(life+prem+routine+goal+recur-inc-ann-scssInt)/cum;
       corpusAtRet=(T0+S)/cum;
       WR0=T0>0?life/T0:Infinity;
       wrRet=T0>0?Math.max(0,need)/T0:Infinity;
@@ -706,7 +745,7 @@ function simulate(p,P,s,ov,out,rec){
       if(need>tot()+0.5){
         depl=i;
         if(rec) rows.push({i,age,isRet,fail:true,infl:i>0?P.infl[b+i]:0,re:P.eq[b+i],ri:P.intl[b+i],rg:P.gold[b+i],rd:P.debt[b+i],
-          contrib,acct,life,health,goal,recur,inc,ann,scssInt,need,sold,tax:0,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
+          contrib,acct,life,health,prem,routine,event,ltc,goal,recur,inc,ann,scssInt,need,sold,tax:0,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
         break;
       }
       const before=V.slice();
@@ -739,11 +778,11 @@ function simulate(p,P,s,ov,out,rec){
     const accts=epf+ppf+nps, total=tot()+S+accts, real=total/cum;
     if(i===H.planIdx) realAtPlan=real;
     if(out){out.wealth[b+i]=real; out.spend[b+i]=isRet?F:NaN;}
-    if(rec) rows.push({i,age,isRet,fail:false,infl:i>0?P.infl[b+i]:0,re,ri,rg,rd,contrib,acct,life,health,goal,recur,inc,ann,scssInt,need,sold,
+    if(rec) rows.push({i,age,isRet,fail:false,infl:i>0?P.infl[b+i]:0,re,ri,rg,rd,contrib,acct,life,health,prem,routine,event,ltc,goal,recur,inc,ann,scssInt,need,sold,
       tax:T,V:V.slice(),S,accts,cum,F,wr:Tst>0?Math.max(0,need)/Tst:0});
   }
   if(out&&depl>=0) for(let i=depl;i<Y;i++){out.wealth[b+i]=0; out.spend[b+i]=0;}
-  return {depl,realAtPlan,taxReal,need0,corpusAtRet,wrRet,rows,retIdx};
+  return {depl,realAtPlan,taxReal,healthReal,need0,corpusAtRet,wrRet,rows,retIdx};
 }
 
 function successOf(r,H,p){ return (r.depl===-1||r.depl>H.planIdx)&&r.realAtPlan>=(p.legacy||0)-1; }
@@ -751,17 +790,17 @@ function successOf(r,H,p){ return (r.depl===-1||r.depl>H.planIdx)&&r.realAtPlan>
 function runAll(p,P,ov,collect,nLim){
   const H=horizon(p), n=Math.min(P.n,nLim||P.n);
   const out=collect?{wealth:new Float32Array(n*P.Y),spend:new Float32Array(n*P.Y)}:null;
-  const depl=new Int32Array(n), realAtPlan=new Float64Array(n), taxReal=new Float64Array(n), corpusAtRet=new Float64Array(n);
+  const depl=new Int32Array(n), realAtPlan=new Float64Array(n), taxReal=new Float64Array(n), corpusAtRet=new Float64Array(n), healthReal=new Float64Array(n);
   let ok=0, okLife=0, need0=NaN, wrRet=NaN;
   for(let s=0;s<n;s++){
     const r=simulate(p,P,s,ov,out,false);
-    depl[s]=r.depl; realAtPlan[s]=r.realAtPlan; taxReal[s]=r.taxReal; corpusAtRet[s]=r.corpusAtRet;
+    depl[s]=r.depl; healthReal[s]=r.healthReal; realAtPlan[s]=r.realAtPlan; taxReal[s]=r.taxReal; corpusAtRet[s]=r.corpusAtRet;
     if(s===0){need0=r.need0;}
     if(successOf(r,H,p)) ok++;
     const lastFunded=r.depl===-1?Infinity:p.age+r.depl-1;
     if(lastFunded>=Math.floor(P.death[s])) okLife++;
   }
-  return {n,success:ok/n,lifeSuccess:okLife/n,depl,realAtPlan,taxReal,corpusAtRet,out,need0};
+  return {n,success:ok/n,lifeSuccess:okLife/n,depl,realAtPlan,taxReal,healthReal,corpusAtRet,out,need0};
 }
 
 /* Bisection on a monotone input to hit the target success rate. */
@@ -826,7 +865,8 @@ const DEFAULTS={
   age:40,retAge:55,lifeAge:85,monthlyExp:75000,savings:5000000,sip:50000,sipStep:5,
   epfBal:0,epfMonthly:0,epfRate:8.25,ppfBal:0,ppfYearly:0,ppfRate:7.1,npsBal:0,npsMonthly:0,npsEq:50,npsLump:80,annRate:6.5,
   couple:false,spAge:37,spLife:88,survPct:70,taxSplit:true,legacy:0,outlook:"avg",
-  health:0,healthInfl:10,lateAge:75,latePct:0,
+  premium:30000,premJump:15,health:15000,healthInfl:9,medEvents:true,evCost:300000,ev60:3,ev70:6,ev80:10,ltcOn:true,ltcCost:360000,ltcAge:80,ltcProb:8,
+  lateAge:75,latePct:0,
   g1n:"",g1a:"",g1age:"",g1inf:"",g2n:"",g2a:"",g2age:"",g2inf:"",g3n:"",g3a:"",g3age:"",g3inf:"",g4n:"",g4a:"",g4age:"",g4inf:"",
   r1n:"",r1a:"",r1from:"",r1to:"",r1inf:"infl",r2n:"",r2a:"",r2from:"",r2to:"",r2inf:"fixed",
   i1n:"",i1a:"",i1from:"",i1grow:"infl",i2n:"",i2a:"",i2from:"",i2grow:"5",
@@ -844,9 +884,9 @@ const PRESETS={
   pess:{inflMean:7.5,inflSD:2.5,eqMean:9,eqSD:20,debtMean:6,debtSD:2,intlMean:9,intlSD:18,goldMean:7,goldSD:16},
   opt:{inflMean:5.5,inflSD:1.5,eqMean:14,eqSD:18,debtMean:7.5,debtSD:1.5,intlMean:12,intlSD:17,goldMean:10,goldSD:15}
 };
-const RADIOS=["model","strategy"], CHECKS=["couple","taxSplit","indexTax","ltcgHike"];
+const RADIOS=["model","strategy"], CHECKS=["couple","taxSplit","indexTax","ltcgHike","medEvents","ltcOn"];
 const STRS=new Set(["mode","outlook","taxMode","r1inf","r2inf","i1grow","i2grow","g1n","g2n","g3n","g4n","r1n","r2n","i1n","i2n"]);
-const STORE_KEY="findia_v4";
+const STORE_KEY="findia_v5";
 
 /* ---------- form <-> values ---------- */
 function setForm(v){
@@ -870,7 +910,7 @@ function getForm(){
 }
 function toParams(v0){
   const v={...v0};
-  if(v.mode==="simple") for(const k of Object.keys(DEFAULTS)) if(!SIMPLE_KEYS.includes(k)) v[k]=DEFAULTS[k];
+  if(v.mode==="simple"){ for(const k of Object.keys(DEFAULTS)) if(!SIMPLE_KEYS.includes(k)) v[k]=DEFAULTS[k]; v.premium=0; v.health=0; }
   const p={...v};
   for(const k of Object.keys(DEFAULTS)) if(typeof DEFAULTS[k]==="number"){const x=v[k]; p[k]=(x===""||x==null||isNaN(x))?DEFAULTS[k]:x;}
   const n=x=>{const y=parseFloat(x);return isNaN(y)?null:y;};
@@ -922,6 +962,8 @@ function syncAll(){
   document.querySelectorAll(".cond[data-strat]").forEach(c=>c.classList.toggle("show",c.dataset.strat.split(" ").includes(strat)));
   document.querySelectorAll(".cond[data-tax]").forEach(c=>c.classList.toggle("show",c.dataset.tax===$("taxMode").value));
   $("coupleBox").classList.toggle("show",$("couple").checked);
+  $("evBox").classList.toggle("show",$("medEvents").checked);
+  $("ltcBox").classList.toggle("show",$("ltcOn").checked);
   const hist=(document.querySelector('input[name="model"]:checked')||{}).value==="hist";
   $("eqInputs").style.opacity=hist?.45:1;
   $("eqInputs").title=hist?"Ignored in historical mode — Indian equity comes from Nifty data":"";
@@ -1027,10 +1069,10 @@ function render(R){
   }
   const gm=(m,sd)=>m-sd*sd/200;   // typical long-run (geometric) return
   const dp={...p,eqMean:gm(p.eqMean,p.eqSD),debtMean:gm(p.debtMean,p.debtSD),intlMean:gm(p.intlMean,p.intlSD),goldMean:gm(p.goldMean,p.goldSD),
-    eqSD:0,debtSD:0,inflSD:0,intlSD:0,goldSD:0,model:"mc",sims:1};
+    eqSD:0,debtSD:0,inflSD:0,intlSD:0,goldSD:0,model:"mc",sims:1,medEvents:false,ltcOn:false};
   const dr=simulate(dp,genPaths(dp),0,null,null,false);
   const dAge=dr.depl===-1?"beyond "+H.endAge:"age "+(p.age+dr.depl-1);
-  if(p.model!=="hist") html+=`<p class="note">If markets delivered their typical long-run return every single year (equity ≈ ${gm(p.eqMean,p.eqSD).toFixed(1)}% CAGR, inflation ${p.inflMean}%), money would last till <b>${dAge}</b>. Real returns swing around that, and a few bad years early in retirement can drain a corpus — the ${pc(succ,0)} accounts for that.</p>`;
+  if(p.model!=="hist") html+=`<p class="note">If markets delivered their typical long-run return every single year (equity ≈ ${gm(p.eqMean,p.eqSD).toFixed(1)}% CAGR, inflation ${p.inflMean}%), money would last till <b>${dAge}</b> (ignoring random medical shocks). Real returns swing around that, and a few bad years early in retirement can drain a corpus — the ${pc(succ,0)} accounts for that.</p>`;
   $("verdictText").innerHTML=html;
 
   /* accuracy guidance */
@@ -1038,10 +1080,10 @@ function render(R){
   if(R.mode==="simple"){
     acc.innerHTML=`<h3>ℹ️ This is a quick estimate from 6 answers</h3>
       It assumed: everything you own is invested ${p.eqPre}% in equity until retirement, ${p.eqRet}% at retirement falling to ${p.eqEnd}% by the end, the rest in debt/FD.
-      Returns: equity 12%, debt 7%, inflation 6% a year on average (with realistic ups and downs). Indian tax rules are applied. No pension, no big one-time expenses.
+      Returns: equity 12%, debt 7%, inflation 6% a year on average (with realistic ups and downs). Indian tax rules are applied. Your monthly expense is assumed to include insurance & routine medical. On top, it adds realistic <b>health shocks</b>: a ${short(p.evCost)} hospital bill (today's ₹, rising ${p.healthInfl}%/yr) with a ${p.ev60}% / ${p.ev70}% / ${p.ev80}% yearly chance in your 60s / 70s / 80+, and a ${p.ltcProb}% yearly chance from ${p.ltcAge} of needing long-term care at ${short(p.ltcCost/12)}/month. No pension, no other big one-time expenses.
       <br><b>Switch to Detailed mode to make it more accurate</b> — each item can change the answer a lot:
       <ul><li><b>EPF / PPF / NPS</b> with ongoing contributions — often a third of a salaried person's retirement money</li>
-      <li><b>Healthcare</b> separately — medical costs rise ~10%/yr, much faster than other spending</li>
+      <li><b>Healthcare</b> separately — insurance premiums jump at 60, 65, 70… and medical costs rise ~10%/yr, much faster than other spending</li>
       <li><b>Children's education & marriage</b>, car, home repairs — big one-time costs</li>
       <li><b>Pension, rent, SCSS</b> — income that reduces withdrawals</li>
       <li><b>Spouse</b> — longer planning horizon, but split investments can halve tax</li>
@@ -1050,7 +1092,7 @@ function render(R){
   } else {
     const tips=[];
     if(pre&&!(p.epfBal||p.epfMonthly||p.ppfBal||p.ppfYearly||p.npsBal||p.npsMonthly)) tips.push("No <b>EPF / PPF / NPS</b> entered (box 2). If you have them, add them — they can change the result a lot.");
-    if(!p.health) tips.push("<b>Healthcare</b> isn't entered separately (box 4). Medical costs rise ~10%/yr vs ~6% for other spending, so a separate entry is more realistic.");
+    if(p.premium===DEFAULTS.premium&&p.health===DEFAULTS.health) tips.push("<b>Healthcare</b> is using prefilled typical values (box 4): ₹30,000/yr premium, ₹15,000/yr routine medical, plus random big bills and long-term care. Replace them with your own premium if you know it — and remove medical costs from your monthly expense so they aren't counted twice.");
     if(!p.goals.length&&!p.recur.length) tips.push("No <b>one-time goals or recurring costs</b> (box 4) — children's education, marriage, a car, parents' care, EMIs.");
     if(!p.incomes.length&&!p.scss) tips.push("No <b>pension, rent or SCSS</b> income (box 5).");
     if(!p.couple) tips.push("Planning for two? Turn on <b>couple</b> (box 3) — longer horizon, but tax can drop sharply.");
@@ -1081,6 +1123,8 @@ function render(R){
   } else kp.push([`Extra needed @${p.target}%`,extra===0?"None":isFinite(extra)?short(extra):"Not reachable","lump sum invested today"]);
   kp.push([`Median left at ${H.planEnd}`,short(pct(finals,0.5)),`today's ₹ · bad case (10th pct) ${short(pct(finals,0.1))}`]);
   kp.push(["Lifetime tax (median)",short(pct(taxes,0.5)),"today's ₹"]);
+  const hc=Array.from(main.healthReal).sort((a,b)=>a-b);
+  if(hc[hc.length-1]>0) kp.push(["Lifetime healthcare (median)",short(pct(hc,0.5)),`today's ₹ · unlucky case (90th pct) ${short(pct(hc,0.9))}`]);
   kp.push(["First-year withdrawal rate",pc(main.need0/carMed,2),"of wealth at retirement (median)"]);
   $("kpis").innerHTML=kp.map(([k,val,s])=>`<div class="kpi"><div class="k">${k}</div><div class="v">${val}</div><div class="s">${s}</div></div>`).join("");
 
@@ -1183,7 +1227,8 @@ function renderCashFlow(){
     ["SIP invested",x=>x.contrib?short(x.contrib):"–",x=>Math.round(x.contrib)],
     useAcct&&["EPF/PPF/NPS in",x=>x.acct?short(x.acct):"–",x=>Math.round(x.acct)],
     ["Lifestyle",x=>x.life?short(x.life):"–",x=>Math.round(x.life)],
-    ["Healthcare",x=>x.health?short(x.health):"–",x=>Math.round(x.health)],
+    ["Insurance + medical",x=>(x.prem+x.routine)?short(x.prem+x.routine):"–",x=>Math.round(x.prem+x.routine)],
+    (p.medEvents||p.ltcOn)&&["Big bills / care",x=>(x.event+x.ltc)?(x.event?"🏥 ":"")+(x.ltc?"🧑‍⚕️ ":"")+short(x.event+x.ltc):"–",x=>Math.round(x.event+x.ltc)],
     ["Goals & recurring",x=>(x.goal+x.recur)?short(x.goal+x.recur):"–",x=>Math.round(x.goal+x.recur)],
     ["Income",x=>(x.inc+x.ann+x.scssInt)?short(x.inc+x.ann+x.scssInt):"–",x=>Math.round(x.inc+x.ann+x.scssInt)],
     ["Net flow",x=>short(x.need),x=>Math.round(x.need)],
