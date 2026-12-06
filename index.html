@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Findia Retirement Calculator</title>
-<meta name="description" content="India retirement calculator: Monte Carlo and historical Nifty simulations, Indian tax rules, bucket and guardrail withdrawal strategies.">
+<meta name="description" content="India retirement calculator: simple or detailed. SIP, EPF, PPF, NPS, SCSS, spouse, goals, Indian tax, Monte Carlo and historical Nifty simulations.">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 :root{
   --bg:#f3f5f4; --card:#ffffff; --text:#1d2421; --muted:#5f6b66; --line:#dfe5e2;
   --brand:#2E865F; --brand-2:#1f6e4c; --brand-soft:#e5f3ec; --accent:#007BFF;
-  --good:#2E865F; --warn:#c98a00; --bad:#c0392b; --input:#fbfcfb;
+  --good:#2E865F; --warn:#c98a00; --bad:#c0392b; --input:#fbfcfb; --info-bg:#eef5ff; --info-line:#b9d4ff;
   --band1:rgba(46,134,95,.16); --band2:rgba(46,134,95,.32);
   --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04);
 }
@@ -18,14 +18,14 @@
   :root:not([data-theme="light"]){
     --bg:#111614; --card:#1a201d; --text:#e6ece9; --muted:#9aa8a1; --line:#2c3531;
     --brand:#4cb886; --brand-2:#6fd0a2; --brand-soft:#1f2f28; --accent:#4c9dff;
-    --good:#4cb886; --warn:#e0a92e; --bad:#e8675a; --input:#141a17;
+    --good:#4cb886; --warn:#e0a92e; --bad:#e8675a; --input:#141a17; --info-bg:#16212e; --info-line:#2b4566;
     --band1:rgba(76,184,134,.16); --band2:rgba(76,184,134,.32); --shadow:none;
   }
 }
 :root[data-theme="dark"]{
   --bg:#111614; --card:#1a201d; --text:#e6ece9; --muted:#9aa8a1; --line:#2c3531;
   --brand:#4cb886; --brand-2:#6fd0a2; --brand-soft:#1f2f28; --accent:#4c9dff;
-  --good:#4cb886; --warn:#e0a92e; --bad:#e8675a; --input:#141a17;
+  --good:#4cb886; --warn:#e0a92e; --bad:#e8675a; --input:#141a17; --info-bg:#16212e; --info-line:#2b4566;
   --band1:rgba(76,184,134,.16); --band2:rgba(76,184,134,.32); --shadow:none;
 }
 *{box-sizing:border-box}
@@ -37,24 +37,44 @@ a{color:var(--accent)}
 .hero{padding:18px 0 6px}
 .hero h1{margin:0 0 4px;font-size:clamp(22px,4vw,30px)}
 .hero p{margin:0;color:var(--muted)}
+.modebar{display:flex;gap:0;margin:16px 0 6px;border:2px solid var(--brand);border-radius:10px;overflow:hidden;max-width:560px}
+.modebar button{flex:1;padding:10px 12px;border:none;background:var(--card);color:var(--text);cursor:pointer;font-size:14px;text-align:left;line-height:1.3}
+.modebar button b{display:block;font-size:15px}
+.modebar button span{font-size:12px;color:var(--muted)}
+.modebar button[aria-pressed="true"]{background:var(--brand);color:#fff}
+.modebar button[aria-pressed="true"] span{color:#e6f5ee}
+body[data-mode="simple"] [data-level="detail"]{display:none!important}
+body[data-mode="detail"] .only-simple{display:none!important}
+body[data-mode="simple"] .only-detail{display:none!important}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;box-shadow:var(--shadow)}
-.card h2{font-size:17px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card.key{border:2px solid var(--brand)}
+.card h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .card h2 .num{background:var(--brand);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.card .why{font-size:12.5px;color:var(--muted);margin:0 0 12px}
 .card h3{font-size:16px;margin:0 0 8px}
+.tag{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:1px 6px;border-radius:4px;vertical-align:middle;margin-left:4px}
+.tag.ess{background:var(--brand);color:#fff}
+.tag.opt{background:var(--line);color:var(--muted)}
 .field{display:flex;flex-direction:column;margin-bottom:10px}
 .field label{font-weight:600;font-size:13.5px;margin-bottom:3px}
 .field .hint{font-size:12px;color:var(--muted);margin-top:2px}
-.field .words{font-size:12px;color:var(--brand);font-weight:600;margin-top:2px;min-height:16px}
-input[type=number],input[type=text],select{padding:8px 10px;font-size:15px;border:1px solid var(--line);border-radius:6px;background:var(--input);color:var(--text);width:100%}
+.words{font-size:12px;color:var(--brand);font-weight:600;margin-top:2px;min-height:16px}
+input[type=number],input[type=text],select{padding:8px 10px;font-size:15px;border:1px solid var(--line);border-radius:6px;background:var(--input);color:var(--text);width:100%;min-width:0}
 input[type=range]{width:100%;accent-color:var(--brand)}
 input:focus,select:focus{outline:2px solid var(--brand);outline-offset:0}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.row3{display:grid;grid-template-columns:1.4fr 1fr .8fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.rowg{display:grid;grid-template-columns:1.2fr 1.3fr .75fr .75fr;gap:6px;margin-top:6px}
+.rowr{display:grid;grid-template-columns:1.4fr 1fr .65fr .65fr 1fr;gap:6px;margin-top:6px}
+.rowi{display:grid;grid-template-columns:1.4fr 1fr .7fr 1.1fr;gap:6px;margin-top:6px}
+.colhead{display:grid;gap:6px;font-size:11.5px;color:var(--muted);font-weight:600;margin-top:8px}
+.sub{font-weight:700;font-size:13.5px;margin:14px 0 2px;padding-top:10px;border-top:1px dashed var(--line)}
+.sub:first-of-type{border-top:none;padding-top:0;margin-top:4px}
 .check{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:6px 0}
 .check input{margin-top:3px;accent-color:var(--brand)}
 .choices{display:flex;flex-direction:column;gap:8px}
-.choice{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--line);border-radius:8px;padding:10px;cursor:pointer;transition:border-color .15s,background .15s}
+.choice{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--line);border-radius:8px;padding:10px;cursor:pointer}
 .choice input{margin-top:4px;accent-color:var(--brand)}
 .choice b{display:block;font-size:14px}
 .choice span{font-size:12.5px;color:var(--muted)}
@@ -64,19 +84,25 @@ input:focus,select:focus{outline:2px solid var(--brand);outline-offset:0}
 .presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .btn{padding:10px 18px;font-size:15px;font-weight:700;border:none;border-radius:7px;cursor:pointer;background:var(--accent);color:#fff}
 .btn:hover{filter:brightness(.93)}
+.btn:disabled{opacity:.6;cursor:wait}
 .btn.small{padding:6px 10px;font-size:12.5px;font-weight:600}
 .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
 .btn.green{background:var(--brand)}
-.runbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center;margin:18px 0}
+.runbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center;margin:18px 0 8px}
 .runbar .btn.big{font-size:17px;padding:14px 34px;min-width:260px}
 #status{text-align:center;font-weight:600;color:var(--brand);min-height:22px}
+.info{background:var(--info-bg);border:1px solid var(--info-line);border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+.info h3{margin:0 0 6px;font-size:15px}
+.info ul{margin:6px 0 0;padding-left:20px}
+.info li{margin-bottom:4px}
 .results{display:none}
 .results.show{display:block}
 .verdict{border-radius:10px;padding:16px 18px;margin-bottom:14px;border-left:6px solid var(--good);background:var(--card);box-shadow:var(--shadow)}
 .verdict.warn{border-color:var(--warn)} .verdict.bad{border-color:var(--bad)}
-.verdict h2{margin:0 0 4px;font-size:20px}
-.verdict p{margin:0;color:var(--muted)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.verdict h2{margin:0 0 6px;font-size:20px}
+.verdict p{margin:0 0 6px;color:var(--muted)}
+.verdict ul{margin:4px 0 6px;padding-left:20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .kpi .k{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
 .kpi .v{font-size:22px;font-weight:800;margin-top:2px}
@@ -88,33 +114,39 @@ th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white
 th{background:var(--brand);color:#fff;font-weight:600;position:sticky;top:0}
 td:first-child,th:first-child{text-align:left}
 tr.fail td{color:var(--bad);font-weight:600}
+tr.retrow td{border-top:2px solid var(--brand)}
 #cfTable td:first-child,#cfTable th:first-child{position:sticky;left:0;background:var(--card);z-index:1}
-#cfTable th:first-child{background:var(--brand)}
+#cfTable th:first-child{background:var(--brand);z-index:2}
 .cfwrap{max-height:520px;overflow:auto}
 .pill{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;font-weight:700}
 .pill.good{background:var(--brand-soft);color:var(--good)} .pill.bad{background:rgba(192,57,43,.12);color:var(--bad)}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .toolbar select{width:auto}
 .note{font-size:13px;color:var(--muted)}
-details.method{margin-top:14px}
-details.method summary{cursor:pointer;font-weight:700;font-size:15px}
+details.method summary,details.more summary{cursor:pointer;font-weight:700}
 details.method li{margin-bottom:6px}
 .mt{margin-top:14px}
 footer{color:var(--muted);font-size:12.5px;text-align:center;padding:24px 16px 40px}
 @media (max-width:600px){
   .wrap{padding:12px}
-  .row3{grid-template-columns:1fr 1fr}
-  .row3 .gname{grid-column:1 / -1}
+  .topbar{position:static}
   .chartbox{height:260px}
   .kpi .v{font-size:19px}
-  .topbar{position:static}
+  .row3{grid-template-columns:1fr 1fr}
+  .rowg{grid-template-columns:1fr 1fr}
+  .rowg .nm,.rowr .nm,.rowi .nm{grid-column:1 / -1}
+  .rowr{grid-template-columns:1fr 1fr 1fr}
+  .rowr .nm{grid-column:1 / -1}
+  .rowi{grid-template-columns:1fr 1fr 1fr}
+  .colhead{display:none}
+  .runbar .btn.big{min-width:0;width:100%}
   #failTable th,#failTable td,#diagTable th,#diagTable td{padding:7px 5px;font-size:12.5px}
   #failTable td:first-child{white-space:normal}
-  .runbar .btn.big{min-width:0;width:100%}
+  .modebar{max-width:none}
 }
 </style>
 </head>
-<body>
+<body data-mode="simple">
 
 <header class="topbar">
   📺 More insights on our YouTube channel —
@@ -125,207 +157,284 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:24px 16px 4
 <main class="wrap">
   <section class="hero">
     <h1>Findia — India Retirement Calculator</h1>
-    <p>How long will your corpus last? Thousands of Monte Carlo or historical-Nifty simulations, Indian tax rules, and three withdrawal strategies. Defaults are sensible — change only what you know.</p>
+    <p>Will your money last? Thousands of simulated market futures, Indian tax rules, EPF/PPF/NPS, SIPs and family goals. Start simple — add details only if you want more accuracy.</p>
   </section>
 
-  <div class="grid mt">
-    <!-- 1. Basics -->
-    <section class="card">
-      <h2><span class="num">1</span>You &amp; your money</h2>
-      <div class="row2">
-        <div class="field"><label for="age">Current age</label><input type="number" id="age" min="18" max="95"></div>
-        <div class="field"><label for="planAge">Plan until age</label><input type="number" id="planAge" min="50" max="105"><div class="hint">Success = money lasts till this age</div></div>
+  <input type="hidden" id="mode">
+  <div class="modebar" role="group" aria-label="Calculator mode">
+    <button type="button" id="modeSimple" aria-pressed="true"><b>⚡ Simple</b><span>6 quick questions — good first estimate</span></button>
+    <button type="button" id="modeDetail" aria-pressed="false"><b>🔬 Detailed</b><span>EPF, PPF, NPS, spouse, goals, tax & more</span></button>
+  </div>
+  <p class="note only-simple" style="margin:6px 0 14px">Simple mode fills everything else with sensible Indian defaults. Switch to <b>Detailed</b> anytime — your answers stay.</p>
+  <p class="note only-detail" style="margin:6px 0 14px">Fields marked <span class="tag ess">Essential</span> matter most. <span class="tag opt">Optional</span> fields can be left as they are — each one you fill makes the answer more accurate.</p>
+
+  <div class="grid">
+    <!-- 1. ESSENTIALS -->
+    <section class="card key">
+      <h2><span class="num">1</span>The essentials</h2>
+      <p class="why">These six answers drive most of the result.</p>
+      <div class="row3">
+        <div class="field"><label for="age">Your age</label><input type="number" id="age" min="18" max="95"></div>
+        <div class="field"><label for="retAge">Retire at</label><input type="number" id="retAge" min="18" max="100"></div>
+        <div class="field"><label for="lifeAge">Plan till age</label><input type="number" id="lifeAge" min="50" max="110"></div>
       </div>
-      <div class="field"><label for="corpus">Retirement corpus (₹)</label><input type="number" id="corpus" step="100000"><div class="words" data-for="corpus"></div></div>
-      <div class="field"><label for="expense">Current annual living expense (₹)</label><input type="number" id="expense" step="10000"><div class="words" data-for="expense"></div><div class="hint">In today's money, excluding healthcare & one-time goals entered below.</div></div>
-      <div class="field"><label for="eqGainPct">Unrealised gain already in your equity (%)</label><input type="number" id="eqGainPct" min="0" max="95"><div class="hint">E.g. 40 if ₹1 of today's equity value was bought for ₹0.60. Affects capital-gains tax.</div></div>
+      <div class="hint note" style="margin:-4px 0 10px">Already retired? Set "Retire at" = your age. "Plan till" = how long you want money to last — 85–90 is common; longer is safer.</div>
+      <div class="field"><label for="monthlyExp">Monthly household expense today (₹)</label><input type="number" id="monthlyExp" step="1000"><div class="words" data-for="monthlyExp" data-mult="12"></div>
+        <div class="hint"><span class="only-simple">Everything you spend each month, including insurance & medical. Don't include EMIs that end before retirement.</span><span class="only-detail">Regular lifestyle spending in today's money. Enter healthcare, EMIs, kids' goals separately below if you can.</span></div></div>
+      <div class="field"><label for="savings"><span class="only-simple">All your investments today (₹)</span><span class="only-detail">Mutual funds, stocks, FDs, bonds today (₹)</span></label><input type="number" id="savings" step="100000"><div class="words" data-for="savings"></div>
+        <div class="hint"><span class="only-simple">MF, stocks, FD, EPF, PPF, NPS, gold — everything meant for retirement. Exclude the house you live in.</span><span class="only-detail">Exclude EPF/PPF/NPS — enter those in box 2. Exclude your home.</span></div></div>
+      <div class="row2">
+        <div class="field"><label for="sip">Monthly SIP / saving till retirement (₹)</label><input type="number" id="sip" step="1000"><div class="words" data-for="sip"></div></div>
+        <div class="field"><label for="sipStep">Increase SIP each year by (%)</label><input type="number" id="sipStep" step="1" min="0" max="30"><div class="hint">E.g. 5–10% if it grows with salary</div></div>
+      </div>
     </section>
 
-    <!-- 2. Expenses -->
-    <section class="card">
-      <h2><span class="num">2</span>Expenses over time</h2>
-      <div class="row2">
-        <div class="field"><label for="health">Healthcare / insurance (₹/yr)</label><input type="number" id="health" step="5000"><div class="words" data-for="health"></div></div>
-        <div class="field"><label for="healthInfl">Medical inflation (%)</label><input type="number" id="healthInfl" step="0.5"></div>
+    <!-- 2. RETIREMENT ACCOUNTS -->
+    <section class="card" data-level="detail">
+      <h2><span class="num">2</span>EPF, PPF &amp; NPS <span class="tag opt">Optional</span></h2>
+      <p class="why">For salaried people these are often a third of retirement money. Contributions stop at retirement; balances become available then.</p>
+      <div class="sub">EPF (Provident Fund) — tax-free at retirement</div>
+      <div class="row3">
+        <div class="field"><label for="epfBal">Balance (₹)</label><input type="number" id="epfBal" step="10000"><div class="words" data-for="epfBal"></div></div>
+        <div class="field"><label for="epfMonthly">Monthly (you + employer)</label><input type="number" id="epfMonthly" step="500"></div>
+        <div class="field"><label for="epfRate">Interest (%)</label><input type="number" id="epfRate" step="0.05"><div class="hint">8.25% for FY 2025-26</div></div>
       </div>
+      <div class="sub">PPF — tax-free</div>
+      <div class="row3">
+        <div class="field"><label for="ppfBal">Balance (₹)</label><input type="number" id="ppfBal" step="10000"><div class="words" data-for="ppfBal"></div></div>
+        <div class="field"><label for="ppfYearly">Yearly deposit</label><input type="number" id="ppfYearly" step="5000" max="150000"><div class="hint">Max ₹1.5 L</div></div>
+        <div class="field"><label for="ppfRate">Interest (%)</label><input type="number" id="ppfRate" step="0.05"><div class="hint">7.1% now</div></div>
+      </div>
+      <div class="sub">NPS</div>
+      <div class="row3">
+        <div class="field"><label for="npsBal">Balance (₹)</label><input type="number" id="npsBal" step="10000"><div class="words" data-for="npsBal"></div></div>
+        <div class="field"><label for="npsMonthly">Monthly (you + employer)</label><input type="number" id="npsMonthly" step="500"></div>
+        <div class="field"><label for="npsEq">Equity in NPS (%)</label><input type="number" id="npsEq" min="0" max="75"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="npsLump">Lump sum at exit (%)</label><input type="number" id="npsLump" min="0" max="100"><div class="hint">Up to 80% for non-government subscribers (rules from Dec 2025). Rest buys an annuity.</div></div>
+        <div class="field"><label for="annRate">Annuity rate (%/yr)</label><input type="number" id="annRate" step="0.1"><div class="hint">Fixed pension for life, taxable, doesn't rise with inflation</div></div>
+      </div>
+    </section>
+
+    <!-- 3. FAMILY -->
+    <section class="card" data-level="detail">
+      <h2><span class="num">3</span>Family &amp; legacy <span class="tag opt">Optional</span></h2>
+      <p class="why">A couple needs money for longer — but can split investments to pay much less tax.</p>
+      <label class="check"><input type="checkbox" id="couple"><span><b>Plan for a couple</b> (me + spouse)</span></label>
+      <div class="cond" id="coupleBox">
+        <div class="row3">
+          <div class="field"><label for="spAge">Spouse's age</label><input type="number" id="spAge"></div>
+          <div class="field"><label for="spLife">Spouse: plan till</label><input type="number" id="spLife"><div class="hint">Women often live 3–4 years longer</div></div>
+          <div class="field"><label for="survPct">Survivor spends (%)</label><input type="number" id="survPct" min="30" max="100"><div class="hint">After the first partner's plan age</div></div>
+        </div>
+        <label class="check"><input type="checkbox" id="taxSplit"><span>Investments are split between both names — each gets their own ₹12 L rebate, ₹4 L basic exemption & ₹1.25 L equity exemption, and SCSS limit</span></label>
+      </div>
+      <div class="field mt"><label for="legacy">Leave behind for children (₹, today's money)</label><input type="number" id="legacy" step="100000"><div class="words" data-for="legacy"></div><div class="hint">Plan only counts as successful if at least this much is left at the end. 0 = no target.</div></div>
+      <div class="field"><label for="outlook">Health &amp; family longevity</label>
+        <select id="outlook"><option value="below">Below average</option><option value="avg">Average (urban, insured)</option><option value="above">Above average / long-lived family</option></select>
+        <div class="hint">Used for the "money outlasts you" estimate, which uses realistic lifespans instead of a fixed age.</div></div>
+    </section>
+
+    <!-- 4. EXPENSES -->
+    <section class="card" data-level="detail">
+      <h2><span class="num">4</span>Expenses over time <span class="tag opt">Optional</span></h2>
+      <p class="why">Not all costs rise at the same speed. Big one-time costs can sink a plan if they're forgotten.</p>
+      <div class="sub">Healthcare (from retirement)</div>
+      <div class="row2">
+        <div class="field"><label for="health">Insurance + medical (₹/yr today)</label><input type="number" id="health" step="5000"><div class="words" data-for="health"></div><div class="hint">Leave 0 if it's inside your monthly expense</div></div>
+        <div class="field"><label for="healthInfl">Medical inflation (%)</label><input type="number" id="healthInfl" step="0.5"><div class="hint">Usually 10–14% in India</div></div>
+      </div>
+      <div class="sub">Later-life spending</div>
       <div class="row2">
         <div class="field"><label for="lateAge">From age</label><input type="number" id="lateAge"></div>
-        <div class="field"><label for="latePct">Change lifestyle spend by (%)</label><input type="number" id="latePct" step="5"><div class="hint">−20 = spend 20% less (slow-go years)</div></div>
+        <div class="field"><label for="latePct">Change lifestyle spend by (%)</label><input type="number" id="latePct" step="5"><div class="hint">−20 = less travel in your 70s</div></div>
       </div>
-      <label style="font-weight:600;font-size:13.5px">One-time goals (today's ₹, at age)</label>
-      <div class="row3 mt" style="margin-top:4px"><input class="gname" type="text" id="g1n" placeholder="e.g. Child's wedding"><input type="number" id="g1a" placeholder="Amount"><input type="number" id="g1age" placeholder="Age"></div>
-      <div class="row3" style="margin-top:6px"><input class="gname" type="text" id="g2n" placeholder="e.g. Car"><input type="number" id="g2a" placeholder="Amount"><input type="number" id="g2age" placeholder="Age"></div>
-      <div class="row3" style="margin-top:6px"><input class="gname" type="text" id="g3n" placeholder="e.g. Home repair"><input type="number" id="g3a" placeholder="Amount"><input type="number" id="g3age" placeholder="Age"></div>
-      <div class="hint" style="font-size:12px;color:var(--muted);margin-top:4px">Goals are inflated with general inflation until the year they happen.</div>
+      <div class="sub">One-time goals — children's education, marriage, car, home repair</div>
+      <div class="colhead" style="grid-template-columns:1.2fr 1.3fr .75fr .75fr"><span>Goal</span><span>₹ today</span><span>Your age</span><span>Inflation %</span></div>
+      <div class="rowg"><input class="nm" type="text" id="g1n" placeholder="e.g. Child's college"><input type="number" id="g1a" placeholder="₹ today"><input type="number" id="g1age" placeholder="At age"><input type="number" id="g1inf" placeholder="Infl %"></div>
+      <div class="rowg"><input class="nm" type="text" id="g2n" placeholder="e.g. Child's wedding"><input type="number" id="g2a" placeholder="₹ today"><input type="number" id="g2age" placeholder="At age"><input type="number" id="g2inf" placeholder="Infl %"></div>
+      <div class="rowg"><input class="nm" type="text" id="g3n" placeholder="e.g. New car"><input type="number" id="g3a" placeholder="₹ today"><input type="number" id="g3age" placeholder="At age"><input type="number" id="g3inf" placeholder="Infl %"></div>
+      <div class="rowg"><input class="nm" type="text" id="g4n" placeholder="e.g. Home repair"><input type="number" id="g4a" placeholder="₹ today"><input type="number" id="g4age" placeholder="At age"><input type="number" id="g4inf" placeholder="Infl %"></div>
+      <div class="hint note" style="margin-top:4px">Education usually inflates 10–12%. Blank inflation = general inflation. Goals before retirement are paid from your investments.</div>
+      <div class="sub">Recurring costs for some years — parents' care, EMI, child's fees</div>
+      <div class="colhead" style="grid-template-columns:1.4fr 1fr .65fr .65fr 1fr"><span>Cost</span><span>₹/yr</span><span>From</span><span>To age</span><span>Grows?</span></div>
+      <div class="rowr"><input class="nm" type="text" id="r1n" placeholder="e.g. Parents' care"><input type="number" id="r1a" placeholder="₹/yr"><input type="number" id="r1from" placeholder="From"><input type="number" id="r1to" placeholder="To"><select id="r1inf"><option value="infl">With inflation</option><option value="fixed">Fixed (EMI)</option></select></div>
+      <div class="rowr"><input class="nm" type="text" id="r2n" placeholder="e.g. Home loan EMI"><input type="number" id="r2a" placeholder="₹/yr"><input type="number" id="r2from" placeholder="From"><input type="number" id="r2to" placeholder="To"><select id="r2inf"><option value="infl">With inflation</option><option value="fixed">Fixed (EMI)</option></select></div>
+      <div class="hint note" style="margin-top:4px">Only add costs <i>not</i> already in your monthly expense. Before retirement they're paid from investments.</div>
     </section>
 
-    <!-- 3. Income -->
-    <section class="card">
-      <h2><span class="num">3</span>Other income</h2>
-      <div class="field"><label for="incAmt">Pension / rent / annuity (₹/yr, after tax, in today's money)</label><input type="number" id="incAmt" step="10000"><div class="words" data-for="incAmt"></div></div>
+    <!-- 5. INCOME -->
+    <section class="card" data-level="detail">
+      <h2><span class="num">5</span>Income in retirement <span class="tag opt">Optional</span></h2>
+      <p class="why">Every rupee of pension or rent is a rupee you don't withdraw.</p>
+      <div class="colhead" style="grid-template-columns:1.4fr 1fr .7fr 1.1fr"><span>Source</span><span>₹/yr today (after tax)</span><span>From age</span><span>Grows</span></div>
+      <div class="rowi"><input class="nm" type="text" id="i1n" placeholder="e.g. Pension"><input type="number" id="i1a" placeholder="₹/yr"><input type="number" id="i1from" placeholder="From"><select id="i1grow"><option value="infl">With inflation</option><option value="0">Fixed, no rise</option><option value="3">3%/yr</option><option value="5">5%/yr</option></select></div>
+      <div class="rowi"><input class="nm" type="text" id="i2n" placeholder="e.g. Rent"><input type="number" id="i2a" placeholder="₹/yr"><input type="number" id="i2from" placeholder="From"><select id="i2grow"><option value="infl">With inflation</option><option value="0">Fixed, no rise</option><option value="3">3%/yr</option><option value="5">5%/yr</option></select></div>
+      <div class="hint note" style="margin-top:4px">Counted from retirement (or the start age, if later). Rent usually rises 3–5%/yr.</div>
+      <div class="sub">Senior Citizens Savings Scheme (SCSS)</div>
       <div class="row2">
-        <div class="field"><label for="incAge">Starts at age</label><input type="number" id="incAge"></div>
-        <div class="field"><label for="incMode">After it starts</label>
-          <select id="incMode"><option value="infl">Rises with inflation</option><option value="fixed">Grows at fixed %</option></select></div>
+        <div class="field"><label for="scss">Put into SCSS at retirement (₹)</label><input type="number" id="scss" step="100000"><div class="words" data-for="scss"></div><div class="hint">Max ₹30 L per person; age 60+ (55+ for retirees)</div></div>
+        <div class="field"><label for="scssRate">SCSS rate (%)</label><input type="number" id="scssRate" step="0.1"><div class="hint">8.2% now. Interest is paid out & taxed; principal stays fixed.</div></div>
       </div>
-      <div class="field" id="incGrowthWrap"><label for="incGrowth">Fixed growth per year (%)</label><input type="number" id="incGrowth" step="0.5"><div class="hint">0 = fixed pension/annuity that never increases</div></div>
     </section>
 
-    <!-- 4. Markets -->
-    <section class="card">
-      <h2><span class="num">4</span>Market assumptions</h2>
+    <!-- 6. MIX & STRATEGY -->
+    <section class="card" data-level="detail">
+      <h2><span class="num">6</span>Investment mix &amp; withdrawals <span class="tag opt">Optional</span></h2>
+      <p class="why">How much is in equity — and how you draw money out — changes both risk and longevity.</p>
+      <div class="row3">
+        <div class="field"><label for="eqPre">Equity % till retirement</label><input type="number" id="eqPre" min="0" max="100"></div>
+        <div class="field"><label for="eqRet">At retirement</label><input type="number" id="eqRet" min="0" max="100"></div>
+        <div class="field"><label for="eqEnd">At plan end</label><input type="number" id="eqEnd" min="0" max="100"></div>
+      </div>
+      <div class="row3">
+        <div class="field"><label for="intlShare">International (% of equity)</label><input type="number" id="intlShare" min="0" max="100"><div class="hint">US/global funds</div></div>
+        <div class="field"><label for="goldPct">Gold (% of total)</label><input type="number" id="goldPct" min="0" max="50"></div>
+        <div class="field"><label for="eqGainPct">Unrealised gain in equity (%)</label><input type="number" id="eqGainPct" min="0" max="95"><div class="hint">Affects tax</div></div>
+      </div>
+      <div class="hint note" style="margin:-4px 0 10px">Debt/FD = the rest. Equity % changes gradually from "at retirement" to "at plan end".</div>
       <div class="choices">
-        <label class="choice"><input type="radio" name="model" value="mc"><div><b>Monte Carlo (normal)</b><span>Random yearly returns from the mean & std-dev below.</span></div></label>
-        <label class="choice"><input type="radio" name="model" value="mct"><div><b>Monte Carlo with fat tails</b><span>Same mean & std-dev, but crashes and booms happen more often (Student-t, 5 d.f.).</span></div></label>
-        <label class="choice"><input type="radio" name="model" value="hist"><div><b>Historical Nifty (Jan 2000 – Dec 2023)</b><span>Equity returns resampled in 6-year blocks from real Nifty rolling returns. Debt & inflation stay Monte Carlo.</span></div></label>
-      </div>
-      <div class="presets mt"><span class="note" style="align-self:center">Presets:</span>
-        <button class="btn small ghost" data-preset="findia">Findia default</button>
-        <button class="btn small ghost" data-preset="cons">Conservative</button>
-        <button class="btn small ghost" data-preset="pess">Pessimistic</button>
-        <button class="btn small ghost" data-preset="opt">Optimistic</button>
-      </div>
-      <div class="row2">
-        <div class="field"><label for="inflMean">Inflation mean (%)</label><input type="number" id="inflMean" step="0.5"><input type="range" data-sync="inflMean" min="0" max="15" step="0.5"></div>
-        <div class="field"><label for="inflSD">Inflation std-dev (%)</label><input type="number" id="inflSD" step="0.5"><input type="range" data-sync="inflSD" min="0" max="8" step="0.5"></div>
-      </div>
-      <div class="row2" id="eqInputs">
-        <div class="field"><label for="eqMean">Equity return mean (%)</label><input type="number" id="eqMean" step="0.5"><input type="range" data-sync="eqMean" min="-5" max="25" step="0.5"></div>
-        <div class="field"><label for="eqSD">Equity std-dev (%)</label><input type="number" id="eqSD" step="0.5"><input type="range" data-sync="eqSD" min="0" max="40" step="0.5"></div>
-      </div>
-      <div class="row2">
-        <div class="field"><label for="debtMean">Debt return mean (%)</label><input type="number" id="debtMean" step="0.5"><input type="range" data-sync="debtMean" min="0" max="15" step="0.5"></div>
-        <div class="field"><label for="debtSD">Debt std-dev (%)</label><input type="number" id="debtSD" step="0.5"><input type="range" data-sync="debtSD" min="0" max="8" step="0.5"></div>
-      </div>
-      <div class="hint note">Means are average yearly (arithmetic) returns. With volatility, the long-run CAGR is lower: 12% mean with 18% std-dev ≈ 10.5% CAGR.</div>
-      <details class="mt"><summary style="cursor:pointer;font-weight:600;font-size:13.5px">Why these defaults? What the presets mean</summary>
-        <div class="note" style="margin-top:6px">
-        <p style="margin:0 0 6px">What matters is the <b>real return</b> (return minus inflation). Small changes here move results a lot: one extra point of real return can take success from 70% to 90%+.</p>
-        <p style="margin:0 0 6px"><b>Findia default</b> — equity 12% (±18%), debt 7%, inflation 6%. Close to India's long-run history: Nifty 50 with dividends has compounded roughly 12–13% a year over long periods, FDs/debt funds about 6.5–7.5%, and CPI inflation about 5–6% over the past decade. A 60/40 mix then earns about <b>2.5% a year above inflation</b>.</p>
-        <p style="margin:0 0 6px"><b>Conservative</b> — equity 10% (±15%), debt 6%, inflation 7%. Equity compounds only ~9%, debt loses to inflation, and a 60/40 mix beats inflation by just <b>~0.7% a year</b>. Use this if you think future returns will be lower than the past, or your personal inflation is high.</p>
-        <p style="margin:0 0 6px"><b>Pessimistic</b> — lower equity returns with bigger swings and higher inflation. A stress test, not a forecast.</p>
-        <p style="margin:0"><b>Optimistic</b> — strong equity and low inflation, like India's best decades. Don't plan on this alone.</p>
-        <p style="margin:6px 0 0">Past returns don't guarantee future returns. Healthcare is handled separately in box 2 with its own (higher) inflation.</p>
-        </div></details>
-    </section>
-
-    <!-- 5. Strategy -->
-    <section class="card">
-      <h2><span class="num">5</span>Withdrawal strategy</h2>
-      <div class="choices">
-        <label class="choice"><input type="radio" name="strategy" value="static"><div><b>Fixed spending, rebalanced (SWR)</b><span>Withdraw the inflation-adjusted expense every year; rebalance back to your equity %.</span></div></label>
-        <label class="choice"><input type="radio" name="strategy" value="bucket"><div><b>Bucket strategy</b><span>Keep N years of expenses in debt; spend from debt; refill from equity only after non-negative equity years.</span></div></label>
-        <label class="choice"><input type="radio" name="strategy" value="guardrails"><div><b>Guardrails (flexible spending)</b><span>Cut lifestyle spend 10% when withdrawals get too high, raise it when markets do well.</span></div></label>
+        <label class="choice"><input type="radio" name="strategy" value="static"><div><b>Fixed spending, rebalanced</b><span>Withdraw the inflation-adjusted expense every year and rebalance back to your mix.</span></div></label>
+        <label class="choice"><input type="radio" name="strategy" value="bucket"><div><b>Bucket strategy</b><span>Keep N years of expenses in debt, spend from it, refill from equity only after good equity years.</span></div></label>
+        <label class="choice"><input type="radio" name="strategy" value="guardrails"><div><b>Guardrails (flexible spending)</b><span>Spend 10% less in bad markets, more in good ones. Usually the safest.</span></div></label>
       </div>
       <div class="cond" data-strat="static guardrails">
-        <div class="row2">
-          <div class="field"><label for="eqPct">Equity % at start</label><input type="number" id="eqPct" min="0" max="100"></div>
-          <div class="field"><label for="eqEndPct">Equity % at plan age</label><input type="number" id="eqEndPct" min="0" max="100"><div class="hint">Same as start = no glide path</div></div>
-        </div>
-        <div class="field"><label for="band">Rebalance only if allocation drifts by more than (%)</label><input type="number" id="band" min="0" max="30"></div>
+        <div class="field"><label for="band">Rebalance only if mix drifts by more than (%)</label><input type="number" id="band" min="0" max="30"></div>
       </div>
       <div class="cond" data-strat="bucket">
-        <div class="field"><label for="buffer">Years of expenses kept in debt</label><input type="number" id="buffer" min="1" max="30"><div class="hint">Rest of the corpus goes to equity. Typical: 5–10 years.</div></div>
+        <div class="field"><label for="buffer">Years of expenses kept in debt</label><input type="number" id="buffer" min="1" max="30"><div class="hint">Typical 5–10. Rest stays in equity & gold.</div></div>
       </div>
       <div class="cond" data-strat="guardrails">
         <div class="row2">
-          <div class="field"><label for="gUp">Upper guardrail (%)</label><input type="number" id="gUp"><div class="hint">Cut when withdrawal rate is this % above start rate</div></div>
-          <div class="field"><label for="gLow">Lower guardrail (%)</label><input type="number" id="gLow"><div class="hint">Raise when this % below start rate</div></div>
+          <div class="field"><label for="gUp">Cut if withdrawal rate rises by (%)</label><input type="number" id="gUp"></div>
+          <div class="field"><label for="gLow">Raise if it falls by (%)</label><input type="number" id="gLow"></div>
         </div>
         <div class="row2">
-          <div class="field"><label for="gAdj">Adjustment size (%)</label><input type="number" id="gAdj"></div>
-          <div class="field"><label for="gFloor">Never spend below (% of plan)</label><input type="number" id="gFloor"></div>
+          <div class="field"><label for="gAdj">Adjust spending by (%)</label><input type="number" id="gAdj"></div>
+          <div class="field"><label for="gFloor">Never below (% of plan)</label><input type="number" id="gFloor"></div>
         </div>
       </div>
     </section>
 
-    <!-- 6. Tax -->
-    <section class="card">
-      <h2><span class="num">6</span>Tax</h2>
+    <!-- 7. MARKETS -->
+    <section class="card" data-level="detail">
+      <h2><span class="num">7</span>Market assumptions <span class="tag opt">Optional</span></h2>
+      <p class="why">The single biggest lever. Defaults are close to India's long-run history.</p>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="model" value="mc"><div><b>Monte Carlo (normal)</b><span>Random yearly returns around the averages below.</span></div></label>
+        <label class="choice"><input type="radio" name="model" value="mct"><div><b>Monte Carlo with fat tails</b><span>Same averages, but crashes and booms happen more often.</span></div></label>
+        <label class="choice"><input type="radio" name="model" value="hist"><div><b>Historical Nifty (2000 – 2023)</b><span>Indian equity returns replayed in 6-year blocks from real Nifty data.</span></div></label>
+      </div>
+      <div class="presets mt"><span class="note" style="align-self:center">Presets:</span>
+        <button class="btn small ghost" type="button" data-preset="findia">Findia default</button>
+        <button class="btn small ghost" type="button" data-preset="cons">Conservative</button>
+        <button class="btn small ghost" type="button" data-preset="pess">Pessimistic</button>
+        <button class="btn small ghost" type="button" data-preset="opt">Optimistic</button>
+      </div>
+      <div class="colhead" style="grid-template-columns:1fr 1fr"><span>Average return / yr (%)</span><span>Yearly swing — std-dev (%)</span></div>
+      <div class="row2"><div class="field"><label for="inflMean">Inflation</label><input type="number" id="inflMean" step="0.5"></div><div class="field"><label for="inflSD">&nbsp;</label><input type="number" id="inflSD" step="0.5"></div></div>
+      <div class="row2" id="eqInputs"><div class="field"><label for="eqMean">Indian equity</label><input type="number" id="eqMean" step="0.5"></div><div class="field"><label for="eqSD">&nbsp;</label><input type="number" id="eqSD" step="0.5"></div></div>
+      <div class="row2"><div class="field"><label for="debtMean">Debt / FD</label><input type="number" id="debtMean" step="0.5"></div><div class="field"><label for="debtSD">&nbsp;</label><input type="number" id="debtSD" step="0.5"></div></div>
+      <div class="row2"><div class="field"><label for="intlMean">International equity (in ₹)</label><input type="number" id="intlMean" step="0.5"></div><div class="field"><label for="intlSD">&nbsp;</label><input type="number" id="intlSD" step="0.5"></div></div>
+      <div class="row2"><div class="field"><label for="goldMean">Gold</label><input type="number" id="goldMean" step="0.5"></div><div class="field"><label for="goldSD">&nbsp;</label><input type="number" id="goldSD" step="0.5"></div></div>
+      <details class="more mt"><summary style="font-size:13.5px">Why these defaults? What the presets mean</summary>
+        <div class="note" style="margin-top:6px">
+        <p style="margin:0 0 6px">What matters is the <b>real return</b> — return minus inflation. One extra point of real return can take success from 70% to 90%+.</p>
+        <p style="margin:0 0 6px"><b>Findia default</b> — equity 12% (±18%), debt 7%, inflation 6%. Close to India's long-run history: Nifty 50 with dividends has compounded roughly 12–13% a year over long periods, FDs/debt funds about 6.5–7.5%, CPI inflation about 5–6% over the past decade. A 60/40 mix earns about <b>2.5% a year above inflation</b>.</p>
+        <p style="margin:0 0 6px"><b>Conservative</b> — equity 10% (±15%), debt 6%, inflation 7%. A 60/40 mix beats inflation by only <b>~0.7% a year</b>. Use if you expect lower future returns or your personal inflation is high.</p>
+        <p style="margin:0 0 6px"><b>Pessimistic</b> — low returns, big swings, high inflation. A stress test, not a forecast.</p>
+        <p style="margin:0 0 6px"><b>Optimistic</b> — strong equity, low inflation, like India's best decades. Don't plan on this alone.</p>
+        <p style="margin:0 0 6px"><b>International equity</b> is in rupees, so it includes the rupee's long-run fall against the dollar (~2–3%/yr). It moves partly with Indian equity (correlation 0.5). <b>Gold</b> moves independently — useful as a diversifier.</p>
+        <p style="margin:0">Averages are arithmetic. With swings, long-run CAGR is lower: 12% average with 18% swing ≈ 10.5% CAGR. Past returns don't guarantee future returns.</p>
+        </div></details>
+    </section>
+
+    <!-- 8. TAX -->
+    <section class="card" data-level="detail">
+      <h2><span class="num">8</span>Tax <span class="tag opt">Optional</span></h2>
+      <p class="why">Indian rules are built in. Only gains are taxed, not the whole withdrawal.</p>
       <div class="field"><label for="taxMode">Tax model</label>
-        <select id="taxMode">
-          <option value="india">Indian rules (FY 2026-27, new regime)</option>
-          <option value="flat">Flat rates on gains</option>
-          <option value="none">No tax (to see tax impact)</option>
-        </select></div>
+        <select id="taxMode"><option value="india">Indian rules (FY 2026-27, new regime)</option><option value="flat">Flat rates</option><option value="none">No tax (to see its impact)</option></select></div>
       <div class="cond" data-tax="india">
-        <p class="note" style="margin-top:0">Equity: 12.5% LTCG on gains above ₹1.25 lakh/yr + 4% cess. Debt fund gains: slab rates, with the ₹12 lakh 87A rebate. Tax applies only to the <i>gain</i> part of what you sell, tracked via cost basis.</p>
-        <label class="check"><input type="checkbox" id="indexTax"><span>Raise slabs & exemption with inflation (assumes the government keeps revising them)</span></label>
-        <label class="check"><input type="checkbox" id="ltcgHike"><span>Stress test: LTCG rises 2.5% every 3 years up to 30%</span></label>
+        <p class="note" style="margin-top:0">Equity MF/stocks: 12.5% on long-term gains above ₹1.25 L/yr. Gold & international funds: 12.5%. Debt-fund gains, FD-type interest, SCSS interest, NPS annuity: slab rates (₹12 L rebate). Unused ₹4 L basic exemption offsets capital gains. +4% cess. EPF, PPF and 60% of NPS are tax-free.</p>
+        <label class="check"><input type="checkbox" id="indexTax"><span>Raise slabs & exemptions with inflation (assumes the government keeps revising them)</span></label>
+        <label class="check"><input type="checkbox" id="ltcgHike"><span>Stress test: capital-gains tax rises 2.5% every 3 years up to 30%</span></label>
       </div>
       <div class="cond" data-tax="flat">
         <div class="row2">
-          <div class="field"><label for="flatEq">Tax on equity gains (%)</label><input type="number" id="flatEq" step="0.5"></div>
-          <div class="field"><label for="flatDebt">Tax on debt gains (%)</label><input type="number" id="flatDebt" step="0.5"></div>
+          <div class="field"><label for="flatEq">Tax on equity/gold gains (%)</label><input type="number" id="flatEq" step="0.5"></div>
+          <div class="field"><label for="flatDebt">Tax on debt gains & interest (%)</label><input type="number" id="flatDebt" step="0.5"></div>
         </div>
       </div>
     </section>
 
-    <!-- 7. Simulation -->
-    <section class="card">
-      <h2><span class="num">7</span>Simulation settings</h2>
+    <!-- 9. SIMULATION -->
+    <section class="card" data-level="detail">
+      <h2><span class="num">9</span>Simulation settings <span class="tag opt">Optional</span></h2>
       <div class="row2">
-        <div class="field"><label for="sims">Number of simulations</label><input type="number" id="sims" min="1" max="20000" step="500"><div class="hint">2,000–5,000 is plenty</div></div>
-        <div class="field"><label for="target">Target confidence (%)</label><input type="number" id="target" min="50" max="99"><div class="hint">Used for "safe spend" and "corpus needed"</div></div>
+        <div class="field"><label for="sims">Number of simulations</label><input type="number" id="sims" min="100" max="20000" step="500"><div class="hint">2,000–5,000 is plenty</div></div>
+        <div class="field"><label for="target">Target confidence (%)</label><input type="number" id="target" min="50" max="99"><div class="hint">Used for "safe spend", "SIP needed" etc.</div></div>
       </div>
       <div class="field"><label for="seed">Random seed</label>
         <div style="display:flex;gap:6px"><input type="number" id="seed"><button class="btn small ghost" id="reseed" type="button">🎲 New</button></div>
         <div class="hint">Same seed = same results, so you can compare changes fairly.</div></div>
-      <div class="toolbar">
-        <button class="btn small ghost" id="shareBtn" type="button">🔗 Copy share link</button>
-        <button class="btn small ghost" id="resetBtn" type="button">↺ Reset defaults</button>
-        <button class="btn small ghost" id="themeBtn" type="button">🌓 Theme</button>
-      </div>
     </section>
   </div>
 
   <div class="runbar">
-    <button class="btn big green" id="runBtn" type="button">▶ Run simulation</button>
+    <button class="btn big green" id="runBtn" type="button">▶ Calculate my retirement</button>
+  </div>
+  <div class="toolbar" style="justify-content:center">
+    <button class="btn small ghost" id="shareBtn" type="button">🔗 Copy share link</button>
+    <button class="btn small ghost" id="resetBtn" type="button">↺ Reset to defaults</button>
+    <button class="btn small ghost" id="themeBtn" type="button">🌓 Theme</button>
   </div>
   <div id="status"></div>
 
   <!-- RESULTS -->
   <section class="results" id="results">
-    <div class="verdict" id="verdict"><h2 id="verdictTitle"></h2><p id="verdictText"></p></div>
+    <div class="verdict" id="verdict"><h2 id="verdictTitle"></h2><div id="verdictText"></div></div>
+    <div class="info" id="accuracy"></div>
     <div class="kpis" id="kpis"></div>
 
     <div class="card">
-      <h3>Your corpus over time (in today's ₹)</h3>
-      <p class="note" style="margin-top:0">Shaded bands show the range of outcomes across simulations. Values are inflation-adjusted, so ₹1 Cr here buys what ₹1 Cr buys today.</p>
+      <h3>Your total wealth over time (in today's ₹)</h3>
+      <p class="note" style="margin-top:0">Includes investments, EPF/PPF/NPS and SCSS. Shaded bands show the range of outcomes. Inflation-adjusted: ₹1 Cr here buys what ₹1 Cr buys today. Dashed line = retirement.</p>
       <div class="chartbox"><canvas id="fanChart"></canvas></div>
     </div>
 
     <div class="grid mt">
       <div class="card">
-        <h3>Retirement confidence graph</h3>
+        <h3>Retirement confidence by age</h3>
         <p class="note" style="margin-top:0">Share of simulations where money is still there at each age.</p>
         <div class="chartbox"><canvas id="survChart"></canvas></div>
       </div>
       <div class="card">
-        <h3>Corpus lasts till age…</h3>
+        <h3>Money lasts till age…</h3>
         <div class="tablewrap"><table id="confTable"></table></div>
-        <h3 class="mt">Simple check: fixed real returns</h3>
-        <p class="note" style="margin-top:0">No randomness, no tax. Real return = return after inflation.</p>
+        <h3 class="mt">Simple check: steady real returns</h3>
+        <p class="note" style="margin-top:0" id="rrrNote"></p>
         <div class="tablewrap"><table id="rrrTable"></table></div>
       </div>
     </div>
 
     <div class="card mt" id="spendCard" style="display:none">
       <h3>Guardrails: how much you actually get to spend</h3>
-      <p class="note" style="margin-top:0">Lifestyle spending as % of your plan. Below 100% = guardrail cuts.</p>
+      <p class="note" style="margin-top:0">Lifestyle spending as % of your plan, after retirement. Below 100% = guardrail cuts.</p>
       <div class="chartbox"><canvas id="spendChart"></canvas></div>
     </div>
 
     <div class="grid mt">
       <div class="card">
         <h3>Why plans fail: sequence of returns</h3>
-        <p class="note" style="margin-top:0">Failed vs successful simulations, comparing equity returns (all figures are CAGR unless noted).</p>
+        <p class="note" style="margin-top:0">Failed vs successful simulations, Indian equity from retirement onward (CAGR unless noted).</p>
         <div class="tablewrap"><table id="failTable"></table></div>
         <p class="note" id="failNote"></p>
       </div>
       <div class="card">
         <h3>What the return model produced</h3>
-        <p class="note" style="margin-top:0">Equity CAGR across simulations — check these look reasonable to you.</p>
+        <p class="note" style="margin-top:0">Indian equity CAGR across simulations — check these look reasonable to you.</p>
         <div class="tablewrap"><table id="diagTable"></table></div>
         <p class="note" id="diagNote"></p>
       </div>
@@ -346,33 +455,44 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:24px 16px 4
         </select>
         <button class="btn small ghost" id="csvBtn" type="button">⬇ Download CSV</button>
       </div>
+      <div id="cfStatus" class="note" style="margin-bottom:8px"></div>
       <div class="tablewrap cfwrap"><table id="cfTable"></table></div>
+      <p class="note">"Net flow" = spending minus income. Positive = withdrawn from investments; negative = invested (SIP or surplus).</p>
     </div>
 
     <details class="method card mt">
-      <summary>How this calculator works (methodology & assumptions)</summary>
+      <summary>How this calculator works (methodology &amp; assumptions)</summary>
       <ul>
-        <li><b>Timing:</b> each year starts with the withdrawal (expense + healthcare + goals − other income, plus tax), then the rest earns that year's returns, then the portfolio is rebalanced or buckets refilled.</li>
-        <li><b>Inflation:</b> random each year; your expense grows with the simulated inflation path. Healthcare grows at the medical-inflation rate you set.</li>
-        <li><b>Taxes:</b> cost basis is tracked for equity and debt, so only the gain portion of a sale is taxed. Rebalancing sales are taxed too. Indian mode uses 12.5% LTCG over ₹1.25 lakh (+4% cess) for equity and new-regime slabs (0–4L nil, 5/10/15/20/25/30% bands, ₹12L 87A rebate with marginal relief, +4% cess) for debt-fund gains. All equity sales are treated as long-term. Pension/rent should be entered after tax.</li>
-        <li><b>Monte Carlo:</b> every year's equity, debt and inflation figures are drawn independently. Draws are not forced to hit the mean exactly, so bad decades can occur — that's the point.</li>
-        <li><b>Historical:</b> equity returns are block-bootstrapped (6-year blocks) from Nifty rolling annual returns, Jan 2000 – Dec 2023, preserving real crash-and-recovery patterns.</li>
-        <li><b>Same random paths for every comparison:</b> "safe spend" and "corpus needed" are found by re-running the same simulated markets, so the answers are consistent.</li>
-        <li><b>Guardrails:</b> each year the lifestyle withdrawal rate is compared with your starting rate. Above the upper guardrail → cut spending by the adjustment size (not below your floor); below the lower guardrail → raise it (capped at 150% of plan).</li>
-        <li><b>Limits:</b> no correlation between equity and inflation, no STCG, no surcharge, no exit loads, single person (no spouse tax split). This is an educational tool, not financial advice.</li>
+        <li><b>Two phases.</b> Before retirement, your SIP (rising by the step-up each year) is invested in your chosen mix, and EPF, PPF and NPS grow with their own contributions. At retirement, EPF and PPF are added to your investments tax-free. NPS pays out its lump sum, and the rest buys a fixed lifelong annuity. If you entered an SCSS amount, it is invested then.</li>
+        <li><b>Each year in retirement:</b> spending (lifestyle + healthcare + goals + recurring costs) minus income (pension, rent, annuity, SCSS interest) is withdrawn first. The rest earns that year's returns, then the portfolio is rebalanced (or the bucket refilled), and the year's tax is paid.</li>
+        <li><b>Success</b> means money lasts till your plan age (the later of you and your spouse), and leaves your legacy target if you set one. <b>"Money outlasts you"</b> uses realistic lifespans instead: a Gompertz mortality curve (approximate, not an official Indian life table) gives each simulation a random lifespan for you (and your spouse). This shows the chance you never run out while alive.</li>
+        <li><b>Couples:</b> after the first partner's planned age, lifestyle and healthcare spending drop to the survivor %. If investments are split, tax is worked out for each person separately on half the income.</li>
+        <li><b>Tax (FY 2026-27, new regime):</b> cost basis is tracked, so only gains are taxed.
+          <ul>
+            <li>Equity: 12.5% on long-term gains above ₹1.25 L.</li>
+            <li>Gold and international funds: 12.5% with no exemption.</li>
+            <li>Debt-fund gains, SCSS interest and the NPS annuity: slab rates (₹4 L nil band, ₹12 L 87A rebate with marginal relief).</li>
+            <li>Any unused basic exemption reduces capital gains. 4% cess applies throughout.</li>
+            <li>The NPS lump sum above 60% is taxed at slab rates as a conservative assumption, since the tax treatment of the extra 20% is still unclear.</li>
+            <li>All sales are treated as long-term. Surcharge and STCG are ignored. Pension and rent should be entered after tax.</li>
+          </ul></li>
+        <li><b>Markets:</b> each year's returns are random. International equity moves 50% with Indian equity; gold, debt and inflation move independently. Historical mode replays real Nifty rolling 12-month returns (2000–2023) in 6-year blocks.</li>
+        <li><b>Fair comparisons:</b> "safe spend", "SIP needed", "earliest retirement" and "extra investment needed" re-run the <i>same</i> simulated markets (up to 1,000 of them), so the answers are consistent.</li>
+        <li><b>Simplifications:</b> contributions are invested at the start of each year. SCSS is assumed to be renewed at the same rate, and is broken early (1% penalty) only if money runs out. Salary isn't modelled, so expenses before retirement come from salary; only goals and recurring costs before retirement are paid from investments.</li>
+        <li>This is an educational tool, not financial, tax or investment advice.</li>
       </ul>
     </details>
   </section>
 </main>
 
 <footer>
-  Findia · Educational tool only, not investment, tax or financial advice. Tax rules can change; verify with a qualified professional.<br>
-  Your inputs stay in your browser.
+  Findia · Educational tool only, not investment, tax or financial advice. Tax rules and scheme rates change — verify with a qualified professional.<br>
+  Your inputs stay in your browser. Questions: findiafindiafindia on Gmail.
 </footer>
 
-<!-- ======================= ENGINE (no DOM access) ======================= -->
 <script id="engine">
 "use strict";
+/* ================= Findia retirement engine (no DOM) ================= */
 const NIFTY_ROLLING = [
  -0.146665,-0.161942,0.032463,0.719064,0.106864,0.363463,0.398171,0.547822,-0.517924,0.757721,0.179646,-0.246078,0.276839,0.067665,0.314007,-0.040716,0.030061,0.286591,0.03154,0.120135,0.148791,0.241131,0.043109,0.200232,
  -0.113002,-0.216135,0.031189,0.737106,0.136984,0.458589,0.360244,0.258498,-0.440391,0.698377,0.12787,-0.055561,0.160659,0.009162,0.446632,-0.14147,0.131898,0.28819,-0.017811,0.104295,0.139675,0.271548,0.01847,0.230007,
@@ -387,243 +507,342 @@ const NIFTY_ROLLING = [
  -0.171362,-0.021192,0.635463,0.148567,0.326915,0.578952,0.576233,-0.511003,0.632995,0.277403,-0.114768,0.054949,0.121008,0.321315,-0.030897,0.069308,0.198364,0.004958,0.143533,-0.020009,0.517708,0.019129,0.059212,0.266173,
  -0.158564,-0.016022,0.538118,0.21285,0.354029,0.490872,0.457441,-0.521919,0.826772,0.165103,-0.175649,0.216703,0.05051,0.390716,-0.07616,0.036374,0.243609,0.06356,0.108371,0.075479,0.309516,0.104278,0.073248,0.196216
 ];
+const NIFTY_MU=NIFTY_ROLLING.reduce((a,x)=>a+x,0)/NIFTY_ROLLING.length;
+const NIFTY_SD=Math.sqrt(NIFTY_ROLLING.reduce((a,x)=>a+(x-NIFTY_MU)**2,0)/NIFTY_ROLLING.length);
+const OUTLOOK_MODE={below:82,avg:86,above:90};   // Gompertz modal age of death
+const GOMP_B=10;                                  // Gompertz dispersion (years)
+const SCSS_LIMIT=3000000, PPF_LIMIT=150000, EQ_EXEMPT=125000, BASIC_EXEMPT=400000;
 
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function makeNormal(rng){let spare=null;return function(){if(spare!==null){const s=spare;spare=null;return s;}let u,v,s;do{u=rng()*2-1;v=rng()*2-1;s=u*u+v*v;}while(s>=1||s===0);const m=Math.sqrt(-2*Math.log(s)/s);spare=v*m;return u*m;};}
 
-function horizon(p){ const endAge=Math.max(100,p.planAge); return {endAge, Y:endAge-p.age+1, planIdx:p.planAge-p.age}; }
+function horizon(p){
+  let planEnd=p.lifeAge, firstDeath=null;
+  if(p.couple){
+    const spEnd=p.age+(p.spLife-p.spAge);          // spouse's planned end, in YOUR age terms
+    firstDeath=Math.min(p.lifeAge,spEnd);
+    planEnd=Math.max(p.lifeAge,spEnd);
+  }
+  const endAge=Math.max(100,planEnd);
+  return {planEnd,firstDeath,endAge,Y:endAge-p.age+1,planIdx:planEnd-p.age};
+}
 
-/* Generate random market paths once; every run reuses them (common random numbers). */
+/* Gompertz death age given current age x */
+function gompDeath(x,M,u){ return x+GOMP_B*Math.log(1-Math.log(u)*Math.exp((M-x)/GOMP_B)); }
+
+/* Random market paths, generated once and reused by every what-if (common random numbers). */
 function genPaths(p){
-  const {Y}=horizon(p); const n=Math.max(1,Math.floor(p.sims));
+  const H=horizon(p), Y=H.Y, n=Math.max(1,Math.floor(p.sims));
   const rng=mulberry32(Math.floor(p.seed)||1), N=makeNormal(rng);
-  const eq=new Float64Array(n*Y), debt=new Float64Array(n*Y), infl=new Float64Array(n*Y);
+  const eq=new Float64Array(n*Y), intl=new Float64Array(n*Y), gold=new Float64Array(n*Y),
+        debt=new Float64Array(n*Y), infl=new Float64Array(n*Y), death=new Float64Array(n);
   const tScale=Math.sqrt(3/5);
   const tDraw=()=>{const z=N();let c=0;for(let k=0;k<5;k++){const x=N();c+=x*x;}return z/Math.sqrt(c/5)*tScale;};
+  const M=OUTLOOK_MODE[p.outlook]||86, rho=0.5, rho2=Math.sqrt(1-rho*rho);
   for(let s=0;s<n;s++){
     const b=s*Y;
     if(p.model==='hist'){
-      let filled=0;
-      while(filled<Y){
-        const slice=Math.floor(rng()*12)*24, start=Math.floor(rng()*24);
-        for(let k=0;k<6&&filled<Y;k++){eq[b+filled]=NIFTY_ROLLING[slice+((start+k)%24)];filled++;}
-      }
-    } else {
-      for(let i=0;i<Y;i++){const z=p.model==='mct'?tDraw():N();eq[b+i]=Math.max(-0.95,p.eqMean/100+p.eqSD/100*z);}
+      let f=0;
+      while(f<Y){const slice=Math.floor(rng()*12)*24, st=Math.floor(rng()*24);
+        for(let k=0;k<6&&f<Y;k++){eq[b+f]=NIFTY_ROLLING[slice+((st+k)%24)];f++;}}
     }
     for(let i=0;i<Y;i++){
+      let z;
+      if(p.model==='hist') z=(eq[b+i]-NIFTY_MU)/NIFTY_SD;
+      else { z=p.model==='mct'?tDraw():N(); eq[b+i]=Math.max(-0.95,p.eqMean/100+p.eqSD/100*z); }
+      const zi=rho*z+rho2*(p.model==='mct'?tDraw():N());
+      intl[b+i]=Math.max(-0.95,p.intlMean/100+p.intlSD/100*zi);
+      gold[b+i]=Math.max(-0.9,p.goldMean/100+p.goldSD/100*N());
       debt[b+i]=Math.max(-0.5,p.debtMean/100+p.debtSD/100*N());
       infl[b+i]=Math.max(-0.05,p.inflMean/100+p.inflSD/100*N());
     }
+    let d=gompDeath(p.age,M,Math.max(1e-12,rng()));
+    if(p.couple){const ds=gompDeath(p.spAge,M,Math.max(1e-12,rng()))-p.spAge+p.age; d=Math.max(d,ds);}
+    death[s]=Math.min(d,H.endAge+0.999);
   }
-  return {n,Y,eq,debt,infl};
+  return {n,Y,eq,intl,gold,debt,infl,death};
 }
 
+/* ---------- Tax (FY 2026-27, new regime) ---------- */
 function slabTax(x,k){
   if(x<=0) return 0;
   const reb=1200000*k; if(x<=reb) return 0;
   const br=[400000,800000,1200000,1600000,2000000,2400000], rt=[0,.05,.10,.15,.20,.25,.30];
   let tax=0, prev=0;
   for(let j=0;j<rt.length;j++){const top=j<br.length?br[j]*k:Infinity; if(x>prev) tax+=(Math.min(x,top)-prev)*rt[j]; prev=top;}
-  tax=Math.min(tax,x-reb); // marginal relief just above the rebate limit
+  tax=Math.min(tax,x-reb);            // marginal relief just above the rebate limit
   return tax*1.04;
 }
-function taxFor(p,eqG,dG,i,k){
+/* R = realised amounts for ONE person: eq = listed equity LTCG (112A), lt = other LTCG at 12.5% (gold, intl), slab = slab-rate income */
+function taxPerson(p,R,i,k){
   if(p.taxMode==='none') return 0;
-  if(p.taxMode==='flat') return Math.max(0,eqG)*p.flatEq/100+Math.max(0,dG)*p.flatDebt/100;
-  const rate=p.ltcgHike?Math.min(30,12.5+2.5*Math.floor(i/3)):12.5;
-  return Math.max(0,eqG-125000*k)*rate/100*1.04 + slabTax(dG,k);
+  if(p.taxMode==='flat') return Math.max(0,R.eq+R.lt)*p.flatEq/100+Math.max(0,R.slab)*p.flatDebt/100;
+  const rate=(p.ltcgHike?Math.min(30,12.5+2.5*Math.floor(i/3)):12.5)/100;
+  const slab=Math.max(0,R.slab);
+  let eq=Math.max(0,R.eq-EQ_EXEMPT*k), lt=Math.max(0,R.lt);
+  let unused=Math.max(0,BASIC_EXEMPT*k-slab);            // residents can use unused basic exemption against LTCG
+  const u1=Math.min(unused,lt); lt-=u1; unused-=u1; eq-=Math.min(unused,eq);
+  return (eq+lt)*rate*1.04+slabTax(slab,k);
+}
+function taxCalc(p,R,i,k){
+  if(p.couple&&p.taxSplit) return 2*taxPerson(p,{eq:R.eq/2,lt:R.lt/2,slab:R.slab/2},i,k);
+  return taxPerson(p,R,i,k);
 }
 
-/* Simulate one path. ov = overrides {corpus, expense}. out = optional arrays to fill. rec = return yearly rows. */
+/* target weights [domestic equity, international equity, gold, debt] */
+function weights(p,eqPct){
+  const e=Math.max(0,Math.min(100,eqPct)); let g=Math.max(0,Math.min(100,p.goldPct)); if(e+g>100) g=100-e;
+  const is=Math.max(0,Math.min(100,p.intlShare))/100;
+  return [e*(1-is)/100,e*is/100,g/100,(100-e-g)/100];
+}
+const CAT=['eq','lt','lt','slab'];
+
+/* Simulate one path. ov overrides: expense (monthly), sip, retAge, extra (lump sum today). */
 function simulate(p,P,s,ov,out,rec){
-  const Y=P.Y, b=s*Y, planIdx=p.planAge-p.age;
-  const corpus=(ov&&ov.corpus!=null)?ov.corpus:p.corpus;
-  const expense=(ov&&ov.expense!=null)?ov.expense:p.expense;
-  const strat=p.strategy, goals=p.goals||[];
-  const lateF=age=>age>=p.lateAge?(1+p.latePct/100):1;
+  const H=horizon(p), Y=P.Y, b=s*Y, o=ov||{};
+  const monthly=o.expense!=null?o.expense:p.monthlyExp;
+  const sip=o.sip!=null?o.sip:p.sip;
+  const retAge=o.retAge!=null?o.retAge:p.retAge;
+  const extra=o.extra||0;
+  const retIdx=Math.max(0,retAge-p.age);
+  const persons=p.couple?2:1, bucket=p.strategy==='bucket', guard=p.strategy==='guardrails';
+  const lateF=a=>a>=p.lateAge?1+p.latePct/100:1;
+  const survF=a=>(H.firstDeath!=null&&a>H.firstDeath)?p.survPct/100:1;
+  const glideYears=Math.max(1,H.planIdx-retIdx);
+  const V=[0,0,0,0],B=[0,0,0,0];
+  const tot=()=>V[0]+V[1]+V[2]+V[3];
+  const buy=(j,a)=>{if(a>0){V[j]+=a;B[j]+=a;}};
+  const sellJ=(j,a,R)=>{ if(a<=0||V[j]<=0) return; a=Math.min(a,V[j]);
+    const f=B[j]/V[j]; if(R) R[CAT[j]]+=a*(1-f); B[j]-=a*f; V[j]-=a; if(V[j]<1e-6){V[j]=0;B[j]=0;} };
+  const sellProp=(a,idx,R)=>{const L=idx.reduce((x,j)=>x+V[j],0); if(L<=0) return 0; a=Math.min(a,L); const sh=idx.map(j=>a*V[j]/L); idx.forEach((j,q)=>sellJ(j,sh[q],R)); return a;};
+  const sellDebtFirst=(a,R)=>{const d=Math.min(a,V[3]); sellJ(3,d,R); if(a-d>0) sellProp(a-d,[0,1,2],R);};
+  const investW=(a,w)=>{for(let j=0;j<4;j++) buy(j,a*w[j]);};
+  const rebalanceTo=(w,R,force)=>{
+    const T=tot(); if(T<=0) return;
+    let dev=0; for(let j=0;j<4;j++) dev=Math.max(dev,Math.abs(V[j]/T-w[j]));
+    if(!force&&dev*100<=p.band) return;
+    let cash=0; for(let j=0;j<4;j++){const x=V[j]-w[j]*T; if(x>0){sellJ(j,x,R);cash+=x;}}
+    const under=[0,1,2,3].map(j=>Math.max(0,w[j]*T-V[j])), us=under.reduce((a,x)=>a+x,0);
+    if(us>0) for(let j=0;j<4;j++) buy(j,cash*under[j]/us);
+  };
+  const eqTargetAt=i=> i<retIdx ? p.eqPre : p.eqRet+(p.eqEnd-p.eqRet)*Math.min(1,(i-retIdx)/glideYears);
+
+  // starting position
+  const w0=weights(p,retIdx>0?p.eqPre:p.eqRet), L0=p.savings+extra;
+  for(let j=0;j<4;j++){V[j]=L0*w0[j]; B[j]=j<3?V[j]*(1-p.eqGainPct/100):V[j];}
+  let epf=p.epfBal, ppf=p.ppfBal, nps=p.npsBal, S=0, ann=0;
+  let F=1, WR0=null, cum=1, depl=-1, taxReal=0, realAtPlan=0, corpusAtRet=NaN, need0=NaN, wrRet=NaN;
+  const incStart=p.incomes.map(()=>null);
   const rows=rec?[]:null;
-
-  // starting need (year 0, today's money)
-  const goals0=goals.reduce((a,g)=>a+(g.age===p.age?g.amt:0),0);
-  const inc0=p.age>=p.incAge?p.incAmt:0;
-  const life0=expense*lateF(p.age);
-  const need0=Math.max(0,life0+p.health+goals0-inc0);
-
-  let E,D;
-  if(strat==='bucket'){D=Math.min(corpus,p.buffer*need0);E=corpus-D;}
-  else{E=corpus*p.eqPct/100;D=corpus-E;}
-  let Eb=E*(1-p.eqGainPct/100), Db=D;
-  const WR0=corpus>0?life0/corpus:Infinity;
-  let F=1, cum=1, incVal=0, incOn=false, depl=-1, taxReal=0, realAtPlan=0;
-  const nYears=Math.max(1,planIdx);
 
   for(let i=0;i<Y;i++){
     if(i>0) cum*=(1+P.infl[b+i]);
-    const age=p.age+i, k=p.indexTax?cum:1;
-    const lifePlan=expense*cum*lateF(age);
-    if(strat==='guardrails' && i>0){
-      const tot=E+D;
-      if(tot>0){
-        const wr=lifePlan*F/tot;
+    const age=p.age+i, k=p.indexTax?cum:1, isRet=i>=retIdx;
+    const R={eq:0,lt:0,slab:0};
+    let transfer=0, toScss=0;
+
+    // ---- retirement day: EPF/PPF/NPS mature, SCSS bought, bucket set up
+    if(isRet&&i===retIdx){
+      const lump=nps*p.npsLump/100;
+      R.slab+=nps*Math.max(0,p.npsLump-60)/100;      // lump sum above 60% assumed taxable at slab (conservative)
+      ann=nps*(1-p.npsLump/100)*p.annRate/100;        // fixed nominal annuity for life
+      transfer=epf+ppf+lump;
+      investW(transfer,weights(p,p.eqRet));
+      epf=ppf=nps=0;
+      if(p.scss>0){ toScss=Math.min(p.scss,SCSS_LIMIT*persons,tot()); sellDebtFirst(toScss,R); S=toScss; }
+    }
+
+    // ---- spending
+    const lifePlan=isRet?monthly*12*cum*lateF(age)*survF(age):0;
+    if(guard&&isRet&&i>retIdx&&WR0!=null){
+      const T=tot();
+      if(T>0){const wr=lifePlan*F/T;
         if(wr>WR0*(1+p.gUp/100)) F=Math.max(p.gFloor/100,F*(1-p.gAdj/100));
-        else if(wr<WR0*(1-p.gLow/100)) F=Math.min(1.5,F*(1+p.gAdj/100));
-      }
+        else if(wr<WR0*(1-p.gLow/100)) F=Math.min(1.5,F*(1+p.gAdj/100));}
     }
     const life=lifePlan*F;
-    const health=p.health*Math.pow(1+p.healthInfl/100,i);
-    let goal=0; for(const g of goals) if(g.age===age) goal+=g.amt*cum;
+    const health=isRet?p.health*Math.pow(1+p.healthInfl/100,i)*survF(age):0;
+    let goal=0; for(const g of p.goals) if(g.age===age) goal+=g.infl==null?g.amt*cum:g.amt*Math.pow(1+g.infl/100,i);
+    let recur=0; for(const r of p.recur) if(age>=r.from&&age<=r.to) recur+=r.infl?r.amt*cum:r.amt;
     let inc=0;
-    if(p.incAmt>0 && age>=p.incAge){
-      if(!incOn){incVal=p.incAmt*cum;incOn=true;}
-      else incVal=(p.incMode==='infl')?p.incAmt*cum:incVal*(1+p.incGrowth/100);
-      inc=incVal;
+    if(isRet) p.incomes.forEach((I,j)=>{ if(age>=Math.max(I.from,retAge)){
+      if(!incStart[j]) incStart[j]={cum,i};
+      inc+=I.grow==='infl'?I.amt*cum:I.amt*incStart[j].cum*Math.pow(1+I.grow/100,i-incStart[j].i); }});
+    const scssInt=S*p.scssRate/100;
+    R.slab+=ann+scssInt;
+    let contrib=0, acct=0;
+    if(!isRet){
+      const st=Math.pow(1+p.sipStep/100,i);
+      contrib=sip*12*st;
+      const e=p.epfMonthly*12*st, pp=Math.min(PPF_LIMIT,p.ppfYearly), nn=p.npsMonthly*12*st;
+      epf+=e; ppf+=pp; nps+=nn; acct=e+pp+nn;
     }
-    const need=Math.max(0,life+health+goal-inc);
-    const tot=E+D;
-    const gE=E>0?Math.max(0,1-Eb/E):0, gD=D>0?Math.max(0,1-Db/D):0;
-    const split=G=>{
-      let sE,sD;
-      if(strat==='bucket'){sD=Math.min(G,D);sE=G-sD;}
-      else{const f=tot>0?E/tot:0;sE=G*f;sD=G-sE;}
-      return [Math.min(sE,E),Math.min(sD,D)];
-    };
-    // gross-up for tax (fixed-point iteration)
-    let G=need, T=0, sE=0, sD=0;
-    for(let it=0;it<5;it++){
-      [sE,sD]=split(Math.min(G,tot));
-      T=taxFor(p,sE*gE,sD*gD,i,k);
-      const nG=need+T; if(Math.abs(nG-G)<1) {G=nG;break;} G=nG;
-    }
-    if(G>tot+0.5 || tot<=0 && need>0){
-      depl=i;
-      if(rec) rows.push({i,age,infl:i>0?P.infl[b+i]:0,re:P.eq[b+i],rd:P.debt[b+i],need,life,health,goal,inc,sE:E,sD:D,tax:0,E:0,D:0,cum,F,wr:tot>0?need/tot:Infinity,fail:true});
-      break;
-    }
-    [sE,sD]=split(G);
-    T=taxFor(p,sE*gE,sD*gD,i,k);
-    const eqGw=sE*gE, dGw=sD*gD;
-    if(E>0){Eb-=sE*(Eb/E);} E-=sE;
-    if(D>0){Db-=sD*(Db/D);} D-=sD;
-    if(E<1e-6){E=0;Eb=0;} if(D<1e-6){D=0;Db=0;}
-    const wr=tot>0?G/tot:0;
+    const need=life+health+goal+recur-inc-ann-scssInt-contrib;
 
-    // returns
-    const re=P.eq[b+i], rd=P.debt[b+i];
-    E*=(1+re); D*=(1+rd);
+    if(isRet&&i===retIdx){
+      const T0=tot();
+      need0=(life+health+goal+recur-inc-ann-scssInt)/cum;
+      corpusAtRet=(T0+S)/cum;
+      WR0=T0>0?life/T0:Infinity;
+      wrRet=T0>0?Math.max(0,need)/T0:Infinity;
+      if(bucket){
+        const D=Math.min(T0,p.buffer*Math.max(0,need)), w=weights(p,p.eqRet), g=w[0]+w[1]+w[2];
+        const tw=g>0?[w[0]/g*(T0-D)/T0,w[1]/g*(T0-D)/T0,w[2]/g*(T0-D)/T0,D/T0]:[0,0,0,1];
+        if(T0>0) rebalanceTo(tw,R,true);
+      }
+    }
 
-    // rebalance / refill
-    let addEqG=0, addDG=0;
-    if(strat==='bucket'){
-      const target=p.buffer*need*(1+(i+1<Y?P.infl[b+i+1]:p.inflMean/100));
-      if(re>=0 && D<target && E>0){
-        const x=Math.min(target-D,E), g=Math.max(0,1-Eb/E);
-        addEqG=x*g; Eb-=x*(Eb/E); E-=x; D+=x; Db+=x;
+    // ---- withdraw or invest surplus
+    const Tst=tot();
+    let sold=[0,0,0,0];
+    if(need>0){
+      if(need>tot()&&S>0){buy(3,S*0.99);S=0;}                 // break SCSS early (1% penalty) as last resort
+      if(need>tot()+0.5){
+        depl=i;
+        if(rec) rows.push({i,age,isRet,fail:true,infl:i>0?P.infl[b+i]:0,re:P.eq[b+i],ri:P.intl[b+i],rg:P.gold[b+i],rd:P.debt[b+i],
+          contrib,acct,life,health,goal,recur,inc,ann,scssInt,need,sold,tax:0,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
+        break;
       }
-    } else {
-      const t=(p.eqPct+(p.eqEndPct-p.eqPct)*Math.min(1,(i+1)/nYears))/100;
-      const t2=E+D;
-      if(t2>0){
-        const cur=E/t2;
-        if(Math.abs(cur-t)*100>p.band){
-          if(cur>t){const x=E-t*t2, g=Math.max(0,1-Eb/E); addEqG=x*g; Eb-=x*(Eb/E); E-=x; D+=x; Db+=x;}
-          else{const x=D-(1-t)*t2, g=Math.max(0,1-Db/D); addDG=x*g; Db-=x*(Db/D); D-=x; E+=x; Eb+=x;}
-        }
-      }
+      const before=V.slice();
+      if(isRet&&bucket) sellDebtFirst(need,R); else sellProp(need,[0,1,2,3],R);
+      sold=before.map((x,j)=>x-V[j]);
+    } else if(need<0){
+      investW(-need,isRet&&bucket?[0,0,0,1]:weights(p,eqTargetAt(i)));
     }
-    let rebTax=0;
-    if(addEqG>0||addDG>0){
-      rebTax=Math.max(0,taxFor(p,eqGw+addEqG,dGw+addDG,i,k)-T);
-      if(rebTax>0){
-        if(D>=rebTax){Db-=rebTax*(Db/D);D-=rebTax;}
-        else if(E+D>=rebTax){const r=rebTax-D;D=0;Db=0;Eb-=r*(Eb/E);E-=r;}
-        else{E=0;D=0;Eb=0;Db=0;}
-      }
+
+    // ---- market returns
+    const re=P.eq[b+i], ri=P.intl[b+i], rg=P.gold[b+i], rd=P.debt[b+i];
+    V[0]*=1+re; V[1]*=1+ri; V[2]*=1+rg; V[3]*=1+rd;
+    if(!isRet||i<retIdx){ epf*=1+p.epfRate/100; ppf*=1+p.ppfRate/100; nps*=1+(p.npsEq/100*re+(1-p.npsEq/100)*rd-0.002); }
+
+    // ---- rebalance / refill
+    if(isRet&&bucket){
+      const nxt=i+1<Y?P.infl[b+i+1]:p.inflMean/100;
+      const target=p.buffer*Math.max(0,need)*(1+nxt);
+      if(re>=0&&V[3]<target){const a=sellProp(target-V[3],[0,1,2],R); buy(3,a);}
+    } else rebalanceTo(weights(p,eqTargetAt(i+1)),R,false);
+
+    // ---- pay this year's tax
+    const T=taxCalc(p,R,i,k);
+    if(T>0){
+      if(T>tot()&&S>0){buy(3,S*0.99);S=0;}
+      if(T>tot()){for(let j=0;j<4;j++){V[j]=0;B[j]=0;}} else sellDebtFirst(T,null);
     }
-    taxReal+=(T+rebTax)/cum;
-    const real=(E+D)/cum;
-    if(i===planIdx) realAtPlan=real;
-    if(out){out.wealth[b+i]=real; out.spend[b+i]=F;}
-    if(rec) rows.push({i,age,infl:i>0?P.infl[b+i]:0,re,rd,need,life,health,goal,inc,sE,sD,tax:T+rebTax,E,D,cum,F,wr,fail:false});
+    taxReal+=T/cum;
+
+    const accts=epf+ppf+nps, total=tot()+S+accts, real=total/cum;
+    if(i===H.planIdx) realAtPlan=real;
+    if(out){out.wealth[b+i]=real; out.spend[b+i]=isRet?F:NaN;}
+    if(rec) rows.push({i,age,isRet,fail:false,infl:i>0?P.infl[b+i]:0,re,ri,rg,rd,contrib,acct,life,health,goal,recur,inc,ann,scssInt,need,sold,
+      tax:T,V:V.slice(),S,accts,cum,F,wr:Tst>0?Math.max(0,need)/Tst:0});
   }
-  if(out && depl>=0){for(let i=depl;i<Y;i++){out.wealth[b+i]=0;out.spend[b+i]=0;}}
-  return {depl,realAtPlan,taxReal,need0,rows};
+  if(out&&depl>=0) for(let i=depl;i<Y;i++){out.wealth[b+i]=0; out.spend[b+i]=0;}
+  return {depl,realAtPlan,taxReal,need0,corpusAtRet,wrRet,rows,retIdx};
 }
 
-function successOf(depl,planIdx){return depl===-1||depl>planIdx;}
+function successOf(r,H,p){ return (r.depl===-1||r.depl>H.planIdx)&&r.realAtPlan>=(p.legacy||0)-1; }
 
-function runAll(p,P,ov,collect){
-  const planIdx=p.planAge-p.age;
-  const out=collect?{wealth:new Float32Array(P.n*P.Y),spend:new Float32Array(P.n*P.Y)}:null;
-  const depl=new Int32Array(P.n), realAtPlan=new Float64Array(P.n), taxReal=new Float64Array(P.n);
-  let ok=0, need0=0;
-  for(let s=0;s<P.n;s++){
+function runAll(p,P,ov,collect,nLim){
+  const H=horizon(p), n=Math.min(P.n,nLim||P.n);
+  const out=collect?{wealth:new Float32Array(n*P.Y),spend:new Float32Array(n*P.Y)}:null;
+  const depl=new Int32Array(n), realAtPlan=new Float64Array(n), taxReal=new Float64Array(n), corpusAtRet=new Float64Array(n);
+  let ok=0, okLife=0, need0=NaN, wrRet=NaN;
+  for(let s=0;s<n;s++){
     const r=simulate(p,P,s,ov,out,false);
-    depl[s]=r.depl; realAtPlan[s]=r.realAtPlan; taxReal[s]=r.taxReal; need0=r.need0;
-    if(successOf(r.depl,planIdx)) ok++;
+    depl[s]=r.depl; realAtPlan[s]=r.realAtPlan; taxReal[s]=r.taxReal; corpusAtRet[s]=r.corpusAtRet;
+    if(s===0){need0=r.need0;}
+    if(successOf(r,H,p)) ok++;
+    const lastFunded=r.depl===-1?Infinity:p.age+r.depl-1;
+    if(lastFunded>=Math.floor(P.death[s])) okLife++;
   }
-  return {success:ok/P.n,depl,realAtPlan,taxReal,out,need0};
+  return {n,success:ok/n,lifeSuccess:okLife/n,depl,realAtPlan,taxReal,corpusAtRet,out,need0};
 }
 
-/* Bisection on a monotone parameter to hit target success. */
-function solve(p,P,key,target){
-  const base=p[key];
-  let lo=0, hi=Math.max(1,base);
-  const succ=v=>runAll(p,P,{[key]:v},false).success;
-  if(key==='expense'){ let g=0; while(succ(hi)>=target && g++<12) hi*=2; if(succ(0)<target) return 0; }
-  else { let g=0; while(succ(hi)<target && g++<12) hi*=2; if(succ(hi)<target) return Infinity; }
-  for(let it=0;it<24;it++){
-    const mid=(lo+hi)/2, ok=succ(mid)>=target;
-    if(key==='expense'){ if(ok) lo=mid; else hi=mid; } else { if(ok) hi=mid; else lo=mid; }
-    if(hi-lo<Math.max(500,base*0.002)) break;
+/* Bisection on a monotone input to hit the target success rate. */
+function solve(p,P,key,target,nLim){
+  const succ=v=>runAll(p,P,{[key]:v},false,nLim).success;
+  const dec=key==='expense';
+  let lo=0, hi;
+  if(dec){
+    hi=Math.max(10000,p.monthlyExp); let g=0;
+    if(succ(0)<target) return 0;
+    while(succ(hi)>=target&&g++<12) hi*=2;
+  } else {
+    if(succ(0)>=target) return 0;
+    hi=key==='sip'?Math.max(10000,p.sip):Math.max(1e6,p.savings,p.monthlyExp*12*10); let g=0;
+    while(succ(hi)<target&&g++<10) hi*=2;
+    if(succ(hi)<target) return Infinity;
   }
-  return key==='expense'?lo:hi;
+  const tol=Math.max(key==='expense'?250:key==='sip'?250:25000,hi*0.004);
+  for(let it=0;it<30&&hi-lo>tol;it++){
+    const mid=(lo+hi)/2, ok=succ(mid)>=target;
+    if(dec){if(ok) lo=mid; else hi=mid;} else {if(ok) hi=mid; else lo=mid;}
+  }
+  return dec?lo:hi;
+}
+function solveRetAge(p,P,target,nLim){
+  const H=horizon(p);
+  const succ=a=>runAll(p,P,{retAge:a},false,nLim).success;
+  let lo=p.age, hi=H.planEnd-1;
+  if(succ(hi)<target) return null;
+  if(succ(lo)>=target) return lo;
+  while(hi-lo>1){const m=Math.floor((lo+hi)/2); if(succ(m)>=target) hi=m; else lo=m;}
+  return hi;
 }
 
 function pct(sorted,q){ if(!sorted.length) return NaN; const x=(sorted.length-1)*q, a=Math.floor(x), c=Math.ceil(x); return sorted[a]+(sorted[c]-sorted[a])*(x-a); }
 
-function eqStats(P,s,len){
-  const b=s*P.Y; len=Math.min(len,P.Y);
-  let idx=1,peak=1,mdd=0,prod=1; const ix=[1];
-  for(let i=0;i<len;i++){prod*=(1+P.eq[b+i]); idx=prod; ix.push(idx); if(idx>peak)peak=idx; mdd=Math.min(mdd,idx/peak-1);}
-  const cagr=(a,n)=>Math.pow(a,1/n)-1;
-  const n10=Math.min(10,len);
+function eqStats(P,s,start,len){
+  const b=s*P.Y; len=Math.max(1,Math.min(len,P.Y-start));
+  let peak=1,mdd=0,prod=1; const ix=[1];
+  for(let i=0;i<len;i++){prod*=(1+P.eq[b+start+i]); ix.push(prod); if(prod>peak)peak=prod; mdd=Math.min(mdd,prod/peak-1);}
+  const cagr=(a,n)=>Math.pow(a,1/n)-1, n10=Math.min(10,len);
   let worst5=Infinity; for(let i=0;i+5<=len;i++) worst5=Math.min(worst5,cagr(ix[i+5]/ix[i],5));
-  let inf10=0; for(let i=0;i<n10;i++) inf10+=P.infl[b+i]; inf10/=n10;
+  let inf10=0; for(let i=0;i<n10;i++) inf10+=P.infl[b+start+i]; inf10/=n10;
   return {c10:cagr(ix[n10],n10),call:cagr(ix[len],len),worst5:isFinite(worst5)?worst5:NaN,mdd,inf10};
 }
-
 function rrrLasts(corpus,expense,r,age,endAge){
+  if(expense<=0) return Infinity;
   let C=corpus;
   for(let a=age;a<=endAge;a++){ if(C<expense-1e-6) return a-1; C=(C-expense)*(1+r); }
   return Infinity;
 }
+function gompMedian(x,M){ return x+GOMP_B*Math.log(1+Math.log(2)*Math.exp((M-x)/GOMP_B)); }
 
-if(typeof module!=='undefined') module.exports={genPaths,simulate,runAll,solve,slabTax,taxFor,horizon,pct,eqStats,rrrLasts,successOf};
+if(typeof module!=='undefined') module.exports={genPaths,simulate,runAll,solve,solveRetAge,slabTax,taxPerson,taxCalc,horizon,pct,eqStats,rrrLasts,successOf,weights,gompMedian,OUTLOOK_MODE};
+
 </script>
-
-<!-- ======================= UI ======================= -->
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const DEFAULTS={
-  age:45,planAge:90,corpus:40000000,expense:1200000,eqGainPct:0,
+  mode:"simple",
+  age:40,retAge:55,lifeAge:85,monthlyExp:75000,savings:5000000,sip:50000,sipStep:5,
+  epfBal:0,epfMonthly:0,epfRate:8.25,ppfBal:0,ppfYearly:0,ppfRate:7.1,npsBal:0,npsMonthly:0,npsEq:50,npsLump:80,annRate:6.5,
+  couple:false,spAge:37,spLife:88,survPct:70,taxSplit:true,legacy:0,outlook:"avg",
   health:0,healthInfl:10,lateAge:75,latePct:0,
-  g1n:"",g1a:"",g1age:"",g2n:"",g2a:"",g2age:"",g3n:"",g3a:"",g3age:"",
-  incAmt:0,incAge:60,incMode:"infl",incGrowth:0,
-  model:"mc",inflMean:6,inflSD:2,eqMean:12,eqSD:18,debtMean:7,debtSD:2,
-  strategy:"static",eqPct:60,eqEndPct:60,band:5,buffer:7,gUp:20,gLow:20,gAdj:10,gFloor:75,
+  g1n:"",g1a:"",g1age:"",g1inf:"",g2n:"",g2a:"",g2age:"",g2inf:"",g3n:"",g3a:"",g3age:"",g3inf:"",g4n:"",g4a:"",g4age:"",g4inf:"",
+  r1n:"",r1a:"",r1from:"",r1to:"",r1inf:"infl",r2n:"",r2a:"",r2from:"",r2to:"",r2inf:"fixed",
+  i1n:"",i1a:"",i1from:"",i1grow:"infl",i2n:"",i2a:"",i2from:"",i2grow:"5",
+  scss:0,scssRate:8.2,
+  eqPre:70,eqRet:60,eqEnd:50,intlShare:0,goldPct:0,eqGainPct:30,band:5,
+  strategy:"static",buffer:7,gUp:20,gLow:20,gAdj:10,gFloor:75,
+  model:"mc",inflMean:6,inflSD:2,eqMean:12,eqSD:18,debtMean:7,debtSD:2,intlMean:11,intlSD:17,goldMean:9,goldSD:15,
   taxMode:"india",indexTax:true,ltcgHike:false,flatEq:12.5,flatDebt:15,
   sims:2000,seed:12345,target:90
 };
+const SIMPLE_KEYS=["mode","age","retAge","lifeAge","monthlyExp","savings","sip","sipStep"];
 const PRESETS={
-  findia:{inflMean:6,inflSD:2,eqMean:12,eqSD:18,debtMean:7,debtSD:2},
-  cons:{inflMean:7,inflSD:2,eqMean:10,eqSD:15,debtMean:6,debtSD:2},
-  pess:{inflMean:7.5,inflSD:2.5,eqMean:9,eqSD:20,debtMean:6,debtSD:2},
-  opt:{inflMean:5.5,inflSD:1.5,eqMean:14,eqSD:18,debtMean:7.5,debtSD:1.5}
+  findia:{inflMean:6,inflSD:2,eqMean:12,eqSD:18,debtMean:7,debtSD:2,intlMean:11,intlSD:17,goldMean:9,goldSD:15},
+  cons:{inflMean:7,inflSD:2,eqMean:10,eqSD:15,debtMean:6,debtSD:2,intlMean:10,intlSD:17,goldMean:8,goldSD:15},
+  pess:{inflMean:7.5,inflSD:2.5,eqMean:9,eqSD:20,debtMean:6,debtSD:2,intlMean:9,intlSD:18,goldMean:7,goldSD:16},
+  opt:{inflMean:5.5,inflSD:1.5,eqMean:14,eqSD:18,debtMean:7.5,debtSD:1.5,intlMean:12,intlSD:17,goldMean:10,goldSD:15}
 };
-const RADIOS=["model","strategy"], TEXTS=["g1n","g2n","g3n"], SELECTS=["incMode","taxMode"], CHECKS=["indexTax","ltcgHike"];
+const RADIOS=["model","strategy"], CHECKS=["couple","taxSplit","indexTax","ltcgHike"];
+const STRS=new Set(["mode","outlook","taxMode","r1inf","r2inf","i1grow","i2grow","g1n","g2n","g3n","g4n","r1n","r2n","i1n","i2n"]);
+const STORE_KEY="findia_v4";
 
+/* ---------- form <-> values ---------- */
 function setForm(v){
   for(const [k,val] of Object.entries(v)){
     if(RADIOS.includes(k)){const r=document.querySelector(`input[name="${k}"][value="${val}"]`); if(r) r.checked=true; continue;}
@@ -636,26 +855,38 @@ function getForm(){
   const v={};
   for(const k of Object.keys(DEFAULTS)){
     if(RADIOS.includes(k)){v[k]=(document.querySelector(`input[name="${k}"]:checked`)||{}).value||DEFAULTS[k];continue;}
-    const el=$(k);
+    const el=$(k); if(!el) continue;
     if(CHECKS.includes(k)) v[k]=el.checked;
-    else if(TEXTS.includes(k)||SELECTS.includes(k)) v[k]=el.value;
+    else if(STRS.has(k)) v[k]=el.value;
     else v[k]=el.value===""?"":parseFloat(el.value);
   }
   return v;
 }
-function toParams(v){
-  const num=(x,d)=>(x===""||isNaN(x))?d:x;
+function toParams(v0){
+  const v={...v0};
+  if(v.mode==="simple") for(const k of Object.keys(DEFAULTS)) if(!SIMPLE_KEYS.includes(k)) v[k]=DEFAULTS[k];
   const p={...v};
-  for(const k of Object.keys(DEFAULTS)) if(typeof DEFAULTS[k]==="number") p[k]=num(v[k],DEFAULTS[k]);
-  p.goals=[1,2,3].map(j=>({name:v["g"+j+"n"]||("Goal "+j),amt:parseFloat(v["g"+j+"a"]),age:parseInt(v["g"+j+"age"])})).filter(g=>g.amt>0&&g.age>=p.age);
-  p.sims=Math.min(20000,Math.max(1,Math.round(p.sims)));
-  p.age=Math.round(p.age); p.planAge=Math.round(p.planAge);
+  for(const k of Object.keys(DEFAULTS)) if(typeof DEFAULTS[k]==="number"){const x=v[k]; p[k]=(x===""||x==null||isNaN(x))?DEFAULTS[k]:x;}
+  const n=x=>{const y=parseFloat(x);return isNaN(y)?null:y;};
+  p.age=Math.round(p.age); p.retAge=Math.round(p.retAge); p.lifeAge=Math.round(p.lifeAge);
+  p.spAge=Math.round(p.spAge); p.spLife=Math.round(p.spLife);
+  if(p.retAge<p.age) p.retAge=p.age;
+  p.goals=[1,2,3,4].map(j=>({name:v["g"+j+"n"]||("Goal "+j),amt:n(v["g"+j+"a"]),age:Math.round(n(v["g"+j+"age"])),infl:n(v["g"+j+"inf"])}))
+    .filter(g=>g.amt>0&&g.age>=p.age);
+  p.recur=[1,2].map(j=>{const from=n(v["r"+j+"from"]), to=n(v["r"+j+"to"]);
+      return {name:v["r"+j+"n"]||("Cost "+j),amt:n(v["r"+j+"a"]),from:from==null?p.age:Math.round(from),to:to==null?200:Math.round(to),infl:v["r"+j+"inf"]!=="fixed"};})
+    .filter(r=>r.amt>0);
+  p.incomes=[1,2].map(j=>{const from=n(v["i"+j+"from"]), g=v["i"+j+"grow"];
+      return {name:v["i"+j+"n"]||("Income "+j),amt:n(v["i"+j+"a"]),from:from==null?p.retAge:Math.round(from),grow:g==="infl"?"infl":parseFloat(g)};})
+    .filter(I=>I.amt>0);
+  p.sims=Math.min(20000,Math.max(100,Math.round(p.sims)));
+  p.target=Math.min(99,Math.max(50,p.target));
   return p;
 }
 
-/* formatting */
-const inr=x=>"₹"+Math.round(x).toLocaleString("en-IN");
+/* ---------- formatting ---------- */
 function short(x){
+  if(x===Infinity) return "∞";
   if(!isFinite(x)) return "—";
   const a=Math.abs(x), sg=x<0?"−":"";
   if(a>=1e7) return sg+"₹"+(a/1e7).toFixed(2)+" Cr";
@@ -669,27 +900,35 @@ function words(x){
   if(x>=1e5) return (x/1e5).toLocaleString("en-IN",{maximumFractionDigits:2})+" Lakh";
   return Math.round(x).toLocaleString("en-IN");
 }
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
+/* ---------- live UI sync ---------- */
 function syncAll(){
-  document.querySelectorAll(".words").forEach(w=>{const v=parseFloat($(w.dataset.for).value);w.textContent=v>0?"= ₹"+words(v):"";});
-  document.querySelectorAll("input[type=range][data-sync]").forEach(r=>{r.value=$(r.dataset.sync).value;});
+  const mode=$("mode").value||"simple";
+  document.body.dataset.mode=mode;
+  $("modeSimple").setAttribute("aria-pressed",mode==="simple");
+  $("modeDetail").setAttribute("aria-pressed",mode==="detail");
+  document.querySelectorAll(".words").forEach(w=>{
+    const v=parseFloat($(w.dataset.for).value), m=parseFloat(w.dataset.mult||0);
+    w.textContent=v>0?("= ₹"+words(v)+(m?" · ₹"+words(v*m)+" a year":"")):"";
+  });
   const strat=(document.querySelector('input[name="strategy"]:checked')||{}).value;
   document.querySelectorAll(".cond[data-strat]").forEach(c=>c.classList.toggle("show",c.dataset.strat.split(" ").includes(strat)));
   document.querySelectorAll(".cond[data-tax]").forEach(c=>c.classList.toggle("show",c.dataset.tax===$("taxMode").value));
-  $("incGrowthWrap").style.display=$("incMode").value==="fixed"?"":"none";
+  $("coupleBox").classList.toggle("show",$("couple").checked);
   const hist=(document.querySelector('input[name="model"]:checked')||{}).value==="hist";
   $("eqInputs").style.opacity=hist?.45:1;
-  $("eqInputs").title=hist?"Ignored in historical mode — equity returns come from Nifty data":"";
+  $("eqInputs").title=hist?"Ignored in historical mode — Indian equity comes from Nifty data":"";
+  const retired=parseFloat($("retAge").value)<=parseFloat($("age").value);
+  ["sip","sipStep"].forEach(id=>{$(id).disabled=retired;});
 }
-
-document.addEventListener("input",e=>{
-  if(e.target.matches("input[type=range][data-sync]")) $(e.target.dataset.sync).value=e.target.value;
-  syncAll();
-});
+document.addEventListener("input",syncAll);
 document.addEventListener("change",syncAll);
+$("modeSimple").addEventListener("click",()=>{$("mode").value="simple";syncAll();});
+$("modeDetail").addEventListener("click",()=>{$("mode").value="detail";syncAll();});
 document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click",()=>setForm(PRESETS[b.dataset.preset])));
 $("reseed").addEventListener("click",()=>{$("seed").value=Math.floor(Math.random()*1e6);});
-$("resetBtn").addEventListener("click",()=>{setForm(DEFAULTS);try{localStorage.removeItem("findia_v3");}catch(e){} history.replaceState(null,"",location.pathname);});
+$("resetBtn").addEventListener("click",()=>{const m=$("mode").value;setForm({...DEFAULTS,mode:m});try{localStorage.removeItem(STORE_KEY);}catch(e){} history.replaceState(null,"",location.pathname);});
 $("themeBtn").addEventListener("click",()=>{
   const r=document.documentElement, dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
   r.dataset.theme=dark?"light":"dark"; try{localStorage.setItem("findia_theme",r.dataset.theme);}catch(e){}
@@ -702,201 +941,254 @@ $("shareBtn").addEventListener("click",async()=>{
 });
 
 /* ---------- run ---------- */
-let LAST=null, charts={};
-$("runBtn").addEventListener("click",()=>{
-  const v=getForm(), p=toParams(v);
-  if(p.planAge<=p.age){$("status").textContent="⚠ 'Plan until age' must be more than current age.";return;}
-  if(p.corpus<=0){$("status").textContent="⚠ Enter a retirement corpus.";return;}
-  try{localStorage.setItem("findia_v3",JSON.stringify(v));}catch(e){}
-  $("status").textContent="Running "+p.sims.toLocaleString("en-IN")+" simulations…";
+let LAST=null; const charts={};
+const tick=()=>new Promise(r=>setTimeout(r,15));
+function validate(p){
+  if(p.lifeAge<=p.age) return "'Plan till age' must be more than your age.";
+  if(p.retAge>=p.lifeAge) return "Retirement age must be before 'Plan till age'.";
+  if(p.monthlyExp<=0) return "Enter your monthly expense.";
+  if(p.couple&&p.spLife<=p.spAge) return "Spouse's 'plan till' age must be more than spouse's age.";
+  if(p.eqPre+p.goldPct>100||p.eqRet+p.goldPct>100) return "Equity % + gold % can't be more than 100.";
+  return null;
+}
+$("runBtn").addEventListener("click",async()=>{
+  const v=getForm(), p=toParams(v), err=validate(p);
+  if(err){$("status").textContent="⚠ "+err;return;}
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(v));}catch(e){}
   $("runBtn").disabled=true;
-  setTimeout(()=>{
-    try{
-      const t0=performance.now();
-      const P=genPaths(p);
-      const main=runAll(p,P,null,true);
-      $("status").textContent="Finding safe spending and required corpus…";
-      setTimeout(()=>{
-        try{
-          const tgt=p.target/100;
-          const safeExp=solve(p,P,"expense",tgt);
-          const needCorpus=solve(p,P,"corpus",tgt);
-          LAST={p,P,main,safeExp,needCorpus};
-          render(LAST);
-          $("status").textContent="Done in "+((performance.now()-t0)/1000).toFixed(1)+"s";
-        }catch(err){console.error(err);$("status").textContent="Something went wrong: "+err.message;}
-        $("runBtn").disabled=false;
-      },20);
-    }catch(err){console.error(err);$("status").textContent="Something went wrong: "+err.message;$("runBtn").disabled=false;}
-  },30);
+  const st=$("status"), t0=performance.now();
+  try{
+    st.textContent=`Simulating ${p.sims.toLocaleString("en-IN")} market futures…`; await tick();
+    const P=genPaths(p), main=runAll(p,P,null,true), tgt=p.target/100, nS=Math.min(P.n,1000), pre=p.retAge>p.age;
+    st.textContent="Finding your safe monthly spend…"; await tick();
+    const safeExp=solve(p,P,"expense",tgt,nS);
+    let needSip=null, earliest=null, extra=null;
+    if(pre){
+      st.textContent="Finding the SIP you need…"; await tick(); needSip=solve(p,P,"sip",tgt,nS);
+      st.textContent="Finding your earliest retirement age…"; await tick(); earliest=solveRetAge(p,P,tgt,nS);
+    }
+    st.textContent="Finding extra investment needed…"; await tick(); extra=solve(p,P,"extra",tgt,nS);
+    LAST={p,P,main,safeExp,needSip,earliest,extra,mode:v.mode};
+    render(LAST);
+    st.textContent="Done in "+((performance.now()-t0)/1000).toFixed(1)+"s";
+    $("results").scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(e){console.error(e);st.textContent="Something went wrong: "+e.message;}
+  $("runBtn").disabled=false;
 });
 
 function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+function drawChart(id,cfg){ if(charts[id]) charts[id].destroy(); charts[id]=new Chart($(id),cfg); }
+const retLine=(idx)=>({id:"retLine",afterDatasetsDraw(c){
+  if(idx<=0) return; const x=c.scales.x.getPixelForValue(idx), {top,bottom}=c.chartArea, g=c.ctx;
+  g.save(); g.strokeStyle=cssVar("--muted"); g.setLineDash([5,4]); g.lineWidth=1.5; g.beginPath(); g.moveTo(x,top); g.lineTo(x,bottom); g.stroke();
+  g.fillStyle=cssVar("--muted"); g.font="12px system-ui"; g.fillText("Retire",x+4,top+12); g.restore();}});
 
 function render(R){
-  const {p,P,main,safeExp,needCorpus}=R;
-  const {endAge,Y,planIdx}=horizon(p);
-  const n=P.n, ages=Array.from({length:Y},(_,i)=>p.age+i);
+  const {p,P,main,safeExp,needSip,earliest,extra}=R;
+  const H=horizon(p), Y=P.Y, n=main.n, ages=Array.from({length:Y},(_,i)=>p.age+i);
+  const tgt=p.target/100, pre=p.retAge>p.age, retIdx=p.retAge-p.age;
   $("results").classList.add("show");
   Chart.defaults.color=cssVar("--muted"); Chart.defaults.borderColor=cssVar("--line");
   Chart.defaults.font.family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif";
-
-  // survival: lastFunded age per sim
   const lastFunded=Array.from(main.depl,d=>d===-1?Infinity:p.age+d-1);
   const surv=ages.map(a=>lastFunded.filter(x=>x>=a).length/n);
   const succ=main.success;
+  const cars=Array.from(main.corpusAtRet).sort((a,b)=>a-b), carMed=pct(cars,0.5);
+  const finals=Array.from(main.realAtPlan).sort((a,b)=>a-b), taxes=Array.from(main.taxReal).sort((a,b)=>a-b);
+  const yrsToRet=Math.max(0,retIdx), fut=Math.pow(1+p.inflMean/100,yrsToRet);
+  const who=p.couple?"your household's":"your";
 
-  // verdict
-  const tgt=p.target/100, v=$("verdict");
-  v.className="verdict"+(succ>=tgt?"":succ>=0.75?" warn":" bad");
-  $("verdictTitle").textContent=(succ>=tgt?"✅ ":succ>=0.75?"⚠️ ":"❌ ")+`${pc(succ,1)} chance your money lasts till age ${p.planAge}`;
-  const wr0=main.need0/p.corpus;
-  let txt=`Starting withdrawal rate is ${pc(wr0,2)} of your corpus. `;
-  if(succ>=tgt) txt+=`That clears your ${p.target}% target. You could spend up to ${short(safeExp)}/yr (today's money) and still meet it.`;
-  else if(isFinite(needCorpus)) txt+=`To reach ${p.target}% confidence, either bring lifestyle spending down to about ${short(safeExp)}/yr or grow the corpus to about ${short(needCorpus)}.`;
-  else txt+=`Even a much larger corpus doesn't reach ${p.target}% under these assumptions — check the inputs.`;
-  if(p.model!=="hist"){
-    const dp={...p,eqSD:0,debtSD:0,inflSD:0,model:"mc",sims:1}, dP=genPaths(dp), dr=simulate(dp,dP,0,null,null,false);
-    const dAge=dr.depl===-1?"beyond "+endAge:"age "+(p.age+dr.depl-1);
-    const geo=(p.eqPct/100*(p.eqMean-p.eqSD*p.eqSD/200)+(1-p.eqPct/100)*p.debtMean-p.inflMean);
-    txt+=` If markets gave exactly the average return every single year, the money would last till ${dAge}. Real-world returns swing around that average (your mix averages ~${geo.toFixed(1)}% a year above inflation after volatility), and a few bad years early on can drain the corpus, so the realistic chance is lower.`;
+  /* verdict */
+  const vEl=$("verdict"); vEl.className="verdict"+(succ>=tgt?"":succ>=0.75?" warn":" bad");
+  $("verdictTitle").textContent=(succ>=tgt?"✅ ":succ>=0.75?"⚠️ ":"❌ ")+`${pc(succ,0)} chance your money lasts till ${H.planEnd===p.lifeAge?"age "+H.planEnd:"your age "+H.planEnd+" (spouse "+(H.planEnd-p.age+p.spAge)+")"}`
+    +(p.legacy>0?` and leaves ${short(p.legacy)}`:"");
+  let html="";
+  if(succ>=tgt){
+    html+=`<p>That clears your ${p.target}% target. You could spend up to <b>${short(safeExp)}/month</b> (today's money) and still meet it${safeExp>p.monthlyExp?` — ${short(safeExp-p.monthlyExp)} more than you plan`:""}.</p>`;
+    if(pre&&earliest!=null&&earliest<p.retAge) html+=`<p>You could even retire at <b>${earliest}</b> instead of ${p.retAge}.</p>`;
+  } else {
+    html+=`<p>To reach ${p.target}% confidence, any <b>one</b> of these would do it:</p><ul>`;
+    if(pre&&needSip!=null&&isFinite(needSip)) html+=`<li>Raise your monthly SIP to <b>${short(needSip)}</b> (from ${short(p.sip)})${p.sipStep?`, still rising ${p.sipStep}%/yr`:""}</li>`;
+    if(pre&&earliest!=null) html+=`<li>Retire at <b>${earliest}</b> instead of ${p.retAge}</li>`;
+    html+=`<li>Cut monthly spending to <b>${short(safeExp)}</b> (from ${short(p.monthlyExp)})</li>`;
+    if(isFinite(extra)&&extra>0) html+=`<li>Invest <b>${short(extra)}</b> more today as a lump sum</li>`;
+    html+=`</ul>`;
   }
-  $("verdictText").textContent=txt;
+  const gm=(m,sd)=>m-sd*sd/200;   // typical long-run (geometric) return
+  const dp={...p,eqMean:gm(p.eqMean,p.eqSD),debtMean:gm(p.debtMean,p.debtSD),intlMean:gm(p.intlMean,p.intlSD),goldMean:gm(p.goldMean,p.goldSD),
+    eqSD:0,debtSD:0,inflSD:0,intlSD:0,goldSD:0,model:"mc",sims:1};
+  const dr=simulate(dp,genPaths(dp),0,null,null,false);
+  const dAge=dr.depl===-1?"beyond "+H.endAge:"age "+(p.age+dr.depl-1);
+  if(p.model!=="hist") html+=`<p class="note">If markets delivered their typical long-run return every single year (equity ≈ ${gm(p.eqMean,p.eqSD).toFixed(1)}% CAGR, inflation ${p.inflMean}%), money would last till <b>${dAge}</b>. Real returns swing around that, and a few bad years early in retirement can drain a corpus — the ${pc(succ,0)} accounts for that.</p>`;
+  $("verdictText").innerHTML=html;
 
-  // KPIs
-  const finals=Array.from(main.realAtPlan).sort((a,b)=>a-b);
-  const taxes=Array.from(main.taxReal).sort((a,b)=>a-b);
-  const kp=[
-    ["Success to age "+p.planAge,pc(succ,1),p.sims.toLocaleString("en-IN")+" simulations"],
-    ["Safe lifestyle spend @"+p.target+"%",short(safeExp)+"/yr",safeExp>=p.expense?"vs your "+short(p.expense):"you plan "+short(p.expense)],
-    ["Corpus needed @"+p.target+"%",isFinite(needCorpus)?short(needCorpus):"Not reachable","you have "+short(p.corpus)],
-    ["Median wealth at "+p.planAge,short(pct(finals,0.5)),"in today's ₹ · 10th pct "+short(pct(finals,0.1))],
-    ["Lifetime tax (median)",short(pct(taxes,0.5)),"in today's ₹"],
-    ["Starting withdrawal rate",pc(wr0,2),"of corpus in year 1"]
-  ];
+  /* accuracy guidance */
+  const acc=$("accuracy");
+  if(R.mode==="simple"){
+    acc.innerHTML=`<h3>ℹ️ This is a quick estimate from 6 answers</h3>
+      It assumed: everything you own is invested ${p.eqPre}% in equity until retirement, ${p.eqRet}% at retirement falling to ${p.eqEnd}% by the end, the rest in debt/FD.
+      Returns: equity 12%, debt 7%, inflation 6% a year on average (with realistic ups and downs). Indian tax rules are applied. No pension, no big one-time expenses.
+      <br><b>Switch to Detailed mode to make it more accurate</b> — each item can change the answer a lot:
+      <ul><li><b>EPF / PPF / NPS</b> with ongoing contributions — often a third of a salaried person's retirement money</li>
+      <li><b>Healthcare</b> separately — medical costs rise ~10%/yr, much faster than other spending</li>
+      <li><b>Children's education & marriage</b>, car, home repairs — big one-time costs</li>
+      <li><b>Pension, rent, SCSS</b> — income that reduces withdrawals</li>
+      <li><b>Spouse</b> — longer planning horizon, but split investments can halve tax</li>
+      <li>Your own <b>equity/debt/gold mix</b>, withdrawal strategy and return assumptions</li></ul>
+      <button class="btn small green mt" type="button" onclick="document.getElementById('modeDetail').click();window.scrollTo({top:0,behavior:'smooth'})">🔬 Switch to Detailed mode</button>`;
+  } else {
+    const tips=[];
+    if(pre&&!(p.epfBal||p.epfMonthly||p.ppfBal||p.ppfYearly||p.npsBal||p.npsMonthly)) tips.push("No <b>EPF / PPF / NPS</b> entered (box 2). If you have them, add them — they can change the result a lot.");
+    if(!p.health) tips.push("<b>Healthcare</b> isn't entered separately (box 4). Medical costs rise ~10%/yr vs ~6% for other spending, so a separate entry is more realistic.");
+    if(!p.goals.length&&!p.recur.length) tips.push("No <b>one-time goals or recurring costs</b> (box 4) — children's education, marriage, a car, parents' care, EMIs.");
+    if(!p.incomes.length&&!p.scss) tips.push("No <b>pension, rent or SCSS</b> income (box 5).");
+    if(!p.couple) tips.push("Planning for two? Turn on <b>couple</b> (box 3) — longer horizon, but tax can drop sharply.");
+    if(!p.eqGainPct&&p.savings>0) tips.push("<b>Unrealised gain</b> is 0% (box 6). If your funds are up a lot, enter it for accurate tax.");
+    acc.innerHTML=tips.length?`<h3>ℹ️ Could be more accurate</h3>These details are still at their defaults:<ul>${tips.map(t=>"<li>"+t+"</li>").join("")}</ul>`
+      :`<h3>✓ Detailed plan</h3>You've filled in the main details. Try the presets in box 7 to see how sensitive the plan is to market returns.`;
+  }
+
+  /* KPIs */
+  const kp=[];
+  kp.push([`Money lasts till ${H.planEnd}`,pc(succ,0),`${n.toLocaleString("en-IN")} simulations`]);
+  kp.push(["Money outlasts you",pc(main.lifeSuccess,0),`with realistic lifespans (median ≈ ${Math.round(gompMedian(p.age,OUTLOOK_MODE[p.outlook]||86))}${p.couple?", per person":""})`]);
+  if(pre) kp.push([`Wealth at retirement (${p.retAge})`,short(carMed),`today's ₹ · ≈ ${short(carMed*fut)} in future ₹`]);
+  else kp.push(["Wealth today",short(carMed),"investments + SCSS"]);
+  kp.push([`Safe spend @${p.target}%`,short(safeExp)+"/mo",`you plan ${short(p.monthlyExp)}/mo`]);
+  if(pre){
+    kp.push([`SIP needed @${p.target}%`,needSip===0?"Not needed":isFinite(needSip)?short(needSip)+"/mo":"Not reachable",`you invest ${short(p.sip)}/mo`]);
+    kp.push([`Earliest retirement @${p.target}%`,earliest==null?"Not reachable":"Age "+earliest,`you plan ${p.retAge}`]);
+  } else kp.push([`Extra needed @${p.target}%`,extra===0?"None":isFinite(extra)?short(extra):"Not reachable","lump sum invested today"]);
+  kp.push([`Median left at ${H.planEnd}`,short(pct(finals,0.5)),`today's ₹ · bad case (10th pct) ${short(pct(finals,0.1))}`]);
+  kp.push(["Lifetime tax (median)",short(pct(taxes,0.5)),"today's ₹"]);
+  kp.push(["First-year withdrawal rate",pc(main.need0/carMed,2),"of wealth at retirement (median)"]);
   $("kpis").innerHTML=kp.map(([k,val,s])=>`<div class="kpi"><div class="k">${k}</div><div class="v">${val}</div><div class="s">${s}</div></div>`).join("");
 
-  // fan chart
-  const qs=[0.1,0.25,0.5,0.75,0.9], fan=qs.map(()=>[]);
-  const col=new Float64Array(n);
+  /* fan chart */
+  const qs=[0.1,0.25,0.5,0.75,0.9], fan=qs.map(()=>[]), col=new Float64Array(n);
   for(let i=0;i<Y;i++){
     for(let s=0;s<n;s++) col[s]=main.out.wealth[s*Y+i];
-    const srt=Array.from(col).sort((a,b)=>a-b);
-    qs.forEach((q,j)=>fan[j].push(pct(srt,q)/1e7));
+    const srt=Array.from(col).sort((a,b)=>a-b); qs.forEach((q,j)=>fan[j].push(pct(srt,q)/1e7));
   }
-  const brand=cssVar("--brand");
+  const brand=cssVar("--brand"), good=cssVar("--good"), warn=cssVar("--warn"), bad=cssVar("--bad");
   drawChart("fanChart",{type:"line",data:{labels:ages,datasets:[
     {label:"",data:fan[4],borderWidth:0,pointRadius:0,fill:false},
     {label:"10th–90th percentile",data:fan[0],borderWidth:0,pointRadius:0,fill:"-1",backgroundColor:cssVar("--band1")},
     {label:"",data:fan[3],borderWidth:0,pointRadius:0,fill:false},
     {label:"25th–75th percentile",data:fan[1],borderWidth:0,pointRadius:0,fill:"-1",backgroundColor:cssVar("--band2")},
-    {label:"Median",data:fan[2],borderColor:brand,backgroundColor:brand,borderWidth:2.5,pointRadius:0,fill:false}
-  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
-    plugins:{legend:{labels:{filter:i=>i.text!==""}},tooltip:{filter:i=>i.dataset.label!=="",callbacks:{title:t=>"Age "+t[0].label,label:c=>c.dataset.label+": ₹"+c.raw.toFixed(2)+" Cr"}}},
-    scales:{x:{title:{display:true,text:"Age"}},y:{title:{display:true,text:"₹ Crore (today's money)"},beginAtZero:true}}}});
+    {label:"Median",data:fan[2],borderColor:brand,backgroundColor:brand,borderWidth:2.5,pointRadius:0,fill:false}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
+      plugins:{legend:{labels:{filter:i=>i.text!==""}},tooltip:{filter:i=>i.dataset.label!=="",callbacks:{title:t=>"Age "+t[0].label,label:c=>c.dataset.label+": ₹"+c.raw.toFixed(2)+" Cr"}}},
+      scales:{x:{title:{display:true,text:"Your age"}},y:{title:{display:true,text:"₹ Crore (today's money)"},beginAtZero:true}}},
+    plugins:[retLine(retIdx)]});
 
-  // survival chart
-  const good=cssVar("--good"), warn=cssVar("--warn"), bad=cssVar("--bad");
+  /* survival */
   drawChart("survChart",{type:"bar",data:{labels:ages,datasets:[{label:"Confidence",data:surv.map(x=>x*100),
-    backgroundColor:surv.map((x,i)=>ages[i]>p.planAge?cssVar("--line"):x>=tgt?good:x>=0.75?warn:bad)}]},
+    backgroundColor:surv.map((x,i)=>ages[i]>H.planEnd?cssVar("--line"):x>=tgt?good:x>=0.75?warn:bad)}]},
     options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{title:t=>"Age "+t[0].label,label:c=>c.raw.toFixed(1)+"% of simulations still have money"}}},
-    scales:{x:{title:{display:true,text:"Age"}},y:{min:0,max:100,title:{display:true,text:"Confidence (%)"},ticks:{callback:v=>v+"%"}}}}});
+      scales:{x:{title:{display:true,text:"Your age"}},y:{min:0,max:100,title:{display:true,text:"Confidence (%)"},ticks:{callback:v=>v+"%"}}}},
+    plugins:[retLine(retIdx)]});
 
-  // confidence table
-  const confAge=c=>{let best=null;for(let i=0;i<Y;i++) if(surv[i]>=c) best=ages[i];
-    if(best===null) return "Before "+p.age; if(best===endAge&&surv[Y-1]>=c) return endAge+"+"; return best;};
+  const confAge=c=>{let best=null; for(let i=0;i<Y;i++) if(surv[i]>=c) best=ages[i];
+    if(best===null) return "Before "+p.age; if(best===H.endAge) return H.endAge+"+"; return best;};
   $("confTable").innerHTML="<tr><th>Confidence</th><th>Money lasts till age</th></tr>"+
     [50,65,75,80,90,95].map(c=>`<tr><td>${c}% confidence</td><td><b>${confAge(c/100)}</b></td></tr>`).join("");
 
-  // RRR
-  const rr=[2,1,0,-1.5,-2];
-  $("rrrTable").innerHTML="<tr><th>Real return</th><th>Corpus lasts till age</th></tr>"+rr.map(r=>{
-    const a=rrrLasts(p.corpus,main.need0,r/100,p.age,150);
-    return `<tr><td>${r>0?"+":""}${r}%</td><td>${a===Infinity?"Forever":a>=100?"100+":a<p.age?"Not even 1 year":a}</td></tr>`;}).join("");
+  $("rrrNote").textContent=`No randomness, no tax: ${short(carMed)} at ${p.retAge} (median), spending ${short(main.need0)}/yr net of income, both in today's money. Real return = return after inflation.`;
+  $("rrrTable").innerHTML="<tr><th>Real return</th><th>Money lasts till age</th></tr>"+[3,2,1,0,-1,-2].map(r=>{
+    const a=rrrLasts(carMed,main.need0,r/100,p.retAge,150);
+    return `<tr><td>${r>0?"+":""}${r}%</td><td>${a===Infinity?"Forever":a>=100?"100+":a<p.retAge?"Not even 1 year":a}</td></tr>`;}).join("");
 
-  // guardrails spending
+  /* guardrails */
   if(p.strategy==="guardrails"){
     $("spendCard").style.display="";
-    const med=[],p10=[];
-    for(let i=0;i<Y;i++){
-      for(let s=0;s<n;s++) col[s]=main.out.spend[s*Y+i];
-      const srt=Array.from(col).sort((a,b)=>a-b); med.push(pct(srt,0.5)*100); p10.push(pct(srt,0.1)*100);
+    const med=[],p10=[],lab=[];
+    for(let i=retIdx;i<Y;i++){
+      const c=[]; for(let s=0;s<n;s++) c.push(main.out.spend[s*Y+i]); c.sort((a,b)=>a-b);
+      med.push(pct(c,0.5)*100); p10.push(pct(c,0.1)*100); lab.push(ages[i]);
     }
-    drawChart("spendChart",{type:"line",data:{labels:ages,datasets:[
+    drawChart("spendChart",{type:"line",data:{labels:lab,datasets:[
       {label:"Median",data:med,borderColor:brand,pointRadius:0,borderWidth:2.5},
       {label:"10th percentile (bad markets)",data:p10,borderColor:warn,pointRadius:0,borderWidth:2,borderDash:[6,4]}]},
       options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+": "+c.raw.toFixed(0)+"%"}}},
-      scales:{x:{title:{display:true,text:"Age"}},y:{min:0,title:{display:true,text:"% of planned lifestyle spend"},ticks:{callback:v=>v+"%"}}}}});
+        scales:{x:{title:{display:true,text:"Your age"}},y:{min:0,title:{display:true,text:"% of planned lifestyle spend"},ticks:{callback:v=>v+"%"}}}}});
   } else $("spendCard").style.display="none";
 
-  // failure analysis
-  const len=planIdx+1, F=[], S=[];
-  for(let s=0;s<n;s++){const st=eqStats(P,s,len); (successOf(main.depl[s],planIdx)?S:F).push(st);}
+  /* failure analysis */
+  const len=H.planIdx-retIdx+1, F=[], S=[];
+  for(let s=0;s<n;s++){const st=eqStats(P,s,retIdx,len); (successOf({depl:main.depl[s],realAtPlan:main.realAtPlan[s]},H,p)?S:F).push(st);}
   const avg=(arr,k)=>arr.length?arr.reduce((a,x)=>a+(isFinite(x[k])?x[k]:0),0)/arr.length:NaN;
   const rowsF=[["Simulations",F.length.toLocaleString("en-IN"),S.length.toLocaleString("en-IN")],
-    ["Equity CAGR, first 10 years",pc(avg(F,"c10")),pc(avg(S,"c10"))],
-    ["Equity CAGR, whole plan",pc(avg(F,"call")),pc(avg(S,"call"))],
+    ["Equity CAGR, first 10 yrs of retirement",pc(avg(F,"c10")),pc(avg(S,"c10"))],
+    ["Equity CAGR, whole retirement",pc(avg(F,"call")),pc(avg(S,"call"))],
     ["Worst 5-year equity CAGR",pc(avg(F,"worst5")),pc(avg(S,"worst5"))],
     ["Max equity drawdown",pc(avg(F,"mdd")),pc(avg(S,"mdd"))],
-    ["Avg inflation, first 10 years",pc(avg(F,"inf10")),pc(avg(S,"inf10"))]];
+    ["Avg inflation, first 10 yrs",pc(avg(F,"inf10")),pc(avg(S,"inf10"))]];
   $("failTable").innerHTML=`<tr><th>Average across…</th><th>Failed</th><th>Succeeded</th></tr>`+rowsF.map(r=>`<tr><td>${r[0]}</td><td>${F.length?r[1]:"—"}</td><td>${S.length?r[2]:"—"}</td></tr>`).join("");
   if(F.length){
-    const fa=lastFunded.filter(x=>x<p.planAge).sort((a,b)=>a-b);
-    const gap=avg(S,"c10")-avg(F,"c10");
-    $("failNote").innerHTML=`Failed plans ran out of money at a median age of <b>${Math.round(pct(fa,0.5))+1}</b> (earliest ${fa[0]+1}). `+
-      (gap>0.02?`Their first-decade equity CAGR was <b>${(gap*100).toFixed(1)} points lower</b> — bad returns early in retirement (sequence risk) are the main danger, so a larger debt buffer for the first years helps.`:`Failures are driven by overall low returns and high inflation rather than just a bad start.`);
-  } else $("failNote").textContent="No simulation failed before your plan age.";
+    const fa=lastFunded.filter(x=>x<H.planEnd).sort((a,b)=>a-b), gap=avg(S,"c10")-avg(F,"c10");
+    let t=fa.length?`Failed plans ran out of money at a median age of <b>${Math.round(pct(fa,0.5))+1}</b> (earliest ${fa[0]+1}). `:`Failed plans had money till the end but fell short of your legacy target. `;
+    t+=gap>0.02?`Their first-decade equity CAGR was <b>${(gap*100).toFixed(1)} points lower</b> — bad returns early in retirement (sequence risk) are the main danger. A bigger debt bucket or guardrails help.`:`Failures come from low returns and high inflation overall rather than just a bad start.`;
+    $("failNote").innerHTML=t;
+  } else $("failNote").textContent="No simulation failed.";
 
-  // diagnostics
-  const dg=[10,20,30].filter(y=>y<=Y).map(y=>{
-    const c=[]; for(let s=0;s<n;s++){let pr=1;for(let i=0;i<y;i++)pr*=1+P.eq[s*Y+i];c.push(Math.pow(pr,1/y)-1);} c.sort((a,b)=>a-b);
-    return [y,pct(c,0.1),pct(c,0.5),pct(c,0.9)];});
+  const dg=[10,20,30].filter(y=>y<=Y).map(y=>{const c=[];for(let s=0;s<n;s++){let pr=1;for(let i=0;i<y;i++)pr*=1+P.eq[s*Y+i];c.push(Math.pow(pr,1/y)-1);}c.sort((a,b)=>a-b);return [y,pct(c,0.1),pct(c,0.5),pct(c,0.9)];});
   $("diagTable").innerHTML=`<tr><th>Period</th><th>10th pct</th><th>Median</th><th>90th pct</th></tr>`+dg.map(r=>`<tr><td>${r[0]}-year CAGR</td><td>${pc(r[1])}</td><td>${pc(r[2])}</td><td>${pc(r[3])}</td></tr>`).join("");
-  let m=0,m2=0,cnt=n*Y; for(let j=0;j<cnt;j++){m+=P.eq[j];} m/=cnt; for(let j=0;j<cnt;j++){m2+=(P.eq[j]-m)**2;} const sd=Math.sqrt(m2/cnt);
-  let im=0; for(let j=0;j<cnt;j++) im+=P.infl[j]; im/=cnt;
-  $("diagNote").textContent=`Realised yearly equity return: mean ${pc(m)}, std-dev ${pc(sd)}. Average inflation ${pc(im)}.`+(p.model==="hist"?" (Historical mode: Nifty rolling returns 2000–2023.)":"");
+  let m=0,m2=0,im=0; const cnt=n*Y; for(let j=0;j<cnt;j++){m+=P.eq[j];im+=P.infl[j];} m/=cnt; im/=cnt; for(let j=0;j<cnt;j++) m2+=(P.eq[j]-m)**2;
+  $("diagNote").textContent=`Realised yearly Indian equity return: mean ${pc(m)}, std-dev ${pc(Math.sqrt(m2/cnt))}. Average inflation ${pc(im)}.`+(p.model==="hist"?" (Historical: Nifty rolling returns 2000–2023.)":"");
 
-  // path ranking for cash-flow viewer
-  const order=Array.from({length:n},(_,s)=>s).sort((a,b)=>{
+  R.order=Array.from({length:n},(_,s)=>s).sort((a,b)=>{
     const da=main.depl[a]===-1?1e9:main.depl[a], db=main.depl[b]===-1?1e9:main.depl[b];
-    if(da!==db) return da-db; return main.realAtPlan[a]-main.realAtPlan[b];});
-  R.order=order;
+    return da!==db?da-db:main.realAtPlan[a]-main.realAtPlan[b];});
   renderCashFlow();
 }
-
-function drawChart(id,cfg){ if(charts[id]) charts[id].destroy(); charts[id]=new Chart($(id),cfg); }
 
 let CF_ROWS=[];
 function renderCashFlow(){
   if(!LAST) return;
   const {p,P,order}=LAST, q=parseFloat($("pathSel").value);
   const s=order[Math.round(q*(order.length-1))];
-  const r=simulate(p,P,s,null,null,true);
+  const r=simulate(p,P,s,null,null,true), H=horizon(p);
   const yr0=new Date().getFullYear(), g=p.strategy==="guardrails";
-  const head=["Age","Year","Inflation","Equity return","Debt return","Lifestyle","Healthcare","Goals","Other income","Need","From equity","From debt","Tax paid","Equity (end)","Debt (end)","Total (end)","Total in today's ₹","Withdrawal rate","Equity %"].concat(g?["Spend level"]:[]);
-  CF_ROWS=[head];
-  const html=r.rows.map(x=>{
-    const tot=x.E+x.D;
-    const cells=[x.age,yr0+x.i,x.i?pc(x.infl):"–",pc(x.re),pc(x.rd),short(x.life),short(x.health),x.goal?short(x.goal):"–",x.inc?short(x.inc):"–",short(x.need),
-      x.fail?"–":short(x.sE),x.fail?"–":short(x.sD),x.fail?"–":short(x.tax),
-      x.fail?"Ran out":short(x.E),x.fail?"":short(x.D),x.fail?"":short(tot),x.fail?"":short(tot/x.cum),pc(x.wr,2),x.fail?"":pc(tot>0?x.E/tot:0,0)].concat(g?[pc(x.F,0)]:[]);
-    CF_ROWS.push([x.age,yr0+x.i,(x.infl*100).toFixed(2),(x.re*100).toFixed(2),(x.rd*100).toFixed(2),Math.round(x.life),Math.round(x.health),Math.round(x.goal),Math.round(x.inc),Math.round(x.need),
-      x.fail?"":Math.round(x.sE),x.fail?"":Math.round(x.sD),x.fail?"":Math.round(x.tax),x.fail?"RAN OUT":Math.round(x.E),x.fail?"":Math.round(x.D),x.fail?"":Math.round(tot),x.fail?"":Math.round(tot/x.cum),(x.wr*100).toFixed(2),x.fail?"":(tot>0?x.E/tot*100:0).toFixed(1)].concat(g?[(x.F*100).toFixed(0)]:[]));
-    return `<tr class="${x.fail?"fail":""}">`+cells.map(c=>`<td>${c}</td>`).join("")+"</tr>";
-  }).join("");
+  const useIntl=p.intlShare>0, useGold=p.goldPct>0, useAcct=p.epfBal||p.epfMonthly||p.ppfBal||p.ppfYearly||p.npsBal||p.npsMonthly, useScss=p.scss>0;
+  const C=[
+    ["Age",x=>x.age,x=>x.age],
+    ["Year",x=>yr0+x.i,x=>yr0+x.i],
+    ["Phase",x=>x.isRet?"Retired":"Working",x=>x.isRet?"Retired":"Working"],
+    ["Inflation",x=>x.i?pc(x.infl):"–",x=>(x.infl*100).toFixed(2)],
+    ["Indian equity",x=>pc(x.re),x=>(x.re*100).toFixed(2)],
+    useIntl&&["Intl equity",x=>pc(x.ri),x=>(x.ri*100).toFixed(2)],
+    useGold&&["Gold",x=>pc(x.rg),x=>(x.rg*100).toFixed(2)],
+    ["Debt",x=>pc(x.rd),x=>(x.rd*100).toFixed(2)],
+    ["SIP invested",x=>x.contrib?short(x.contrib):"–",x=>Math.round(x.contrib)],
+    useAcct&&["EPF/PPF/NPS in",x=>x.acct?short(x.acct):"–",x=>Math.round(x.acct)],
+    ["Lifestyle",x=>x.life?short(x.life):"–",x=>Math.round(x.life)],
+    ["Healthcare",x=>x.health?short(x.health):"–",x=>Math.round(x.health)],
+    ["Goals & recurring",x=>(x.goal+x.recur)?short(x.goal+x.recur):"–",x=>Math.round(x.goal+x.recur)],
+    ["Income",x=>(x.inc+x.ann+x.scssInt)?short(x.inc+x.ann+x.scssInt):"–",x=>Math.round(x.inc+x.ann+x.scssInt)],
+    ["Net flow",x=>short(x.need),x=>Math.round(x.need)],
+    ["Tax paid",x=>x.fail?"–":short(x.tax),x=>x.fail?"":Math.round(x.tax)],
+    ["Investments (end)",x=>x.fail?"Ran out":short(x.V[0]+x.V[1]+x.V[2]+x.V[3]),x=>x.fail?"RAN OUT":Math.round(x.V[0]+x.V[1]+x.V[2]+x.V[3])],
+    useAcct&&["EPF/PPF/NPS",x=>x.accts?short(x.accts):"–",x=>Math.round(x.accts)],
+    useScss&&["SCSS",x=>x.S?short(x.S):"–",x=>Math.round(x.S)],
+    ["Total in today's ₹",x=>x.fail?"":short((x.V[0]+x.V[1]+x.V[2]+x.V[3]+x.S+x.accts)/x.cum),x=>x.fail?"":Math.round((x.V[0]+x.V[1]+x.V[2]+x.V[3]+x.S+x.accts)/x.cum)],
+    ["Withdrawal rate",x=>x.isRet?pc(x.wr,2):"–",x=>x.isRet?(x.wr*100).toFixed(2):""],
+    ["Equity %",x=>{const t=x.V[0]+x.V[1]+x.V[2]+x.V[3];return x.fail||!t?"":pc((x.V[0]+x.V[1])/t,0);},x=>{const t=x.V[0]+x.V[1]+x.V[2]+x.V[3];return x.fail||!t?"":((x.V[0]+x.V[1])/t*100).toFixed(1);}],
+    g&&["Spend level",x=>x.isRet?pc(x.F,0):"–",x=>x.isRet?(x.F*100).toFixed(0):""]
+  ].filter(Boolean);
+  CF_ROWS=[C.map(c=>c[0])].concat(r.rows.map(x=>C.map(c=>c[2](x))));
+  const body=r.rows.map(x=>`<tr class="${x.fail?"fail":""}${x.isRet&&x.i===r.retIdx&&x.i>0?" retrow":""}">`+C.map(c=>`<td>${c[1](x)}</td>`).join("")+"</tr>").join("");
+  $("cfTable").innerHTML="<thead><tr>"+C.map(c=>`<th>${c[0]}</th>`).join("")+"</tr></thead><tbody>"+body+"</tbody>";
   const last=r.rows[r.rows.length-1];
-  const status=r.depl===-1?`<span class="pill good">Money lasts beyond ${horizon(p).endAge}</span>`:
-    `<span class="pill ${successOf(r.depl,p.planAge-p.age)?"good":"bad"}">Runs out at age ${last.age}</span>`;
-  $("cfTable").innerHTML="<thead><tr>"+head.map(h=>`<th>${h}</th>`).join("")+"</tr></thead><tbody>"+html+"</tbody>";
-  const st=$("cfStatus")||(()=>{const d=document.createElement("div");d.id="cfStatus";d.className="note";d.style.marginBottom="8px";$("cfTable").parentElement.before(d);return d;})();
-  st.innerHTML="This simulation: "+status;
+  $("cfStatus").innerHTML="This simulation: "+(r.depl===-1?`<span class="pill good">Money lasts beyond ${H.endAge}</span>`:
+    `<span class="pill ${successOf(r,H,p)?"good":"bad"}">Runs out at age ${last.age}</span>`);
 }
 $("pathSel").addEventListener("change",renderCashFlow);
 $("csvBtn").addEventListener("click",()=>{
   if(!CF_ROWS.length) return;
   const csv=CF_ROWS.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
-  a.download="findia-cashflow.csv"; a.click(); URL.revokeObjectURL(a.href);
+  a.download="findia-cashflow.csv"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 });
 
 /* ---------- init ---------- */
@@ -905,10 +1197,11 @@ $("csvBtn").addEventListener("click",()=>{
   let v={...DEFAULTS};
   try{
     if(location.hash.length>1) v={...v,...JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1)))))};
-    else {const s=localStorage.getItem("findia_v3"); if(s) v={...v,...JSON.parse(s)};}
+    else {const s=localStorage.getItem(STORE_KEY); if(s) v={...v,...JSON.parse(s)};}
   }catch(e){}
   setForm(v);
 })();
+
 </script>
 </body>
 </html>
