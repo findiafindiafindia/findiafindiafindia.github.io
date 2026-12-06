@@ -37,15 +37,22 @@ a{color:var(--accent)}
 .hero{padding:18px 0 6px}
 .hero h1{margin:0 0 4px;font-size:clamp(22px,4vw,30px)}
 .hero p{margin:0;color:var(--muted)}
-.modebar{display:flex;gap:0;margin:16px 0 6px;border:2px solid var(--brand);border-radius:10px;overflow:hidden;max-width:560px}
+.modebar{display:flex;gap:0;margin:16px 0 6px;border:2px solid var(--brand);border-radius:10px;overflow:hidden;max-width:820px}
+.modebar button+button{border-left:1px solid var(--brand)}
+@media(max-width:560px){.modebar{flex-direction:column}.modebar button+button{border-left:none;border-top:1px solid var(--brand)}}
 .modebar button{flex:1;padding:10px 12px;border:none;background:var(--card);color:var(--text);cursor:pointer;font-size:14px;text-align:left;line-height:1.3}
 .modebar button b{display:block;font-size:15px}
 .modebar button span{font-size:12px;color:var(--muted)}
 .modebar button[aria-pressed="true"]{background:var(--brand);color:#fff}
 .modebar button[aria-pressed="true"] span{color:#e6f5ee}
-body[data-mode="simple"] [data-level="detail"]{display:none!important}
-body[data-mode="detail"] .only-simple{display:none!important}
+body[data-mode="simple"] [data-level="detail"],body[data-mode="simple"] [data-level="expert"],body[data-mode="detail"] [data-level="expert"]{display:none!important}
+body[data-mode="detail"] .only-simple,body[data-mode="expert"] .only-simple{display:none!important}
 body[data-mode="simple"] .only-detail{display:none!important}
+body:not([data-mode="expert"]) .only-expert{display:none!important}
+.card.expert{border-left:4px solid var(--brand)}
+.field select{width:100%}
+.exp-intro{background:var(--soft,rgba(0,0,0,.04));border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin:0 0 12px}
+.exp-intro p{margin:0 0 6px}.exp-intro p:last-child{margin:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;box-shadow:var(--shadow)}
 .card.key{border:2px solid var(--brand)}
@@ -164,8 +171,10 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:24px 16px 4
   <div class="modebar" role="group" aria-label="Calculator mode">
     <button type="button" id="modeSimple" aria-pressed="true"><b>⚡ Simple</b><span>6 quick questions — good first estimate</span></button>
     <button type="button" id="modeDetail" aria-pressed="false"><b>🔬 Detailed</b><span>EPF, PPF, NPS, spouse, goals, tax & more</span></button>
+    <button type="button" id="modeExpert" aria-pressed="false"><b>🧮 Expert</b><span>Every assumption: correlations, tax slabs, stress tests, simulation engine</span></button>
   </div>
-  <p class="note only-simple" style="margin:6px 0 14px">Simple mode fills everything else with sensible Indian defaults. Switch to <b>Detailed</b> anytime — your answers stay.</p>
+  <p class="note only-simple" style="margin:6px 0 14px">Simple mode fills everything else with sensible Indian defaults. Switch to <b>Detailed</b> (or <b>Expert</b>) anytime — your answers stay.</p>
+  <p class="note only-expert" style="margin:6px 0 14px"><b>Expert mode</b> exposes every number the engine uses, including the simulation engine itself (number of futures, random seed, stability check). Anything you leave alone keeps the standard value. Expert edits are listed under your results, and are saved in your CSV.</p>
   <p class="note only-detail" style="margin:6px 0 14px">Fields marked <span class="tag ess">Essential</span> matter most. <span class="tag opt">Optional</span> fields can be left as they are — each one you fill makes the answer more accurate.</p>
 
   <div class="grid">
@@ -392,16 +401,48 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:24px 16px 4
       </div>
     </section>
 
-    <!-- 9. SIMULATION -->
+    <!-- 9. CONFIDENCE TARGET -->
     <section class="card" data-level="detail">
-      <h2><span class="num">9</span>Simulation settings <span class="tag opt">Optional</span></h2>
-      <div class="row2">
-        <div class="field"><label for="sims">Number of simulations</label><input type="number" id="sims" min="100" max="20000" step="500"><div class="hint">2,000–5,000 is plenty</div></div>
-        <div class="field"><label for="target">Target confidence (%)</label><input type="number" id="target" min="50" max="99"><div class="hint">Used for "safe spend", "SIP needed" etc.</div></div>
-      </div>
-      <div class="field"><label for="seed">Random seed</label>
-        <div style="display:flex;gap:6px"><input type="number" id="seed"><button class="btn small ghost" id="reseed" type="button">🎲 New</button></div>
-        <div class="hint">Same seed = same results, so you can compare changes fairly.</div></div>
+      <h2><span class="num">9</span>How sure do you want to be? <span class="tag opt">Optional</span></h2>
+      <div class="field"><label for="target">Target confidence (%)</label><input type="number" id="target" min="50" max="99"><div class="hint">Because markets are uncertain, no plan is 100% safe. 90 means: “find me the spending, SIP or retirement age that works in 9 out of 10 simulated futures.” Higher = more cautious (and costs more). Used for “safe spend”, “SIP needed” and “earliest retirement”.</div></div>
+    </section>
+
+    <section class="card expert" data-level="expert">
+      <h2><span class="num">A</span>Simulation engine <span class="tag opt">Expert</span></h2>
+      <div class="exp-intro"><p><b>What is a “simulation”?</b> Nobody knows the future, so the calculator plays out thousands of imaginary futures. Each one is a different sequence of market returns, inflation, health bills and lifespan, and it checks whether your money lasts in that future. “Chance of success” is simply how many of those futures worked out.</p>
+<p><b>What is the “seed”?</b> A computer's “random” numbers come from a recipe that starts from one starting number, the seed. Same seed gives the same set of futures, so the same answer every time. That is deliberate: if you retire a year later, any change in the result comes from <i>your</i> change, not from a lucky or unlucky draw. A different seed gives a different set of futures.</p>
+<p><b>How many are enough?</b> More simulations give a steadier answer (the error shrinks with the square root of the count). With 2,000, sampling noise is usually about ±1–2 points. The stability check below proves it: it re-runs everything with other seeds and shows you the range.</p></div>
+      <div class="row2"><div class="field"><label for="sims">Number of simulated futures</label><input type="number" id="sims" min="100" max="20000" step="500"><div class="hint">2,000 is accurate to about ±1–2 points. 5,000+ is steadier but slower.</div></div><div class="field"><label for="robustN">Stability check: extra seeds</label><input type="number" id="robustN" min="0" max="10" step="1"><div class="hint">After the main run, re-run with this many other seeds and show the range (0 = skip).</div></div></div><div class="field"><label for="seed">Random seed</label><div style="display:flex;gap:6px"><input type="number" id="seed"><button class="btn small ghost" id="reseed" type="button">🎲 New seed</button></div><div class="hint">Keep it fixed to compare plans fairly; press “New seed” to see a different draw of futures.</div></div><div class="row2"><div class="field"><label for="blockLen">Historical block length (years)</label><input type="number" id="blockLen" min="1" max="12" step="1"><div class="hint">Historical mode replays real Nifty years in blocks this long, keeping real boom–bust sequences. Default 6.</div></div></div>
+    </section>
+    <section class="card expert" data-level="expert">
+      <h2><span class="num">B</span>Market statistics <span class="tag opt">Expert</span></h2>
+      <div class="exp-intro"><p>How the random returns behave. The averages and volatilities themselves are set in box 7; here you set the <b>shape</b> of the randomness. Defaults keep equity and international equity moving together (0.5) and everything else independent, as in the standard model.</p></div>
+      <div class="row3"><div class="field"><label for="dfT">Fat-tail strength (Student-t d.f.)</label><input type="number" id="dfT" min="3" max="50" step="1"><div class="hint">Used by the “fat-tailed” model. Lower = more crashes (3 = very fat, 30 ≈ normal). Default 5.</div></div><div class="field"><label for="rhoIntl">Corr: Indian vs international equity</label><input type="number" id="rhoIntl" min="-0.95" max="0.95" step="0.05"><div class="hint">−1 to 1. Default 0.5.</div></div><div class="field"><label for="rhoED">Corr: equity vs debt</label><input type="number" id="rhoED" min="-0.95" max="0.95" step="0.05"><div class="hint">Default 0. Negative = debt cushions equity falls.</div></div></div><div class="row2"><div class="field"><label for="rhoIE">Corr: equity vs inflation</label><input type="number" id="rhoIE" min="-0.95" max="0.95" step="0.05"><div class="hint">Default 0. Positive = inflation spikes tend to come with equity rises, negative = with falls.</div></div><div class="field"><label for="rhoGE">Corr: equity vs gold</label><input type="number" id="rhoGE" min="-0.95" max="0.95" step="0.05"><div class="hint">Default 0.</div></div></div>
+    </section>
+    <section class="card expert" data-level="expert">
+      <h2><span class="num">C</span>Lifespan model <span class="tag opt">Expert</span></h2>
+      <div class="exp-intro"><p>Used for “chance your money outlasts <i>you</i>”. Lifespans follow a Gompertz curve: deaths cluster around a most-likely age and spread out around it.</p></div>
+      <div class="row2"><div class="field"><label for="modalAge">Most likely age at death</label><input type="number" id="modalAge" min="70" max="110" step="1"><div class="hint">Blank = from your “health outlook” (below avg 82 / avg 86 / above 90).</div></div><div class="field"><label for="gompB">Spread (Gompertz scale, years)</label><input type="number" id="gompB" min="4" max="16" step="0.5"><div class="hint">Smaller = lifespans bunched tightly, larger = more spread. Default 10.</div></div></div>
+    </section>
+    <section class="card expert" data-level="expert">
+      <h2><span class="num">D</span>Tax rulebook (new regime, FY 2026-27) <span class="tag opt">Expert</span></h2>
+      <div class="exp-intro"><p>Every figure in the tax engine. Change them if the law changes or you want to test a different rule. Slabs are <b>comma-separated</b>: the 6 upper limits of the first 6 bands in ₹, then 7 rates in %.</p></div>
+      <div class="row3"><div class="field"><label for="ltcgRate">LTCG rate on equity (%)</label><input type="number" id="ltcgRate" min="0" max="40" step="0.5"><div class="hint">Default 12.5</div></div><div class="field"><label for="eqExempt">Equity LTCG exemption (₹/yr)</label><input type="number" id="eqExempt" min="0" step="5000"><div class="hint">Default 1,25,000</div></div><div class="field"><label for="basicExempt">Basic exemption (₹)</label><input type="number" id="basicExempt" min="0" step="10000"><div class="hint">Default 4,00,000</div></div></div><div class="row3"><div class="field"><label for="rebateLimit">87A rebate up to income (₹)</label><input type="number" id="rebateLimit" min="0" step="10000"><div class="hint">Default 12,00,000</div></div><div class="field"><label for="cess">Cess (%)</label><input type="number" id="cess" min="0" max="10" step="0.5"><div class="hint">Default 4</div></div></div><div class="field"><label for="slabLimits">Slab upper limits (₹)</label><input type="text" id="slabLimits"></div><div class="field"><label for="slabRates">Slab rates (%)</label><input type="text" id="slabRates"><div class="hint">Must be one more rate than limits. Default 0,5,10,15,20,25,30.</div></div>
+    </section>
+    <section class="card expert" data-level="expert">
+      <h2><span class="num">E</span>Retirement accounts & rules <span class="tag opt">Expert</span></h2>
+      
+      <div class="row3"><div class="field"><label for="npsAge">NPS withdrawal age</label><input type="number" id="npsAge" min="45" max="75" step="1"><div class="hint">NPS can’t be touched before this age, even if you retire earlier. Default 60.</div></div><div class="field"><label for="npsFee">NPS fund cost (%/yr)</label><input type="number" id="npsFee" min="0" max="2" step="0.05"><div class="hint">Default 0.2</div></div><div class="field"><label for="npsTaxFree">NPS lump sum tax-free up to (%)</label><input type="number" id="npsTaxFree" min="0" max="100" step="5"><div class="hint">Default 60</div></div></div><div class="row2"><div class="field"><label for="npsExtraTax">Tax on NPS lump sum above that</label><select id="npsExtraTax"><option value="slab">Taxed at slab (conservative)</option><option value="exempt">Fully tax-free</option></select></div><div></div></div><div class="row3"><div class="field"><label for="epfGrow">EPF contribution growth (%/yr)</label><input type="number" id="epfGrow" min="0" max="25" step="0.5"><div class="hint">Blank = same as your SIP step-up. Salary growth is the real driver.</div></div><div class="field"><label for="npsGrow">NPS contribution growth (%/yr)</label><input type="number" id="npsGrow" min="0" max="25" step="0.5"><div class="hint">Blank = same as SIP step-up.</div></div><div class="field"><label for="ppfCap">PPF yearly cap (₹)</label><input type="number" id="ppfCap" min="0" step="10000"><div class="hint">Default 1,50,000</div></div></div><div class="row3"><div class="field"><label for="scssCap">SCSS limit per person (₹)</label><input type="number" id="scssCap" min="0" step="100000"><div class="hint">Default 30,00,000</div></div><div class="field"><label for="scssPenalty">SCSS early-break penalty (%)</label><input type="number" id="scssPenalty" min="0" max="10" step="0.5"><div class="hint">Default 1</div></div><div class="field"><label for="gCap">Guardrails: max spending (% of plan)</label><input type="number" id="gCap" min="100" max="300" step="10"><div class="hint">Default 150</div></div></div><div class="field"><label for="premBands">Insurance premium jump ages</label><input type="text" id="premBands"><div class="hint">Comma-separated ages at which premiums step up by the jump % in box 4. Default 60,65,70,75,80.</div></div>
+    </section>
+    <section class="card expert" data-level="expert">
+      <h2><span class="num">F</span>Portfolio & cash-flow mechanics <span class="tag opt">Expert</span></h2>
+      
+      <label class="check"><input type="checkbox" id="startMixOn"><span><b>Set my current portfolio mix</b> (otherwise it starts at your target allocation)</span></label><div id="mixBox" class="cond"><div class="row3"><div class="field"><label for="mixEq">Indian equity (%)</label><input type="number" id="mixEq" min="0" max="100" step="1"></div><div class="field"><label for="mixIntl">International (%)</label><input type="number" id="mixIntl" min="0" max="100" step="1"></div><div class="field"><label for="mixGold">Gold (%)</label><input type="number" id="mixGold" min="0" max="100" step="1"></div></div><div class="field"><label for="mixDebt">Debt / FD (%)</label><input type="number" id="mixDebt" min="0" max="100" step="1"><div class="hint">Must total 100 with the rest.</div></div></div><div class="row3"><div class="field"><label for="gainIntl">Unrealised gain: international (%)</label><input type="number" id="gainIntl" min="0" max="95" step="1"><div class="hint">Blank = same as box 6</div></div><div class="field"><label for="gainGold">Unrealised gain: gold (%)</label><input type="number" id="gainGold" min="0" max="95" step="1"><div class="hint">Blank = same as box 6</div></div><div class="field"><label for="gainDebt">Unrealised gain: debt/FD (%)</label><input type="number" id="gainDebt" min="0" max="95" step="1"><div class="hint">Default 0</div></div></div><div class="row2"><div class="field"><label for="wdOrder">Which assets do you sell first?</label><select id="wdOrder"><option value="prop">Pro-rata across all (default)</option><option value="debt">Debt first, equity last</option></select></div><div class="field"><label for="lifeInfl">Lifestyle inflation vs general (%/yr)</label><input type="number" id="lifeInfl" min="-3" max="5" step="0.5"><div class="hint">Spending grows this much faster (+) or slower (−) than inflation. Default 0.</div></div></div><div class="row2"><div class="field"><label for="lateAge2">Second spending change at age</label><input type="number" id="lateAge2" min="60" max="110" step="1"><div class="hint">Default 85</div></div><div class="field"><label for="latePct2">…change by (%)</label><input type="number" id="latePct2" min="-90" max="100" step="5"><div class="hint">e.g. −20. Default 0.</div></div></div>
+    </section>
+    <section class="card expert" data-level="expert">
+      <h2><span class="num">G</span>Windfalls & stress tests <span class="tag opt">Expert</span></h2>
+      <div class="exp-intro"><p><b>Stress test:</b> forces a market crash (and optionally high inflation) in a chosen window, <i>on top of</i> the random futures. It shows how fragile the plan is to a bad start. <b>Windfalls:</b> inheritance, property sale or ESOP money received at a future age (today’s money).</p></div>
+      <div class="rowr"><input class="nm" type="text" id="w1n" placeholder="Windfall 1 (e.g. Inheritance)"><input type="number" id="w1a" placeholder="₹ amount"><input type="number" id="w1age" placeholder="At age"></div><div class="rowr"><input class="nm" type="text" id="w2n" placeholder="Windfall 2 (e.g. Property sale)"><input type="number" id="w2a" placeholder="₹ amount"><input type="number" id="w2age" placeholder="At age"></div><label class="check"><input type="checkbox" id="stressOn"><span><b>Apply a stress test</b></span></label><div id="stressBox" class="cond"><div class="row2"><div class="field"><label for="stressFrom">Starts at age</label><input type="number" id="stressFrom" min="30" max="110" step="1"><div class="hint">Blank = your retirement age (the worst time)</div></div><div class="field"><label for="stressYears">For how many years</label><input type="number" id="stressYears" min="1" max="10" step="1"></div></div><div class="row2"><div class="field"><label for="stressEq">Equity return each year (%)</label><input type="number" id="stressEq" min="-90" max="50" step="5"><div class="hint">e.g. −30 forces a 30% fall every year in the window</div></div><div class="field"><label for="stressInfl">Inflation in the window (%)</label><input type="number" id="stressInfl" min="0" max="40" step="0.5"><div class="hint">Blank = leave inflation random</div></div></div></div>
     </section>
   </div>
 
@@ -512,7 +553,11 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:24px 16px 4
             <li>All sales are treated as long-term. Surcharge and STCG are ignored. Pension and rent should be entered after tax.</li>
           </ul></li>
         <li><b>Markets:</b> each year's returns are random. International equity moves 50% with Indian equity; gold, debt and inflation move independently. Historical mode replays real Nifty 50 rolling 12-month price returns (12 start months × 26 years, 2000–2025, with windows ending as late as Nov 2026) in 6-year blocks, keeping each block's order. Price returns exclude dividends (~1.3%/yr), so it is slightly conservative; blocks that run past the end of the data wrap around to the start.</li>
-        <li><b>Fair comparisons:</b> "safe spend", "SIP needed", "earliest retirement" and "extra investment needed" re-run the <i>same</i> simulated markets (up to 1,000 of them), so the answers are consistent.</li>
+        <li><b>Fair comparisons:</b> "safe spend", "SIP needed", "earliest retirement" and "extra investment needed" re-run the <i>same</i> simulated markets (up to 2,000 of them; the main result uses all of your simulations), so the answers are consistent.</li>
+        <li><b>Couples:</b> “Plan till” ages are planning horizons, not predictions. Household spending drops to the survivor percentage after the <i>earlier</i> of the two plan-till ages, and the plan runs to the later one. The “chance money outlasts you” figure separately uses realistic random lifespans.</li>
+        <li><b>Bucket strategy:</b> the bucket is sized in years of spending, and growth assets are only sold to refill it, so “equity at plan end” does not apply to it. The mix drifts as the bucket is used.</li>
+        <li><b>Retirement accounts:</b> EPF and PPF are assumed available at retirement. NPS stays locked until its withdrawal age (60 by default, changeable in Expert mode), even if you retire earlier. If tax cannot be paid from what is left, that year counts as running out of money.</li>
+        <li><b>Known simplifications:</b> FD interest is treated like debt gains (taxed when sold, not as it accrues), surcharge is ignored, all income from a couple is split equally when tax-splitting is on, withdrawals happen once a year at the start, and long-term care is one household-level event. Treat results as planning estimates, not precise forecasts.</li>
         <li><b>Simplifications:</b> contributions are invested at the start of each year. SCSS is assumed to be renewed at the same rate, and is broken early (1% penalty) only if money runs out. Salary isn't modelled, so expenses before retirement come from salary; only goals and recurring costs before retirement are paid from investments.</li>
         <li>This is an educational tool, not financial, tax or investment advice.</li>
       </ul>
@@ -550,6 +595,9 @@ const GOMP_B=10;                                  // Gompertz dispersion (years)
 const PREM_BANDS=[60,65,70,75,80];
 const REBATE_LIMIT=1200000, SCSS_LIMIT=3000000, PPF_LIMIT=150000, EQ_EXEMPT=125000, BASIC_EXEMPT=400000;
 
+const X=(p,k,d)=>(p[k]==null||p[k]===''||(typeof p[k]==='number'&&isNaN(p[k])))?d:p[k];   // expert parameter with default
+const DEF_LIM=[400000,800000,1200000,1600000,2000000,2400000], DEF_RT=[0,5,10,15,20,25,30];
+const modalAge=p=>X(p,'modalAge',null)!=null?p.modalAge:(OUTLOOK_MODE[p.outlook]||86);
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function makeNormal(rng){let spare=null;return function(){if(spare!==null){const s=spare;spare=null;return s;}let u,v,s;do{u=rng()*2-1;v=rng()*2-1;s=u*u+v*v;}while(s>=1||s===0);const m=Math.sqrt(-2*Math.log(s)/s);spare=v*m;return u*m;};}
 
@@ -565,7 +613,7 @@ function horizon(p){
 }
 
 /* Gompertz death age given current age x */
-function gompDeath(x,M,u){ return x+GOMP_B*Math.log(1-Math.log(u)*Math.exp((M-x)/GOMP_B)); }
+function gompDeath(x,M,u,B){ B=B||GOMP_B; return x+B*Math.log(1-Math.log(u)*Math.exp((M-x)/B)); }
 
 /* Random market paths, generated once and reused by every what-if (common random numbers). */
 function genPaths(p){
@@ -576,15 +624,18 @@ function genPaths(p){
         medU=new Float64Array(n*Y), ltcU=new Float64Array(n*Y);
   const rngH=mulberry32((Math.floor(p.seed)||1)*7919+13);   // separate stream: health shocks don't change market paths
   for(let j=0;j<n*Y;j++){medU[j]=rngH();ltcU[j]=rngH();}
-  const tScale=Math.sqrt(3/5);
-  const tDraw=()=>{const z=N();let c=0;for(let k=0;k<5;k++){const x=N();c+=x*x;}return z/Math.sqrt(c/5)*tScale;};
-  const M=OUTLOOK_MODE[p.outlook]||86, rho=0.5, rho2=Math.sqrt(1-rho*rho);
+  const df=Math.max(3,Math.round(X(p,'dfT',5))), tScale=Math.sqrt((df-2)/df);
+  const tDraw=()=>{const z=N();let c=0;for(let k=0;k<df;k++){const x=N();c+=x*x;}return z/Math.sqrt(c/df)*tScale;};
+  const M=modalAge(p), GB=X(p,'gompB',GOMP_B), blk=Math.max(1,Math.round(X(p,'blockLen',6)));
+  const cl=x=>Math.max(-0.99,Math.min(0.99,x));
+  const rho=cl(X(p,'rhoIntl',0.5)), rho2=Math.sqrt(1-rho*rho), rED=cl(X(p,'rhoED',0)), rED2=Math.sqrt(1-rED*rED),
+        rIE=cl(X(p,'rhoIE',0)), rIE2=Math.sqrt(1-rIE*rIE), rGE=cl(X(p,'rhoGE',0)), rGE2=Math.sqrt(1-rGE*rGE);
   for(let s=0;s<n;s++){
     const b=s*Y;
     if(p.model==='hist'){
       let f=0;
       while(f<Y){const slice=Math.floor(rng()*12)*NIFTY_COLS, st=Math.floor(rng()*NIFTY_COLS);
-        for(let k=0;k<6&&f<Y;k++){eq[b+f]=NIFTY_ROLLING[slice+((st+k)%NIFTY_COLS)];f++;}}
+        for(let k=0;k<blk&&f<Y;k++){eq[b+f]=NIFTY_ROLLING[slice+((st+k)%NIFTY_COLS)];f++;}}
     }
     for(let i=0;i<Y;i++){
       let z;
@@ -592,43 +643,44 @@ function genPaths(p){
       else { z=p.model==='mct'?tDraw():N(); eq[b+i]=Math.max(-0.95,p.eqMean/100+p.eqSD/100*z); }
       const zi=rho*z+rho2*(p.model==='mct'?tDraw():N());
       intl[b+i]=Math.max(-0.95,p.intlMean/100+p.intlSD/100*zi);
-      gold[b+i]=Math.max(-0.9,p.goldMean/100+p.goldSD/100*N());
-      debt[b+i]=Math.max(-0.5,p.debtMean/100+p.debtSD/100*N());
-      infl[b+i]=Math.max(-0.05,p.inflMean/100+p.inflSD/100*N());
+      gold[b+i]=Math.max(-0.9,p.goldMean/100+p.goldSD/100*(rGE*z+rGE2*N()));
+      debt[b+i]=Math.max(-0.5,p.debtMean/100+p.debtSD/100*(rED*z+rED2*N()));
+      infl[b+i]=Math.max(-0.05,p.inflMean/100+p.inflSD/100*(rIE*z+rIE2*N()));
     }
-    let d=gompDeath(p.age,M,Math.max(1e-12,rng()));
-    if(p.couple){const ds=gompDeath(p.spAge,M,Math.max(1e-12,rng()))-p.spAge+p.age; d=Math.max(d,ds);}
+    let d=gompDeath(p.age,M,Math.max(1e-12,rng()),GB);
+    if(p.couple){const ds=gompDeath(p.spAge,M,Math.max(1e-12,rng()),GB)-p.spAge+p.age; d=Math.max(d,ds);}
     death[s]=Math.min(d,H.endAge+0.999);
   }
   return {n,Y,eq,intl,gold,debt,infl,death,medU,ltcU};
 }
 
 /* ---------- Tax (FY 2026-27, new regime) ---------- */
-function slabRaw(x,k){            // slab tax before rebate and cess
+function slabRaw(x,k,T){            // slab tax before rebate and cess; T={lim:[..],rt:[%..]} optional
   if(x<=0) return 0;
-  const br=[400000,800000,1200000,1600000,2000000,2400000], rt=[0,.05,.10,.15,.20,.25,.30];
+  const br=(T&&T.lim)||DEF_LIM, rt=((T&&T.rt)||DEF_RT).map(r=>r/100);
   let tax=0, prev=0;
   for(let j=0;j<rt.length;j++){const top=j<br.length?br[j]*k:Infinity; if(x>prev) tax+=(Math.min(x,top)-prev)*rt[j]; prev=top;}
   return tax;
 }
-function slabTax(x,k){              // slab-only income incl. 87A rebate (<= 12L) and marginal relief, with cess
+function slabTax(x,k,T,reb0,cess){  // slab-only income incl. 87A rebate and marginal relief, with cess
   if(x<=0) return 0;
-  const reb=1200000*k; if(x<=reb) return 0;
-  return Math.min(slabRaw(x,k),x-reb)*1.04;
+  const reb=(reb0==null?REBATE_LIMIT:reb0)*k; if(x<=reb) return 0;
+  return Math.min(slabRaw(x,k,T),x-reb)*(1+(cess==null?4:cess)/100);
 }
 /* R = realised amounts for ONE person: eq = listed equity LTCG (112A), lt = other LTCG at 12.5% (gold, intl), slab = slab-rate income */
 function taxPerson(p,R,i,k){
   if(p.taxMode==='none') return 0;
   if(p.taxMode==='flat') return Math.max(0,R.eq+R.lt)*p.flatEq/100+Math.max(0,R.slab)*p.flatDebt/100;
-  const rate=(p.ltcgHike?Math.min(30,12.5+2.5*Math.floor(i/3)):12.5)/100;
-  const slab=Math.max(0,R.slab), reb=REBATE_LIMIT*k;
-  let eq=Math.max(0,R.eq-EQ_EXEMPT*k), lt=Math.max(0,R.lt);
+  const base=X(p,'ltcgRate',12.5), rate=(p.ltcgHike?Math.min(30,base+2.5*Math.floor(i/3)):base)/100, cs=1+X(p,'cess',4)/100;
+  const T={lim:p.slabLim,rt:p.slabRt};
+  const slab=Math.max(0,R.slab), reb=X(p,'rebateLimit',REBATE_LIMIT)*k;
+  let eq=Math.max(0,R.eq-X(p,'eqExempt',EQ_EXEMPT)*k), lt=Math.max(0,R.lt);
   const total=slab+eq+lt;                                // total income decides 87A eligibility
-  let unused=Math.max(0,BASIC_EXEMPT*k-slab);            // residents can use unused basic exemption against LTCG
+  let unused=Math.max(0,X(p,'basicExempt',BASIC_EXEMPT)*k-slab);            // residents can use unused basic exemption against LTCG
   const u1=Math.min(unused,lt); lt-=u1; unused-=u1; eq-=Math.min(unused,eq);
-  let tax=(total<=reb?0:slabRaw(slab,k))+(eq+lt)*rate;   // 87A rebate never applies to the 12.5% capital-gains tax
+  let tax=(total<=reb?0:slabRaw(slab,k,T))+(eq+lt)*rate;   // 87A rebate never applies to the 12.5% capital-gains tax
   if(total>reb) tax=Math.min(tax,total-reb);             // marginal relief just above the rebate limit
-  return tax*1.04;
+  return tax*cs;
 }
 function taxCalc(p,R,i,k){
   if(p.couple&&p.taxSplit) return 2*taxPerson(p,{eq:R.eq/2,lt:R.lt/2,slab:R.slab/2},i,k);
@@ -651,8 +703,14 @@ function simulate(p,P,s,ov,out,rec){
   const retAge=o.retAge!=null?o.retAge:p.retAge;
   const extra=o.extra||0;
   const retIdx=Math.max(0,retAge-p.age);
+  const bandsArr=p.premBandsArr||PREM_BANDS, ppfCap=X(p,'ppfCap',PPF_LIMIT), scssCap=X(p,'scssCap',SCSS_LIMIT), scssPen=1-X(p,'scssPenalty',1)/100,
+        npsFee=X(p,'npsFee',0.2)/100, gCap=X(p,'gCap',150)/100, npsFree=X(p,'npsTaxFree',60), npsExtraTaxed=X(p,'npsExtraTax','slab')!=='exempt',
+        lifeInfl=X(p,'lifeInfl',0)/100, wdDebt=X(p,'wdOrder','prop')==='debt';
+  const st=p.stressOn?{from:X(p,'stressFrom',null)!=null?p.stressFrom-p.age:retIdx,n:Math.max(1,X(p,'stressYears',2)),eq:X(p,'stressEq',-30)/100,infl:X(p,'stressInfl',null)}:null;
+  const inStress=i=>st&&i>=st.from&&i<st.from+st.n;
+  const inflAt=i=>(inStress(i)&&st.infl!=null)?st.infl/100:P.infl[b+i];
   const persons=p.couple?2:1, bucket=p.strategy==='bucket', guard=p.strategy==='guardrails';
-  const lateF=a=>a>=p.lateAge?1+p.latePct/100:1;
+  const lateF=a=>(a>=p.lateAge?1+p.latePct/100:1)*(a>=X(p,'lateAge2',999)?1+X(p,'latePct2',0)/100:1);
   const survF=a=>(H.firstDeath!=null&&a>H.firstDeath)?p.survPct/100:1;
   const glideYears=Math.max(1,H.planIdx-retIdx);
   const V=[0,0,0,0],B=[0,0,0,0];
@@ -674,45 +732,50 @@ function simulate(p,P,s,ov,out,rec){
   const eqTargetAt=i=> i<retIdx ? p.eqPre : p.eqRet+(p.eqEnd-p.eqRet)*Math.min(1,(i-retIdx)/glideYears);
 
   // starting position
-  const w0=weights(p,retIdx>0?p.eqPre:p.eqRet), L0=p.savings+extra;
-  for(let j=0;j<4;j++){V[j]=L0*w0[j]; B[j]=j<3?w0[j]*(p.savings*(1-p.eqGainPct/100)+extra):V[j];}   // new lump sum has no gain
+  const w0=(p.startMix&&p.startMix.length===4)?p.startMix:weights(p,retIdx>0?p.eqPre:p.eqRet), L0=p.savings+extra;
+  const gn=[X(p,'eqGainPct',0),X(p,'gainIntl',null),X(p,'gainGold',null),X(p,'gainDebt',0)].map((g,j)=>(j===1||j===2)&&g==null?X(p,'eqGainPct',0):g);
+  for(let j=0;j<4;j++){V[j]=L0*w0[j]; B[j]=w0[j]*(p.savings*(1-gn[j]/100)+extra);}   // new lump sum has no gain
   let epf=p.epfBal, ppf=p.ppfBal, nps=p.npsBal, S=0, ann=0;
   let ltcOn=false, healthReal=0;
   let F=1, WR0=null, cum=1, depl=-1, taxReal=0, realAtPlan=0, corpusAtRet=0, need0=NaN, wrRet=NaN;
   const incStart=p.incomes.map(()=>null);
+  const npsIdx=Math.max(retIdx,Math.round(X(p,'npsAge',60))-p.age);          // NPS cannot be withdrawn before this age
+  const npsExit=R=>{ const lump=nps*p.npsLump/100;
+    if(npsExtraTaxed) R.slab+=nps*Math.max(0,p.npsLump-npsFree)/100;       // lump sum above the tax-free share taxed at slab (conservative)
+    ann=nps*(1-p.npsLump/100)*p.annRate/100; nps=0; return lump; };
+  const egr=X(p,'epfGrow',null), ngr=X(p,'npsGrow',null);                  // salary-linked contribution growth (default = SIP step-up)
   let carry={eq:0,lt:0,slab:0};     // gains realised by selling to pay last year's tax are taxed next year
   const rows=rec?[]:null;
 
   for(let i=0;i<Y;i++){
-    if(i>0) cum*=(1+P.infl[b+i]);
+    if(i>0) cum*=(1+inflAt(i));
     const age=p.age+i, k=p.indexTax?cum:1, isRet=i>=retIdx;
     const R={eq:carry.eq,lt:carry.lt,slab:carry.slab}; carry={eq:0,lt:0,slab:0};
     let transfer=0, toScss=0;
 
     // ---- retirement day: EPF/PPF/NPS mature, SCSS bought, bucket set up
     if(isRet&&i===retIdx){
-      const lump=nps*p.npsLump/100;
-      R.slab+=nps*Math.max(0,p.npsLump-60)/100;      // lump sum above 60% assumed taxable at slab (conservative)
-      ann=nps*(1-p.npsLump/100)*p.annRate/100;        // fixed nominal annuity for life
-      transfer=epf+ppf+lump;
+      transfer=epf+ppf; epf=ppf=0;
+      if(npsIdx===retIdx) transfer+=npsExit(R);
       investW(transfer,weights(p,p.eqRet));
-      epf=ppf=nps=0;
-      if(p.scss>0){ toScss=Math.min(p.scss,SCSS_LIMIT*persons,tot()); sellDebtFirst(toScss,R); S=toScss; }
+      if(p.scss>0){ toScss=Math.min(p.scss,scssCap*persons,tot()); sellDebtFirst(toScss,R); S=toScss; }
     }
 
+    if(isRet&&i===npsIdx&&npsIdx>retIdx&&nps>0){ const t=npsExit(R); investW(t,weights(p,eqTargetAt(i))); transfer+=t; }   // NPS unlocks later than retirement
+
     // ---- spending
-    const lifeBase=monthly*12*cum;                 // before planned later-life / survivor changes
+    const lifeBase=monthly*12*cum*Math.pow(1+lifeInfl,i);                 // before planned later-life / survivor changes
     const lifePlan=isRet?lifeBase*lateF(age)*survF(age):0;
     if(guard&&isRet&&i>retIdx&&WR0!=null){
       const T=tot();
       if(T>0){const wr=lifeBase*F/T;           // compare like with like: planned drops are not a market signal
         if(wr>WR0*(1+p.gUp/100)) F=Math.max(p.gFloor/100,F*(1-p.gAdj/100));
-        else if(wr<WR0*(1-p.gLow/100)) F=Math.min(1.5,F*(1+p.gAdj/100));}
+        else if(wr<WR0*(1-p.gLow/100)) F=Math.min(gCap,F*(1+p.gAdj/100));}
     }
     const life=lifePlan*F;
     // ---- healthcare: premium with age-band jumps, routine costs, random big bills, long-term care
     const mi=Math.pow(1+p.healthInfl/100,i), alive=(H.firstDeath!=null&&age>H.firstDeath)?1:persons;
-    const bands=PREM_BANDS.filter(a=>age>=a).length-PREM_BANDS.filter(a=>p.age>=a).length;   // jumps still to come
+    const bands=bandsArr.filter(a=>age>=a).length-bandsArr.filter(a=>p.age>=a).length;   // jumps still to come
     const prem=isRet?p.premium*mi*Math.pow(1+p.premJump/100,bands)*survF(age):0;
     const routine=isRet?p.health*mi*survF(age):0;
     let event=0;
@@ -732,9 +795,9 @@ function simulate(p,P,s,ov,out,rec){
     R.slab+=ann+scssInt;
     let contrib=0, acct=0;
     if(!isRet){
-      const st=Math.pow(1+p.sipStep/100,i);
-      contrib=sip*12*st;
-      const e=p.epfMonthly*12*st, pp=Math.min(PPF_LIMIT,p.ppfYearly), nn=p.npsMonthly*12*st;
+      const sx=Math.pow(1+p.sipStep/100,i);
+      contrib=sip*12*sx;
+      const e=p.epfMonthly*12*(egr==null?sx:Math.pow(1+egr/100,i)), pp=Math.min(ppfCap,p.ppfYearly), nn=p.npsMonthly*12*(ngr==null?sx:Math.pow(1+ngr/100,i));
       epf+=e; ppf+=pp; nps+=nn; acct=e+pp+nn;
     }
     const need=life+health+goal+recur-inc-ann-scssInt-contrib;
@@ -757,28 +820,29 @@ function simulate(p,P,s,ov,out,rec){
     const Tst=tot();
     let sold=[0,0,0,0];
     if(need>0){
-      if(need>tot()&&S>0){buy(3,S*0.99);S=0;}                 // break SCSS early (1% penalty) as last resort
+      if(need>tot()&&S>0){buy(3,S*scssPen);S=0;}                 // break SCSS early (penalty) as last resort
       if(need>tot()+0.5){
         depl=i;
-        if(rec) rows.push({i,age,isRet,fail:true,infl:i>0?P.infl[b+i]:0,re:P.eq[b+i],ri:P.intl[b+i],rg:P.gold[b+i],rd:P.debt[b+i],
+        if(rec) rows.push({i,age,isRet,fail:true,infl:i>0?inflAt(i):0,re:P.eq[b+i],ri:P.intl[b+i],rg:P.gold[b+i],rd:P.debt[b+i],
           contrib,acct,life,health,prem,routine,event,ltc,goal,recur,inc,ann,scssInt,need,sold,tax:0,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
         break;
       }
       const before=V.slice();
-      if(isRet&&bucket) sellDebtFirst(need,R); else sellProp(need,[0,1,2,3],R);
+      if(isRet&&(bucket||wdDebt)) sellDebtFirst(need,R); else sellProp(need,[0,1,2,3],R);
       sold=before.map((x,j)=>x-V[j]);
     } else if(need<0){
       investW(-need,isRet&&bucket?[0,0,0,1]:weights(p,eqTargetAt(i)));
     }
 
     // ---- market returns
-    const re=P.eq[b+i], ri=P.intl[b+i], rg=P.gold[b+i], rd=P.debt[b+i];
+    let re=P.eq[b+i], ri=P.intl[b+i]; const rg=P.gold[b+i], rd=P.debt[b+i];
+    if(inStress(i)){re=st.eq; ri=st.eq;}                 // forced crash scenario
     V[0]*=1+re; V[1]*=1+ri; V[2]*=1+rg; V[3]*=1+rd;
-    if(!isRet||i<retIdx){ epf*=1+p.epfRate/100; ppf*=1+p.ppfRate/100; nps*=1+(p.npsEq/100*re+(1-p.npsEq/100)*rd-0.002); }
+    if(!isRet||i<retIdx){ epf*=1+p.epfRate/100; ppf*=1+p.ppfRate/100; } if(i<npsIdx){ nps*=1+(p.npsEq/100*re+(1-p.npsEq/100)*rd-npsFee); }
 
     // ---- rebalance / refill
     if(isRet&&bucket){
-      const nxt=i+1<Y?P.infl[b+i+1]:p.inflMean/100;
+      const nxt=i+1<Y?(()=>{const j=i+1; return (inStress(j)&&st.infl!=null)?st.infl/100:P.infl[b+j];})():p.inflMean/100;
       const target=p.buffer*needRec*(1+nxt);
       if(re>=0&&V[3]<target){const a=sellProp(target-V[3],[0,1,2],R); buy(3,a);}
     } else rebalanceTo(weights(p,eqTargetAt(i+1)),R,false);
@@ -786,15 +850,21 @@ function simulate(p,P,s,ov,out,rec){
     // ---- pay this year's tax
     const T=taxCalc(p,R,i,k);
     if(T>0){
-      if(T>tot()&&S>0){buy(3,S*0.99);S=0;}
-      if(T>tot()){for(let j=0;j<4;j++){V[j]=0;B[j]=0;}} else sellDebtFirst(T,carry);
+      if(T>tot()&&S>0){buy(3,S*scssPen);S=0;}
+      if(T>tot()){                        // cannot even pay the tax: money has run out this year
+        for(let j=0;j<4;j++){V[j]=0;B[j]=0;}
+        depl=i; taxReal+=T/cum;
+        if(rec) rows.push({i,age,isRet,fail:true,infl:i>0?inflAt(i):0,re:P.eq[b+i],ri:P.intl[b+i],rg:P.gold[b+i],rd:P.debt[b+i],
+          contrib,acct,life,health,prem,routine,event,ltc,goal,recur,inc,ann,scssInt,need,sold,tax:T,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
+        break;
+      } else sellDebtFirst(T,carry);
     }
     taxReal+=T/cum;
 
     const accts=epf+ppf+nps, total=tot()+S+accts, real=total/cum;
     if(i===H.planIdx) realAtPlan=real;
     if(out){out.wealth[b+i]=real; out.spend[b+i]=isRet?F:NaN;}
-    if(rec) rows.push({i,age,isRet,fail:false,infl:i>0?P.infl[b+i]:0,re,ri,rg,rd,contrib,acct,life,health,prem,routine,event,ltc,goal,recur,inc,ann,scssInt,need,sold,
+    if(rec) rows.push({i,age,isRet,fail:false,infl:i>0?inflAt(i):0,re,ri,rg,rd,contrib,acct,life,health,prem,routine,event,ltc,goal,recur,inc,ann,scssInt,need,sold,
       tax:T,V:V.slice(),S,accts,cum,F,wr:Tst>0?Math.max(0,need)/Tst:0});
   }
   if(out&&depl>=0) for(let i=depl;i<Y;i++){out.wealth[b+i]=0; out.spend[b+i]=0;}
@@ -869,9 +939,9 @@ function rrrLasts(corpus,expense,r,age,endAge){
   for(let a=age;a<=endAge;a++){ if(C<expense-1e-6) return a-1; C=(C-expense)*(1+r); }
   return Infinity;
 }
-function gompMedian(x,M){ return x+GOMP_B*Math.log(1+Math.log(2)*Math.exp((M-x)/GOMP_B)); }
+function gompMedian(x,M,B){ B=B||GOMP_B; return x+B*Math.log(1+Math.log(2)*Math.exp((M-x)/B)); }
 
-if(typeof module!=='undefined') module.exports={slabRaw,genPaths,simulate,runAll,solve,solveRetAge,slabTax,taxPerson,taxCalc,horizon,pct,eqStats,rrrLasts,successOf,weights,gompMedian,OUTLOOK_MODE};
+if(typeof module!=='undefined') module.exports={modalAge,slabRaw,genPaths,simulate,runAll,solve,solveRetAge,slabTax,taxPerson,taxCalc,horizon,pct,eqStats,rrrLasts,successOf,weights,gompMedian,OUTLOOK_MODE};
 
 </script>
 <script>
@@ -892,8 +962,18 @@ const DEFAULTS={
   strategy:"static",buffer:7,gUp:20,gLow:20,gAdj:10,gFloor:75,
   model:"mc",inflMean:6,inflSD:2,eqMean:12,eqSD:18,debtMean:7,debtSD:2,intlMean:11,intlSD:17,goldMean:9,goldSD:15,
   taxMode:"india",indexTax:true,ltcgHike:false,flatEq:12.5,flatDebt:15,
-  sims:2000,seed:12345,target:90
+  target:90,
+  /* ---- Expert-only keys (reset to these whenever Expert mode is not active) ---- */
+  sims:2000,seed:12345,robustN:4,blockLen:6,
+  dfT:5,rhoIntl:0.5,rhoED:0,rhoIE:0,rhoGE:0,
+  modalAge:"",gompB:10,
+  ltcgRate:12.5,eqExempt:125000,basicExempt:400000,rebateLimit:1200000,cess:4,slabLimits:"400000,800000,1200000,1600000,2000000,2400000",slabRates:"0,5,10,15,20,25,30",
+  npsAge:60,npsFee:0.2,npsTaxFree:60,npsExtraTax:"slab",epfGrow:"",npsGrow:"",ppfCap:150000,scssCap:3000000,scssPenalty:1,gCap:150,premBands:"60,65,70,75,80",
+  startMixOn:false,mixEq:70,mixIntl:0,mixGold:0,mixDebt:30,gainIntl:"",gainGold:"",gainDebt:0,wdOrder:"prop",lifeInfl:0,lateAge2:85,latePct2:0,
+  w1n:"",w1a:"",w1age:"",w2n:"",w2a:"",w2age:"",
+  stressOn:false,stressFrom:"",stressYears:2,stressEq:-30,stressInfl:""
 };
+const EXPERT_KEYS=Object.keys(DEFAULTS).slice(Object.keys(DEFAULTS).indexOf("sims"));
 const SIMPLE_KEYS=["mode","age","retAge","lifeAge","monthlyExp","savings","sip","sipStep"];
 const PRESETS={
   findia:{inflMean:6,inflSD:2,eqMean:12,eqSD:18,debtMean:7,debtSD:2,intlMean:11,intlSD:17,goldMean:9,goldSD:15},
@@ -901,9 +981,9 @@ const PRESETS={
   pess:{inflMean:7.5,inflSD:2.5,eqMean:9,eqSD:20,debtMean:6,debtSD:2,intlMean:9,intlSD:18,goldMean:7,goldSD:16},
   opt:{inflMean:5.5,inflSD:1.5,eqMean:14,eqSD:18,debtMean:7.5,debtSD:1.5,intlMean:12,intlSD:17,goldMean:10,goldSD:15}
 };
-const RADIOS=["model","strategy"], CHECKS=["couple","taxSplit","indexTax","ltcgHike","medEvents","ltcOn"];
-const STRS=new Set(["mode","outlook","taxMode","r1inf","r2inf","i1grow","i2grow","g1n","g2n","g3n","g4n","r1n","r2n","i1n","i2n"]);
-const STORE_KEY="findia_v5";
+const RADIOS=["model","strategy"], CHECKS=["couple","taxSplit","indexTax","ltcgHike","medEvents","ltcOn","startMixOn","stressOn"];
+const STRS=new Set(["mode","outlook","taxMode","r1inf","r2inf","i1grow","i2grow","g1n","g2n","g3n","g4n","r1n","r2n","i1n","i2n","slabLimits","slabRates","premBands","npsExtraTax","wdOrder","w1n","w2n"]);
+const STORE_KEY="findia_v6";
 
 /* ---------- form <-> values ---------- */
 function setForm(v){
@@ -925,9 +1005,11 @@ function getForm(){
   }
   return v;
 }
+function parseList(x){ if(Array.isArray(x)) return x; const a=String(x==null?"":x).split(/[,;\s]+/).filter(z=>z!=="").map(Number); return a.length&&a.every(isFinite)?a:null; }
 function toParams(v0){
   const v={...v0};
   if(v.mode==="simple"){ for(const k of Object.keys(DEFAULTS)) if(!SIMPLE_KEYS.includes(k)) v[k]=DEFAULTS[k]; v.premium=0; v.health=0; }
+  if(v.mode!=="expert") for(const k of EXPERT_KEYS) v[k]=DEFAULTS[k];       // expert settings only apply in Expert mode
   const p={...v};
   for(const k of Object.keys(DEFAULTS)) if(typeof DEFAULTS[k]==="number"){const x=v[k]; p[k]=(x===""||x==null||isNaN(x))?DEFAULTS[k]:x;}
   const n=x=>{const y=parseFloat(x);return isNaN(y)?null:y;};
@@ -942,6 +1024,12 @@ function toParams(v0){
   p.incomes=[1,2].map(j=>{const from=n(v["i"+j+"from"]), g=v["i"+j+"grow"];
       return {name:v["i"+j+"n"]||("Income "+j),amt:n(v["i"+j+"a"]),from:from==null?null:Math.round(from),grow:g==="infl"?"infl":parseFloat(g)};})
     .filter(I=>I.amt>0);
+  for(const j of [1,2]){const a=n(v["w"+j+"a"]), ag=n(v["w"+j+"age"]); if(a>0&&ag!=null&&Math.round(ag)>=p.age) p.goals.push({name:v["w"+j+"n"]||("Windfall "+j),amt:-a,age:Math.round(ag),infl:null});}
+  p.slabLim=parseList(v.slabLimits); p.slabRt=parseList(v.slabRates); p.premBandsArr=parseList(v.premBands);
+  p.startMix=v.startMixOn?[p.mixEq,p.mixIntl,p.mixGold,p.mixDebt].map(x=>x/100):null;
+  p.modalAge=n(v.modalAge); p.gainIntl=n(v.gainIntl); p.gainGold=n(v.gainGold); p.epfGrow=n(v.epfGrow); p.npsGrow=n(v.npsGrow);
+  p.stressFrom=n(v.stressFrom)==null?null:Math.round(n(v.stressFrom)); p.stressInfl=n(v.stressInfl);
+  p.robustN=Math.min(10,Math.max(0,Math.round(p.robustN))); p.seed=Math.round(p.seed);
   p.sims=Math.min(20000,Math.max(100,Math.round(p.sims)));
   p.target=Math.min(99,Math.max(50,p.target));
   return p;
@@ -971,6 +1059,9 @@ function syncAll(){
   document.body.dataset.mode=mode;
   $("modeSimple").setAttribute("aria-pressed",mode==="simple");
   $("modeDetail").setAttribute("aria-pressed",mode==="detail");
+  $("modeExpert").setAttribute("aria-pressed",mode==="expert");
+  $("mixBox").classList.toggle("show",$("startMixOn").checked);
+  $("stressBox").classList.toggle("show",$("stressOn").checked);
   document.querySelectorAll(".words").forEach(w=>{
     const v=parseFloat($(w.dataset.for).value), m=parseFloat(w.dataset.mult||0);
     w.textContent=v>0?("= ₹"+words(v)+(m?" · ₹"+words(v*m)+" a year":"")):"";
@@ -991,6 +1082,7 @@ document.addEventListener("input",syncAll);
 document.addEventListener("change",syncAll);
 $("modeSimple").addEventListener("click",()=>{$("mode").value="simple";syncAll();});
 $("modeDetail").addEventListener("click",()=>{$("mode").value="detail";syncAll();});
+$("modeExpert").addEventListener("click",()=>{$("mode").value="expert";syncAll();});
 document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click",()=>setForm(PRESETS[b.dataset.preset])));
 $("reseed").addEventListener("click",()=>{$("seed").value=Math.floor(Math.random()*1e6);});
 $("resetBtn").addEventListener("click",()=>{const m=$("mode").value;setForm({...DEFAULTS,mode:m});try{localStorage.removeItem(STORE_KEY);}catch(e){} history.replaceState(null,"",location.pathname);});
@@ -1015,7 +1107,24 @@ function validate(p){
   if(p.monthlyExp<=0) return "Enter your monthly expense.";
   if(p.couple&&p.spLife<=p.spAge) return "Spouse's 'plan till' age must be more than spouse's age.";
   if(p.eqPre+p.goldPct>100||p.eqRet+p.goldPct>100) return "Equity % + gold % can't be more than 100.";
-  if(RAW.mode==="detail"){
+  const bad=(k,lo,hi)=>{const x=p[k]; return !(isFinite(x)&&x>=lo&&x<=hi);};
+  for(const [k,lo,hi,nm] of [["savings",0,1e12,"Investments"],["sip",0,1e8,"SIP"],["epfBal",0,1e12,"EPF balance"],["ppfBal",0,1e12,"PPF balance"],["npsBal",0,1e12,"NPS balance"],["epfMonthly",0,1e7,"EPF monthly"],["npsMonthly",0,1e7,"NPS monthly"],["ppfYearly",0,1e8,"PPF yearly"],["scss",0,1e10,"SCSS"],["legacy",0,1e12,"Legacy"],["sipStep",-20,50,"SIP step-up"],["npsEq",0,100,"NPS equity %"],["npsLump",0,100,"NPS lump sum %"],["inflMean",-5,40,"Inflation"],["inflSD",0,20,"Inflation volatility"],["eqSD",0,80,"Equity volatility"],["debtSD",0,30,"Debt volatility"],["intlSD",0,80,"International volatility"],["goldSD",0,80,"Gold volatility"],["eqMean",-20,50,"Equity return"],["debtMean",-5,30,"Debt return"],["eqGainPct",0,99,"Unrealised gain %"]])
+    if(bad(k,lo,hi)) return `${nm}: value looks wrong (allowed ${lo} to ${hi}). Nothing has been changed silently — please correct it.`;
+  if(p.eqEnd+p.goldPct>100) return "Equity at plan end + gold can't be more than 100%.";
+  if(p.age<18||p.age>95) return "Your age should be between 18 and 95.";
+  if(RAW.mode==="expert"){
+    if(!p.slabLim||!p.slabRt) return "Tax slabs: enter numbers separated by commas.";
+    if(p.slabRt.length!==p.slabLim.length+1) return `Tax slabs: ${p.slabLim.length} limits need ${p.slabLim.length+1} rates (you gave ${p.slabRt.length}).`;
+    if(p.slabLim.some((x,i)=>i&&x<=p.slabLim[i-1])||p.slabLim.some(x=>x<0)) return "Tax slab limits must be increasing.";
+    if(p.slabRt.some(x=>x<0||x>100)) return "Tax slab rates must be between 0 and 100.";
+    if(!p.premBandsArr) return "Premium jump ages: enter ages separated by commas.";
+    if(p.startMix&&Math.abs(p.startMix.reduce((a,b)=>a+b,0)-1)>0.005) return "Current portfolio mix must add up to 100%.";
+    if(p.stressOn&&p.stressFrom!=null&&p.stressFrom<p.age) return "Stress test start age can't be before your current age.";
+    for(const [k,lo,hi,nm] of [["dfT",2.5,100,"Fat-tail d.f."],["rhoIntl",-0.99,0.99,"Correlation"],["rhoED",-0.99,0.99,"Correlation"],["rhoIE",-0.99,0.99,"Correlation"],["rhoGE",-0.99,0.99,"Correlation"],["blockLen",1,25,"Block length"],["gompB",2,30,"Lifespan spread"],["ltcgRate",0,100,"LTCG rate"],["cess",0,30,"Cess"],["npsAge",40,80,"NPS withdrawal age"]])
+      if(bad(k,lo,hi)) return `${nm}: value out of range (${lo} to ${hi}).`;
+    if(p.modalAge!=null&&(p.modalAge<p.age+1||p.modalAge>120)) return "Most likely age at death must be above your age and below 120.";
+  }
+  if(RAW.mode!=="simple"){
   for(const j of [1,2,3,4]) if(parseFloat(RAW["g"+j+"a"])>0&&!(parseFloat(RAW["g"+j+"age"])>=p.age)) return `Goal ${j}: enter the age it happens (it must be your current age or later).`;
   for(const j of [1,2]) if(parseFloat(RAW["r"+j+"a"])>0&&parseFloat(RAW["r"+j+"to"])<parseFloat(RAW["r"+j+"from"])) return `Recurring cost ${j}: "To age" must not be before "From age".`;
   if(p.incomes.some(I=>I.amt>0&&I.from>150)) return "Check the 'From age' of your income.";
@@ -1043,7 +1152,10 @@ $("runBtn").addEventListener("click",async()=>{
         sipTable.push([a,a===p.retAge?needSip:solve({...p,retAge:a},P,"sip",tgt,nS)]); }
     }
     st.textContent="Finding extra investment needed…"; await tick(); extra=solve(p,P,"extra",tgt,nS);
-    LAST={p,P,main,safeExp,needSip,earliest,extra,sipTable,mode:v.mode};
+    let stab=null;
+    if(p.robustN>0){ stab=[]; for(let r=1;r<=p.robustN;r++){ st.textContent=`Stability check ${r} of ${p.robustN} (different random draw)…`; await tick();
+      const p2={...p,seed:p.seed+1000*r}; stab.push(runAll(p2,genPaths(p2),null,false).success); } }
+    LAST={p,P,main,safeExp,needSip,earliest,extra,sipTable,mode:v.mode,stab,nS,raw:v};
     render(LAST);
     st.textContent="Done in "+((performance.now()-t0)/1000).toFixed(1)+"s";
     $("results").scrollIntoView({behavior:"smooth",block:"start"});
@@ -1096,6 +1208,10 @@ function render(R){
   const dr=simulate(dp,genPaths(dp),0,null,null,false);
   const dAge=dr.depl===-1?"beyond "+H.endAge:"age "+(p.age+dr.depl-1);
   if(p.model!=="hist") html+=`<p class="note">If markets delivered their typical long-run return every single year (equity ≈ ${gm(p.eqMean,p.eqSD).toFixed(1)}% CAGR, inflation ${p.inflMean}%), money would last till <b>${dAge}</b> (ignoring random medical shocks). Real returns swing around that, and a few bad years early in retirement can drain a corpus — the ${pc(succ,0)} accounts for that.</p>`;
+  { const se=Math.sqrt(Math.max(succ*(1-succ),1e-6)/n), all=[succ,...(R.stab||[])], lo=Math.min(...all), hi=Math.max(...all);
+    html+=`<p class="note"><b>How firm is this number?</b> We played out ${n.toLocaleString("en-IN")} possible futures, so sampling alone leaves it uncertain by about ±${(196*se).toFixed(1)} points.`
+      +(R.stab?` As a check we re-ran everything with ${R.stab.length} other random draws: results ranged <b>${pc(lo,0)}–${pc(hi,0)}</b>${hi-lo<=0.04?" — stable, so the answer doesn't hinge on luck of the draw":" — fairly wide; use more simulations (Expert mode) for a steadier number"}.`:"")
+      +` “Safe spend”, “SIP needed” and “earliest retirement” are solved on the first ${(R.nS||n).toLocaleString("en-IN")} of these futures. Seed ${p.seed}.</p>`; }
   $("verdictText").innerHTML=html;
 
   /* accuracy guidance */
@@ -1120,6 +1236,9 @@ function render(R){
     if(!p.incomes.length&&!p.scss) tips.push("No <b>pension, rent or SCSS</b> income (box 5).");
     if(!p.couple) tips.push("Planning for two? Turn on <b>couple</b> (box 3) — longer horizon, but tax can drop sharply.");
     if(!p.eqGainPct&&p.savings>0) tips.push("<b>Unrealised gain</b> is 0% (box 6). If your funds are up a lot, enter it for accurate tax.");
+    if((p.npsBal||p.npsMonthly)&&p.retAge<p.npsAge) tips.push(`You retire at ${p.retAge}, but <b>NPS can't be withdrawn before ${p.npsAge}</b>. It stays locked and grows until then, and you must live off other money meanwhile.`);
+    if(R.mode==="expert"){ const ch=EXPERT_KEYS.filter(k=>!["sims","seed","robustN"].includes(k)&&String(R.raw[k])!==String(DEFAULTS[k])&&!(R.raw[k]===""&&DEFAULTS[k]===""));
+      tips.push(ch.length?`<b>Expert settings changed from standard:</b> ${ch.map(k=>esc(k)+" = "+esc(R.raw[k])).join(", ")}.`:`Expert mode is on, but every expert setting is still at its standard value.`); }
     acc.innerHTML=tips.length?`<h3>ℹ️ Could be more accurate</h3>These details are still at their defaults:<ul>${tips.map(t=>"<li>"+t+"</li>").join("")}</ul>`
       :`<h3>✓ Detailed plan</h3>You've filled in the main details. Try the presets in box 7 to see how sensitive the plan is to market returns.`;
   }
@@ -1281,7 +1400,7 @@ $("csvBtn").addEventListener("click",()=>{
 
 
 /* ---------- save / load plan as CSV ---------- */
-const CSV_VERSION=1;
+const CSV_VERSION=2;
 function fieldInfo(k){
   const el=$(k); let section="", label=k;
   if(el){
@@ -1326,12 +1445,12 @@ function parseCsv(text){
   }
   row.push(cell); if(row.some(x=>x!==""))rows.push(row); return rows;
 }
-const ENUMS={mode:["simple","detail"],outlook:["below","avg","above"],taxMode:["india","flat","none"],model:["mc","mct","hist"],strategy:["static","bucket","guardrails"],
+const ENUMS={mode:["simple","detail","expert"],npsExtraTax:["slab","exempt"],wdOrder:["prop","debt"],outlook:["below","avg","above"],taxMode:["india","flat","none"],model:["mc","mct","hist"],strategy:["static","bucket","guardrails"],
   r1inf:["infl","fixed"],r2inf:["infl","fixed"],i1grow:["infl","0","3","5"],i2grow:["infl","0","3","5"]};
 function loadPlan(text){
   const rows=parseCsv(text), got={}, problems=[]; let ver=null;
   for(const r of rows){ const k=(r[0]||"").trim(); if(!k) continue;
-    if(k==="findia_csv_version"){ver=r[1];continue;}
+    if(k==="findia_csv_version"){ver=r[1]; if(parseFloat(ver)>CSV_VERSION) throw new Error("This file was saved by a newer version of the calculator. Please use the latest page."); continue;}
     if(!(k in DEFAULTS)) continue;
     let val=(r[1]==null?"":String(r[1])).trim(), d=DEFAULTS[k];
     if(CHECKS.includes(k)){ got[k]=/^(true|1|yes|y)$/i.test(val); continue; }
