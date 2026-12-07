@@ -1,0 +1,23 @@
+name: Unpack WhatsApp bot zip
+on:
+  push:
+    paths:
+      - "whatsapp-bot.zip"
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip into the whatsapp-bot folder and remove the zip
+        run: |
+          test -f whatsapp-bot.zip || { echo "whatsapp-bot.zip is not in the repo root"; exit 1; }
+          unzip -o whatsapp-bot.zip
+          git rm -q whatsapp-bot.zip
+          git config user.name "findia-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A whatsapp-bot
+          git commit -m "Unpack WhatsApp bot files"
+          git push origin HEAD
