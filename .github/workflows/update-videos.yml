@@ -1,0 +1,54 @@
+name: Update YouTube videos
+on:
+  schedule:
+    - cron: "30 4 * * *"      # every day, about 10:00 AM India time
+  workflow_dispatch: {}        # lets you press "Run workflow" by hand in the Actions tab
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the channel feed and rewrite videos.json
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, xml.etree.ElementTree as ET
+          CHANNEL_ID = "UClQFU3EiP6DoEq0ylb16fwg"
+          FEED = "https://www.youtube.com/feeds/videos.xml?channel_id=" + CHANNEL_ID
+          NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
+          if os.environ.get("FEED_FILE"):
+              data = open(os.environ["FEED_FILE"], "rb").read()
+          else:
+              data = urllib.request.urlopen(urllib.request.Request(FEED, headers={"User-Agent": "findia-site"}), timeout=30).read()
+          fresh = []
+          for e in ET.fromstring(data).findall("a:entry", NS):
+              vid = e.findtext("yt:videoId", namespaces=NS)
+              if vid:
+                  fresh.append({"url": "https://youtu.be/" + vid,
+                                "title": (e.findtext("a:title", namespaces=NS) or "").strip(),
+                                "date": (e.findtext("a:published", namespaces=NS) or "")[:10]})
+          if not fresh:
+              raise SystemExit("Feed had no videos; leaving videos.json untouched")
+          def vid_of(u):
+              for sep in ("youtu.be/", "v=", "/shorts/"):
+                  if sep in u: return u.split(sep)[1][:11]
+              return u
+          try: old = json.load(open("videos.json")).get("videos", [])
+          except Exception: old = []
+          old = [v if isinstance(v, dict) else {"url": v} for v in old]
+          seen = {vid_of(v["url"]) for v in fresh}
+          merged = fresh + [v for v in old if vid_of(v.get("url", "")) not in seen]
+          if all(v.get("date") for v in merged): merged.sort(key=lambda v: v["date"], reverse=True)
+          json.dump({"videos": merged}, open("videos.json", "w"), indent=2, ensure_ascii=False)
+          print("videos.json updated:", len(fresh), "from feed")
+          PY
+      - name: Commit if changed
+        run: |
+          if ! git diff --quiet videos.json; then
+            git config user.name "findia-bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add videos.json
+            git commit -m "Update videos from YouTube feed"
+            git push
+          fi
