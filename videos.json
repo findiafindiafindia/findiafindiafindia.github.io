@@ -1,4 +1,79 @@
 {
-  "_how_to_add": "Add one line per week at the TOP of the list below. A plain YouTube link is enough; 'title' and 'date' are optional. Example: {\"url\": \"https://youtu.be/VIDEO_ID\", \"title\": \"My title\", \"date\": \"2026-12-07\"}",
-  "videos": []
+  "videos": [
+    {
+      "url": "https://youtu.be/iueLWOVbkzg",
+      "title": "What if retirement years is crossing 35 Years? Financial Independence Retire Early. Paper review ...",
+      "date": "2025-02-16"
+    },
+    {
+      "url": "https://youtu.be/lXkTXJZCrC8",
+      "title": "Historical Vs MonteCarlo Simulations - Financial Independence Retire Early",
+      "date": "2025-02-13"
+    },
+    {
+      "url": "https://youtu.be/3uAVdx78ZN8",
+      "title": "To Bucket or Not to Bucket? Financial Independence Retire Early, Early Retirement, Free Calculator",
+      "date": "2025-02-01"
+    },
+    {
+      "url": "https://youtu.be/FaB5XxUoMrk",
+      "title": "Equity Model Explained with Analytics, ONLY Analytical Minds - Financial Independence Retire Early",
+      "date": "2025-01-25"
+    },
+    {
+      "url": "https://youtu.be/YaSxguTrjBY",
+      "title": "Bucket Strategy - Web Calculator, Compare and build strategies, Financial Independence Retire Early",
+      "date": "2025-01-18"
+    },
+    {
+      "url": "https://youtu.be/6SbtEbX3PhU",
+      "title": "FIRE Calculator - Free, Web calculator Financial Independence Retire Early - Get your Number",
+      "date": "2025-01-11"
+    },
+    {
+      "url": "https://youtu.be/XVYdtQqigIo",
+      "title": "Why? Who? What ! Financial Independence Retire Early, Happy New Year to all",
+      "date": "2025-01-05"
+    },
+    {
+      "url": "https://youtu.be/eoTAcA1LgMg",
+      "title": "FIRE Recap: Find our recommendation on Safe Withdrawal Rate, Real Rate of Return - Financial Freedom",
+      "date": "2024-12-28"
+    },
+    {
+      "url": "https://youtu.be/10IPQZnzRPU",
+      "title": "FIRE - Inflation (Monte Carlo) and Taxation Modelled Financial Independence and Retire Early",
+      "date": "2024-12-21"
+    },
+    {
+      "url": "https://youtu.be/WeX8HzUNSYs",
+      "title": "Hatke FIRE Number - Possibly an accurate number ? Financial Independence/Literacy/Freedom",
+      "date": "2024-12-15"
+    },
+    {
+      "url": "https://youtu.be/hySYEGl491E",
+      "title": "The Dark Side of FIRE: What They Don't Tell You",
+      "date": "2024-12-07"
+    },
+    {
+      "url": "https://youtu.be/rGu4E6dHDZs",
+      "title": "Financial Independence and Planning Process - Subscriber/Member Discussion",
+      "date": "2024-11-29"
+    },
+    {
+      "url": "https://youtu.be/6uK9dohIOcs",
+      "title": "Mutual Fund ! How to select? (Technical Terms and Analysis) - Financial Independence",
+      "date": "2024-11-23"
+    },
+    {
+      "url": "https://youtu.be/IdO8GtGuHWk",
+      "title": "Financial Independence: Overcoming Fear and Uncertainty When Pursuing FIRE",
+      "date": "2024-11-16"
+    },
+    {
+      "url": "https://youtu.be/wKmMmLIJ7yM",
+      "title": "FIRE Plan - Live Retirement Planning and Questions/Answers",
+      "date": "2024-11-09"
+    }
+  ]
 }
