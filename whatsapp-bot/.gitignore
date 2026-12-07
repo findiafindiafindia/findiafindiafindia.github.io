@@ -1,0 +1,7 @@
+# Never commit secrets or personal data
+*.env
+.clasp.json
+.clasprc.json
+secrets*
+properties*.txt
+*.tsv
