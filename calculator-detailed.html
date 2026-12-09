@@ -51,6 +51,7 @@
       <div class="hint note" style="margin:-4px 0 10px">Already retired? Set "Retire at" = your age. "Plan till" = how long you want money to last — 85–90 is common; longer is safer.</div>
       <div class="field"><label for="monthlyExp">Monthly household expense today (₹)</label><input type="number" id="monthlyExp" step="1000"><div class="words" data-for="monthlyExp" data-mult="12"></div>
         <div class="hint"><span class="only-simple">Everything you spend each month, including insurance & medical. Don't include EMIs that end before retirement.</span><span class="only-detail">Regular lifestyle spending in today's money. Enter healthcare, EMIs, kids' goals separately below if you can.</span></div></div>
+      <div class="sheetbox" id="sheetBox" data-level="detail"><div id="sheetStat"></div></div>
       <div class="field"><label for="savings"><span class="only-simple">All your investments today (₹)</span><span class="only-detail">Mutual funds, stocks, FDs, bonds today (₹)</span></label><input type="number" id="savings" step="100000"><div class="words" data-for="savings"></div>
         <div class="hint"><span class="only-simple">MF, stocks, FD, EPF, PPF, NPS, gold — everything meant for retirement. Exclude the house you live in.</span><span class="only-detail">Exclude EPF/PPF/NPS — enter those in box 2. Exclude your home.</span></div></div>
       <div class="row2">
@@ -432,6 +433,7 @@
   Your inputs stay in your browser. Questions: findiafindiafindia on Gmail.
 </footer>
 <script src="assets/site.js"></script>
+<script src="assets/sheet.js"></script>
 <script src="assets/engine.js"></script>
 <script src="assets/calc.js"></script>
 </body>
