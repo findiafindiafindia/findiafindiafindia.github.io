@@ -3,7 +3,7 @@
   var $=function(id){return document.getElementById(id);}, G=FSheet.GROUPS;
   var F={age:40,retAge:55,lifeAge:85,monthlyExp:75000,premium:30000,health:15000,healthInfl:9,inflMean:6,premJump:15,couple:false,spAge:40,spLife:85};
   try{ var raw=JSON.parse(localStorage.getItem("findia_v6")); if(raw){
-    Object.keys(F).forEach(function(k){ var x=parseFloat(raw[k]); if(isFinite(x)) F[k]=x; }); F.couple=!!raw.couple; } }catch(e){}
+    Object.keys(F).forEach(function(k){ var x=parseFloat(raw[k]); if(isFinite(x)) F[k]=x; }); F.couple=!!raw.couple; F.raw=raw; } }catch(e){}
   var back=(new URLSearchParams(location.search).get("back")||"");
   if(!/^calculator-(detailed|expert)\.html$/.test(back)) back="calculator-detailed.html";
   var A0=Math.round(F.age), A1=FSheet.endAge(F), RET=Math.max(Math.round(F.retAge),A0), YR=new Date().getFullYear();
@@ -18,8 +18,8 @@
 
   /* ---- state ---- */
   var S, hist=[], sel=null;
-  function fromStore(st){ return {on:!!st.on,rows:st.rows.map(function(r){return {id:r.id,n:r.n,g:r.g,ex:+r.ex||0,c:FSheet.cellsOf(r)};})}; }
-  function serialize(){ return {v:1,on:S.on,rows:S.rows.map(function(r){return {id:r.id,n:r.n,g:r.g,ex:r.ex,runs:FSheet.runsOf(r.c)};})}; }
+  function fromStore(st){ return {on:!!st.on,rows:st.rows.map(function(r){return {id:r.id,n:r.n,g:r.g,ex:+r.ex||0,src:r.src,c:FSheet.cellsOf(r)};})}; }
+  function serialize(){ return {v:1,on:S.on,rows:S.rows.map(function(r){return {id:r.id,n:r.n,g:r.g,ex:r.ex,src:r.src,runs:FSheet.runsOf(r.c)};})}; }
   function persist(){ FSheet.save(serialize()); }
   function snap(){ hist.push(JSON.stringify(serialize())); if(hist.length>40) hist.shift(); $("xpUndo").disabled=false; }
   S=fromStore(FSheet.load()||FSheet.makeDefault(F));
@@ -147,6 +147,16 @@
     mutate(function(){ S.rows.push(r); sel=r.id; },true);
     toast("Added “"+r.n+"”. Change the amounts in the sheet below or with the tools.");
   });
+
+  /* bring the calculator's goal / recurring-cost boxes into the sheet (replaces earlier imports; never duplicates) */
+  function importGoals(quiet){
+    var rows=FSheet.importRows(F.raw,{age:A0,inflMean:F.inflMean});
+    if(!rows.length){ if(!quiet) toast("No goals or recurring costs are typed in the calculator's box 4."); return; }
+    mutate(function(){ S.rows=S.rows.filter(function(r){return !r.src;}); rows.forEach(function(r){ r.c=FSheet.cellsOf(r); S.rows.push(r); }); },true);
+    toast("Brought in "+rows.length+" goal"+(rows.length>1?"s":"")+" / recurring cost"+(rows.length>1?"s":"")+" from the calculator. Those boxes switch off while the sheet is in use, so nothing is counted twice.");
+  }
+  $("xpImport").addEventListener("click",function(){ importGoals(false); });
+  if(/[?&]import=1/.test(location.search)) importGoals(true);
 
   /* tools */
   var tab="set";

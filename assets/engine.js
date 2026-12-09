@@ -161,6 +161,22 @@ function simulate(p,P,s,ov,out,rec){
     if(us>0) for(let j=0;j<4;j++) buy(j,cash*under[j]/us);
   };
   const eqTargetAt=i=> i<retIdx ? p.eqPre : p.eqRet+(p.eqEnd-p.eqRet)*Math.min(1,(i-retIdx)/glideYears);
+  /* Optional non-liquid assets (land, house, physical gold): p.assets=[{val,g,cost,tax,mode:'all'|'part'|'keep',minAge}]. They grow at their own rate and
+     are sold ONLY when the liquid portfolio cannot pay the year's spending or tax; proceeds (after tax on the gain) are invested per the target mix.
+     Unsold assets count towards what heirs receive. With no assets, none of this code runs. */
+  const AS=(p.assets&&p.assets.length)?p.assets.map(a=>({val:a.val,g:a.g,cost:a.cost,tax:a.tax,mode:a.mode,minAge:a.minAge,frac:1})):null;
+  const assetSale=AS?AS.map(()=>-1):null;
+  const assetNow=i=>{let t=0; if(AS) for(const a of AS) t+=a.val*a.frac*Math.pow(1+a.g/100,i); return t;};
+  const rescue=(short,i,age)=>{
+    if(!AS) return 0;
+    for(let q=0;q<AS.length;q++){ const a=AS[q]; if(a.mode==='keep'||a.frac<=1e-9||age<a.minAge) continue;
+      const A=a.val*a.frac*Math.pow(1+a.g/100,i); if(!(A>0)) continue;
+      const C=a.cost*a.frac, net=1-(Math.max(0,A-C)/A)*(a.tax/100);
+      const f=a.mode==='part'?Math.min(1,short/(A*net)):1, proceeds=A*f*net;
+      a.frac*=(1-f); if(assetSale[q]<0) assetSale[q]=age;
+      investW(proceeds,weights(p,eqTargetAt(i))); return proceeds; }
+    return 0;
+  };
 
   // starting position
   const w0=(p.startMix&&p.startMix.length===4)?p.startMix:weights(p,retIdx>0?p.eqPre:p.eqRet), L0=p.savings+extra;
@@ -182,7 +198,7 @@ function simulate(p,P,s,ov,out,rec){
     if(i>0) cum*=(1+inflAt(i));
     const age=p.age+i, k=p.indexTax?cum:1, isRet=i>=retIdx;
     const R={eq:carry.eq,lt:carry.lt,slab:carry.slab}; carry={eq:0,lt:0,slab:0};
-    let transfer=0, toScss=0;
+    let transfer=0, toScss=0, asale=0;
 
     // ---- retirement day: EPF/PPF/NPS mature, SCSS bought, bucket set up
     if(isRet&&i===retIdx){
@@ -256,10 +272,11 @@ function simulate(p,P,s,ov,out,rec){
     let sold=[0,0,0,0];
     if(need>0){
       if(need>tot()&&S>0){buy(3,S*scssPen);S=0;}                 // break SCSS early (penalty) as last resort
+      if(AS) for(let g=0;g<AS.length*3&&need>tot()+0.5;g++){ const pr=rescue(need-tot(),i,age); if(!pr) break; asale+=pr; }
       if(need>tot()+0.5){
         depl=i;
         if(rec) rows.push({i,age,isRet,fail:true,infl:i>0?inflAt(i):0,re:P.eq[b+i],ri:P.intl[b+i],rg:P.gold[b+i],rd:P.debt[b+i],
-          contrib,acct,life,health,prem,routine,event,ltc,goal,recur,sx,inc,ann,scssInt,need,sold,tax:0,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
+          contrib,acct,life,health,prem,routine,event,ltc,goal,recur,sx,asale,inc,ann,scssInt,need,sold,tax:0,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
         break;
       }
       const before=V.slice();
@@ -286,24 +303,27 @@ function simulate(p,P,s,ov,out,rec){
     const T=taxCalc(p,R,i,k);
     if(T>0){
       if(T>tot()&&S>0){buy(3,S*scssPen);S=0;}
+      if(AS) for(let g=0;g<AS.length*3&&T>tot();g++){ const pr=rescue(T-tot(),i,age); if(!pr) break; asale+=pr; }
       if(T>tot()){                        // cannot even pay the tax: money has run out this year
         for(let j=0;j<4;j++){V[j]=0;B[j]=0;}
         depl=i; taxReal+=T/cum;
         if(rec) rows.push({i,age,isRet,fail:true,infl:i>0?inflAt(i):0,re:P.eq[b+i],ri:P.intl[b+i],rg:P.gold[b+i],rd:P.debt[b+i],
-          contrib,acct,life,health,prem,routine,event,ltc,goal,recur,sx,inc,ann,scssInt,need,sold,tax:T,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
+          contrib,acct,life,health,prem,routine,event,ltc,goal,recur,sx,asale,inc,ann,scssInt,need,sold,tax:T,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
         break;
       } else sellDebtFirst(T,carry);
     }
     taxReal+=T/cum;
 
-    const accts=epf+ppf+nps, total=tot()+S+accts, real=total/cum;
-    if(i===H.planIdx) realAtPlan=real;
+    const accts=epf+ppf+nps, total=tot()+S+accts, real=total/cum, assetsReal=AS?assetNow(i)/cum:0;
+    if(i===H.planIdx) realAtPlan=real+assetsReal;
     if(out){out.wealth[b+i]=real; out.spend[b+i]=isRet?F:NaN;}
-    if(rec) rows.push({i,age,isRet,fail:false,infl:i>0?inflAt(i):0,re,ri,rg,rd,contrib,acct,life,health,prem,routine,event,ltc,goal,recur,sx,inc,ann,scssInt,need,sold,
-      tax:T,V:V.slice(),S,accts,cum,F,wr:Tst>0?Math.max(0,need)/Tst:0});
+    if(rec) rows.push({i,age,isRet,fail:false,infl:i>0?inflAt(i):0,re,ri,rg,rd,contrib,acct,life,health,prem,routine,event,ltc,goal,recur,sx,asale,inc,ann,scssInt,need,sold,
+      ast:AS?assetNow(i):0,tax:T,V:V.slice(),S,accts,cum,F,wr:Tst>0?Math.max(0,need)/Tst:0});
   }
   if(out&&depl>=0) for(let i=depl;i<Y;i++){out.wealth[b+i]=0; out.spend[b+i]=0;}
-  return {depl,realAtPlan,taxReal,healthReal,need0,corpusAtRet,wrRet,rows,retIdx};
+  const planOk=depl===-1||depl>H.planIdx;
+  const estate=planOk?realAtPlan:(AS?assetNow(H.planIdx)/Math.pow(1+p.inflMean/100,H.planIdx):0);   // what heirs get: everything, or just the unsold assets if the liquid money ran out
+  return {depl,realAtPlan,taxReal,healthReal,need0,corpusAtRet,wrRet,rows,retIdx,estate,assetSale};
 }
 
 function successOf(r,H,p){ return (r.depl===-1||r.depl>H.planIdx)&&r.realAtPlan>=(p.legacy||0)-1; }
@@ -312,9 +332,10 @@ function runAll(p,P,ov,collect,nLim){
   const H=horizon(p), n=Math.min(P.n,nLim||P.n);
   const out=collect?{wealth:new Float32Array(n*P.Y),spend:new Float32Array(n*P.Y)}:null;
   const depl=new Int32Array(n), realAtPlan=new Float64Array(n), taxReal=new Float64Array(n), corpusAtRet=new Float64Array(n), healthReal=new Float64Array(n);
-  let ok=0, okLife=0; const need0s=[];
+  let ok=0, okLife=0; const need0s=[], estate=new Float64Array(n), nAs=(p.assets||[]).length, assetSale=Array.from({length:nAs},()=>new Int16Array(n).fill(-1));
   for(let s=0;s<n;s++){
     const r=simulate(p,P,s,ov,out,false);
+    estate[s]=r.estate; if(r.assetSale) r.assetSale.forEach((x,q)=>{assetSale[q][s]=x;});
     depl[s]=r.depl; healthReal[s]=r.healthReal; realAtPlan[s]=r.realAtPlan; taxReal[s]=r.taxReal; corpusAtRet[s]=r.corpusAtRet;
     if(isFinite(r.need0)) need0s.push(r.need0);
     if(successOf(r,H,p)) ok++;
@@ -322,7 +343,7 @@ function runAll(p,P,ov,collect,nLim){
     if(lastFunded>=Math.floor(P.death[s])) okLife++;
   }
   need0s.sort((a,b)=>a-b);
-  return {n,success:ok/n,lifeSuccess:okLife/n,depl,realAtPlan,taxReal,healthReal,corpusAtRet,out,need0:pct(need0s,0.5)};
+  return {n,success:ok/n,lifeSuccess:okLife/n,depl,estate,assetSale,realAtPlan,taxReal,healthReal,corpusAtRet,out,need0:pct(need0s,0.5)};
 }
 
 /* Bisection on a monotone input to hit the target success rate. */

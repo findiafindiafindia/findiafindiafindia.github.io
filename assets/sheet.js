@@ -48,9 +48,33 @@ var FSheet=(function(){
     var rows=s.rows.slice(0,40).map(function(r,i){
       var runs=(Array.isArray(r.runs)?r.runs:[]).slice(0,400).map(function(q){return [Math.round(num(q[0],0,120,0)),Math.round(num(q[1],0,120,0)),Math.round(num(q[2],0,1e9,0))];})
         .filter(function(q){return q[1]>=q[0]&&q[2]>0;});
-      return {id:"r"+i+Math.random().toString(36).slice(2,6),n:String(r.n||"Category").slice(0,40),g:GROUPS[r.g]?r.g:"living",ex:num(r.ex,-10,20,0),runs:runs};
+      return {id:"r"+i+Math.random().toString(36).slice(2,6),n:String(r.n||"Category").slice(0,40),g:GROUPS[r.g]?r.g:"living",ex:num(r.ex,-10,20,0),runs:runs,src:/^[gr][1-4]$/.test(r.src)?r.src:undefined};
     });
     return {v:1,on:!!s.on,rows:rows};
+  }
+
+  /* the goal and recurring-cost boxes of the calculator, expressed as sheet rows (so nothing is typed — or counted — twice) */
+  function guessGroup(n){ n=String(n||"").toLowerCase(); if(/educat|school|college|tuition|fee|univers|mba|study/.test(n)) return "edu"; if(/vacat|travel|trip|holiday|tour/.test(n)) return "vac"; return "lump"; }
+  function importRows(raw,f){
+    raw=raw||{}; var rows=[], mean=f.inflMean==null?6:f.inflMean, age=f.age||0;
+    var exOf=function(nominalPct){ return Math.max(-10,Math.min(20,Math.round(((1+nominalPct/100)/(1+mean/100)-1)*1000)/10)); };
+    [1,2,3,4].forEach(function(j){
+      var amt=parseFloat(raw["g"+j+"a"]), at=Math.round(parseFloat(raw["g"+j+"age"])); if(!(amt>0)||!isFinite(at)||at<age||at>120) return;
+      var inf=parseFloat(raw["g"+j+"inf"]), c={}; c[at]=Math.round(amt);
+      rows.push({id:newId(),n:String(raw["g"+j+"n"]||("Goal "+j)).slice(0,40),g:guessGroup(raw["g"+j+"n"]),ex:isFinite(inf)?exOf(inf):0,runs:runsOf(c),src:"g"+j}); });
+    [1,2].forEach(function(j){
+      var amt=parseFloat(raw["r"+j+"a"]), from=Math.round(parseFloat(raw["r"+j+"from"])), to=Math.round(parseFloat(raw["r"+j+"to"]));
+      if(!(amt>0)||!isFinite(from)||!isFinite(to)) return; from=Math.max(from,age); if(to<from) return;
+      var c={}; for(var a=from;a<=to;a++) c[a]=Math.round(amt);
+      rows.push({id:newId(),n:String(raw["r"+j+"n"]||("Recurring cost "+j)).slice(0,40),g:guessGroup(raw["r"+j+"n"]),ex:raw["r"+j+"inf"]==="fixed"?exOf(0):0,runs:runsOf(c),src:"r"+j}); });
+    return rows;
+  }
+  /* goals/recurring typed in the calculator that the sheet does not contain yet */
+  function missingFromSheet(raw,s){
+    var have={}; (s.rows||[]).forEach(function(r){ if(r.src) have[r.src]=1; }); raw=raw||{}; var m=[];
+    [1,2,3,4].forEach(function(j){ if(parseFloat(raw["g"+j+"a"])>0&&!have["g"+j]) m.push("g"+j); });
+    [1,2].forEach(function(j){ if(parseFloat(raw["r"+j+"a"])>0&&!have["r"+j]) m.push("r"+j); });
+    return m;
   }
   var _id=0; function newId(){ return "r"+Date.now().toString(36)+(_id++); }
   function fill(c,from,to,amt){ for(var a=from;a<=to;a++){ if(amt>0) c[a]=amt; else delete c[a]; } }
@@ -74,8 +98,9 @@ var FSheet=(function(){
       for(var a=age;a<=end;a++){ var bands=BANDS.filter(function(b){return a>=b;}).length-b0; c[a]=rnd(prem*Math.pow(1+jump,bands)+med,100); }
       rows.push({id:newId(),n:"Health insurance & routine medical",g:"health",ex:(f.healthInfl==null?9:f.healthInfl)-(f.inflMean==null?6:f.inflMean),runs:runsOf(c)});
     }
+    if(f.raw) importRows(f.raw,{age:age,inflMean:f.inflMean}).forEach(function(r){ rows.push(r); });
     return {v:1,on:false,rows:rows};
   }
   return {KEY:KEY,GROUPS:GROUPS,load:load,save:save,cellsOf:cellsOf,runsOf:runsOf,expand:expand,baseMonthly:baseMonthly,summary:summary,
-          newId:newId,sanitize:sanitize,fill:fill,repeat:repeat,makeDefault:makeDefault,endAge:endAge,rnd:rnd};
+          newId:newId,sanitize:sanitize,importRows:importRows,missingFromSheet:missingFromSheet,fill:fill,repeat:repeat,makeDefault:makeDefault,endAge:endAge,rnd:rnd};
 })();

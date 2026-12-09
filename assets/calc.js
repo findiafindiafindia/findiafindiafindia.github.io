@@ -9,6 +9,7 @@ const DEFAULTS={
   lateAge:75,latePct:0,
   g1n:"",g1a:"",g1age:"",g1inf:"",g2n:"",g2a:"",g2age:"",g2inf:"",g3n:"",g3a:"",g3age:"",g3inf:"",g4n:"",g4a:"",g4age:"",g4inf:"",
   r1n:"",r1a:"",r1from:"",r1to:"",r1inf:"infl",r2n:"",r2a:"",r2from:"",r2to:"",r2inf:"fixed",
+  a1n:"",a1v:"",a1g:"",a1c:"",a1m:"all",a1age:"",a2n:"",a2v:"",a2g:"",a2c:"",a2m:"all",a2age:"",a3n:"",a3v:"",a3g:"",a3c:"",a3m:"all",a3age:"",
   i1n:"",i1a:"",i1from:"",i1grow:"infl",i2n:"",i2a:"",i2from:"",i2grow:"5",
   scss:0,scssRate:8.2,
   eqPre:70,eqRet:60,eqEnd:50,intlShare:0,goldPct:0,eqGainPct:30,band:5,
@@ -35,7 +36,7 @@ const PRESETS={
   opt:{inflMean:5.5,inflSD:1.5,eqMean:14,eqSD:18,debtMean:7.5,debtSD:1.5,intlMean:12,intlSD:17,goldMean:10,goldSD:15}
 };
 const RADIOS=["model","strategy"], CHECKS=["couple","taxSplit","indexTax","ltcgHike","medEvents","ltcOn","startMixOn","stressOn"];
-const STRS=new Set(["mode","outlook","taxMode","r1inf","r2inf","i1grow","i2grow","g1n","g2n","g3n","g4n","r1n","r2n","i1n","i2n","slabLimits","slabRates","premBands","npsExtraTax","wdOrder","w1n","w2n"]);
+const STRS=new Set(["mode","outlook","taxMode","r1inf","r2inf","a1n","a2n","a3n","a1m","a2m","a3m","i1grow","i2grow","g1n","g2n","g3n","g4n","r1n","r2n","i1n","i2n","slabLimits","slabRates","premBands","npsExtraTax","wdOrder","w1n","w2n"]);
 const STORE_KEY="findia_v6";
 
 /* ---------- form <-> values ---------- */
@@ -86,12 +87,17 @@ function toParams(v0){
   p.robustN=Math.min(10,Math.max(0,Math.round(p.robustN))); p.seed=Math.round(p.seed);
   p.sims=Math.min(20000,Math.max(100,Math.round(p.sims)));
   p.target=Math.min(99,Math.max(50,p.target));
+  /* non-liquid assets: sold only when investments cannot pay; tax on gain assumed 12.5% + 4% cess */
+  p.assets=[1,2,3].map(j=>{ const val=n(v["a"+j+"v"]); if(!(val>0)) return null;
+    const g=n(v["a"+j+"g"]), cost=n(v["a"+j+"c"]), at=n(v["a"+j+"age"]);
+    return {name:v["a"+j+"n"]||("Asset "+j),val,g:g==null?p.inflMean:g,cost:cost>=0&&cost!=null?Math.min(cost,val):val,tax:13,mode:["all","part","keep"].includes(v["a"+j+"m"])?v["a"+j+"m"]:"all",minAge:at==null?p.retAge:Math.round(at)}; }).filter(Boolean);
   /* optional year-by-year expense sheet (Detailed / Expert only): it feeds the monthly-expense box and the lump-sum costs */
   p.sheet=null;
   if(v.mode!=="simple"&&typeof FSheet!=="undefined"){
     const S=FSheet.load();
     if(S&&S.on&&S.rows.length){ const X=FSheet.expand(S);
-      if(X.rows.length){ p.sheet=X; const mm=FSheet.baseMonthly(S,p.age,p.retAge); if(mm>0) p.monthlyExp=mm; } }
+      if(X.rows.length){ p.sheet=X; const mm=FSheet.baseMonthly(S,p.age,p.retAge); if(mm>0) p.monthlyExp=mm;
+        p.goals=p.goals.filter(g=>g.amt<0); p.recur=[]; } }   // the sheet already holds goals and recurring costs
   }
   return p;
 }
@@ -115,12 +121,17 @@ function words(x){
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* ---------- expense sheet (built on expenses.html) feeds the monthly-expense box ---------- */
+function readRawBoxes(){ const o={}; ["g1a","g1age","g2a","g2age","g3a","g3age","g4a","g4age","r1a","r1from","r1to","r2a","r2from","r2to"].forEach(k=>{ const el=$(k); o[k]=el?el.value:""; }); return o; }
 function syncSheet(){
   const box=$("sheetBox"); if(!box||typeof FSheet==="undefined") return;
   const S=FSheet.load(), age=parseFloat($("age").value), ret=parseFloat($("retAge").value), st=$("sheetStat"), exp=$("monthlyExp");
   const back="expenses.html?back="+encodeURIComponent((location.pathname.split("/").pop())||"calculator-detailed.html");
   const live=S&&S.on&&S.rows.length&&$("mode").value!=="simple"&&isFinite(age)&&isFinite(ret);
   exp.classList.toggle("fromsheet",!!live);
+  const GB=["g1n","g1a","g1age","g1inf","g2n","g2a","g2age","g2inf","g3n","g3a","g3age","g3inf","g4n","g4a","g4age","g4inf","r1n","r1a","r1from","r1to","r1inf","r2n","r2a","r2from","r2to","r2inf"];
+  GB.forEach(id=>{ const el=$(id); if(el){ el.disabled=!!live; el.style.opacity=live?".45":""; } });
+  const gn=$("goalsSheetNote"); if(gn) gn.style.display=live?"block":"none";
+  const miss=live?FSheet.missingFromSheet(readRawBoxes(),S):[];
   const put=h=>{ if(st.dataset.h!==h){ st.innerHTML=h; st.dataset.h=h; } };   // don't rebuild identical HTML: it would swallow a click in progress
   if(live){
     const m=FSheet.summary(S,age,ret); exp.value=Math.round(m.monthly);
@@ -129,7 +140,7 @@ function syncSheet(){
     if(m.vac>0) bits.push(`vacations ${short(m.vac)} in total`);
     if(m.lumpCount>0) bits.push(`${m.lumpCount} big purchase${m.lumpCount>1?"s":""} (${short(m.lumpTotal)})`);
     if(m.health) bits.push("health insurance & medical");
-    put(`<span class="ok">✅ Filled from your expense sheet:</span> ${bits.join(" · ")}.<br><span class="small">Each category rises with its own inflation. Goals and recurring costs in box 4 are added on top — remove any you already put in the sheet${m.health?"; the premium and routine-medical boxes in box 4 are ignored":""}. The 'spending changes later in life' and 'survivor spends less' settings are replaced by the sheet. Type in the box above to use your own single number instead.</span><br>
+    put(`<span class="ok">✅ Filled from your expense sheet:</span> ${bits.join(" · ")}.<br>${miss.length?`<span class="warnline">⚠ ${miss.length} goal/recurring cost${miss.length>1?"s":""} typed in box 4 ${miss.length>1?"are":"is"} <b>not in your sheet yet</b> and would be ignored. <a href="${back}&import=1">Bring ${miss.length>1?"them":"it"} into the sheet</a>.</span><br>`:""}<span class="sm">Each category rises with its own inflation. Goals and recurring costs (box 4) are held in the sheet too, so those boxes are switched off${m.health?"; the premium and routine-medical boxes in box 4 are ignored":""}. The 'spending changes later in life' and 'survivor spends less' settings are replaced by the sheet. Type in the box above to use your own single number instead.</span><br>
       <a class="btn small" href="${back}">✏️ Edit sheet</a> <button type="button" class="btn small" data-act="off">Stop using sheet</button>`);
   } else if(S&&S.rows.length){
     put(`Your expense sheet is saved but <b>not in use</b> — the single number above is used. <button type="button" class="btn small green" data-act="on">Use my sheet</button> <a class="btn small" href="${back}">✏️ Edit sheet</a>`);
@@ -252,7 +263,9 @@ $("runBtn").addEventListener("click",async()=>{
     let stab=null;
     if(p.robustN>0){ stab=[]; for(let r=1;r<=p.robustN;r++){ st.textContent=`Stability check ${r} of ${p.robustN} (different random draw)…`; await tick();
       const p2={...p,seed:p.seed+1000*r}; stab.push(runAll(p2,genPaths(p2),null,false).success); } }
-    LAST={p,P,main,safeExp,needSip,earliest,extra,sipTable,mode:v.mode,stab,nS,raw:v};
+    let noSell=null;
+    if(p.assets.length){ st.textContent="Comparing with and without selling your assets…"; await tick(); noSell=runAll({...p,assets:p.assets.map(a=>({...a,mode:"keep"}))},P,null,false); }
+    LAST={p,P,main,safeExp,needSip,earliest,extra,sipTable,mode:v.mode,stab,nS,raw:v,noSell};
     render(LAST);
     st.textContent="Done in "+((performance.now()-t0)/1000).toFixed(1)+"s";
     $("results").scrollIntoView({behavior:"smooth",block:"start"});
@@ -266,6 +279,147 @@ const retLine=(idx)=>({id:"retLine",afterDatasetsDraw(c){
   if(idx<=0) return; const x=c.scales.x.getPixelForValue(idx), {top,bottom}=c.chartArea, g=c.ctx;
   g.save(); g.strokeStyle=cssVar("--muted"); g.setLineDash([5,4]); g.lineWidth=1.5; g.beginPath(); g.moveTo(x,top); g.lineTo(x,bottom); g.stroke();
   g.fillStyle=cssVar("--muted"); g.font="12px system-ui"; g.fillText("Retire",x+4,top+12); g.restore();}});
+
+/* ---------- plan summary (top of results) + heirs call-out + downloadable report ---------- */
+const HEIR_KEY="findia_heir";
+const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}}, lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+function parseMoney(s){
+  s=String(s==null?"":s).replace(/[₹,\s]/g,"").toLowerCase(); const m=s.match(/^(\d*\.?\d+)(k|l|lac|lakh|lakhs|cr|crore|crores)?$/); if(!m) return NaN;
+  let v=parseFloat(m[1]); const u=m[2]; if(u==="k") v*=1e3; else if(u&&u[0]==="l") v*=1e5; else if(u&&u.slice(0,2)==="cr") v*=1e7; return Math.round(v);
+}
+function heirThreshold(p){ const v=parseFloat(lsGet(HEIR_KEY)); if(isFinite(v)&&v>=0) return v; return p.legacy>0?p.legacy:10000000; }
+function heirChance(R,L){ const e=R.main.estate; let c=0; for(let i=0;i<e.length;i++) if(e[i]>=L-1) c++; return c/e.length; }
+function heirStats(R){ const e=Array.from(R.main.estate).sort((a,b)=>a-b); return {p10:pct(e,.1),p50:pct(e,.5),p90:pct(e,.9)}; }
+function assetInsights(R){
+  const {p,main,noSell}=R; if(!p.assets||!p.assets.length||!main.assetSale) return null;
+  const n=main.n, yr0=new Date().getFullYear(), lines=[];
+  p.assets.forEach((a,q)=>{
+    const ages=Array.from(main.assetSale[q]).filter(x=>x>=0).sort((x,y)=>x-y);
+    if(a.mode==="keep") lines.push(`<b>${a.name}</b> (${short(a.val)} today): kept for your heirs — never sold.`);
+    else if(!ages.length) lines.push(`<b>${a.name}</b> (${short(a.val)} today): in none of the simulated futures did you need to sell it.`);
+    else { const m=pct(ages,.5); lines.push(`<b>${a.name}</b> (${short(a.val)} today): you would need to sell it in <b>${Math.round(ages.length/n*100)}%</b> of futures — typically around <b>age ${m} (${yr0+m-p.age})</b>${ages.length>3?`, and by age ${pct(ages,.1)} in the less lucky ones`:""}.`); } });
+  return {lines, withSale:main.success, without:noSell?noSell.success:null};
+}
+function buildSummary(R){
+  const {p,main,safeExp,needSip,earliest,extra}=R, H=horizon(p), tgt=p.target/100, pre=p.retAge>p.age, succ=main.success, n=main.n;
+  const L=heirThreshold(p), pH=heirChance(R,L), hs=heirStats(R), ai=assetInsights(R);
+  const paras=[], steps=[];
+  paras.push(`You are ${p.age}, plan to retire at ${p.retAge} and spend about <b>${short(p.monthlyExp)} a month</b> in today's money${p.sheet?" (from your expense sheet)":""}. You have ${short(p.savings)} invested${pre&&p.sip>0?` and add ${short(p.sip)} a month`:""}.`);
+  paras.push(`In ${n.toLocaleString("en-IN")} simulated market futures your money lasts till age ${H.planEnd} in <b>${pc(succ,0)}</b> of them (your target is ${p.target}%), so you are <b>${succ>=tgt?"on track":succ>=0.75?"close, but short of your target":"short of your target"}</b>.`);
+  if(succ>=tgt){
+    steps.push(`Keep going${pre&&needSip!=null&&isFinite(needSip)&&needSip>0?`: invest at least <b>${short(needSip)} a month</b>`:""}. You could spend up to <b>${short(safeExp)} a month</b> and still meet your ${p.target}% target.`);
+    if(pre&&earliest!=null&&earliest<p.retAge) steps.push(`You could retire as early as <b>${earliest}</b>.`);
+  } else {
+    const opts=[]; if(pre&&needSip!=null&&isFinite(needSip)) opts.push(`raise your SIP to <b>${short(needSip)}</b> a month`);
+    if(pre&&earliest!=null) opts.push(`retire at <b>${earliest}</b>`); opts.push(`cut spending to <b>${short(safeExp)}</b> a month`);
+    if(isFinite(extra)&&extra>0) opts.push(`invest <b>${short(extra)}</b> more today`);
+    steps.push(`Close the gap with any one of: ${opts.join("; ")}.`);
+  }
+  if(ai&&ai.without!=null&&p.assets.some(a=>a.mode!=="keep")) steps.push(`Plan to sell your assets <b>only if needed</b>: success is ${pc(ai.without,0)} without selling and ${pc(ai.withSale,0)} when you sell them as needed.`);
+  steps.push(`Keep health insurance in place before 60 — premiums and medical costs rise faster than prices.`);
+  if(p.strategy==="static"||succ>=tgt) steps.push(`Hold 2–3 years of expenses in debt or FD so you never sell shares in a crash.`);
+  steps.push(`Re-run this plan every year, or after a job change, a big purchase or a health event.`);
+  return {paras,steps,L,pH,hs,ai};
+}
+const stripTags=h=>String(h).replace(/<br\s*\/?>/g,"\n").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&");
+const crStr=v=>short(v);
+function heirsHtml(R,S){
+  const {p}=R, L=S.L, lad=[[5e6],[1e7],[2e7],[5e7]];
+  const sentence=`<b>${pc(R.main.success,0)}</b> confidence your money lasts till age ${horizon(p).planEnd}, and a <b>${pc(S.pH,0)}</b> chance your heirs are left at least <b>${crStr(L)}</b> in today's money.`;
+  const rows=[[L,true],...lad.map(x=>[x[0],false]).filter(x=>x[0]!==L)].sort((a,b)=>a[0]-b[0]);
+  return {sentence,table:`<table class="ladder"><tbody>${rows.map(([v,on])=>`<tr class="${on?"on":""}"><td>Heirs get at least ${crStr(v)}</td><td>${pc(heirChance(R,v),0)}</td></tr>`).join("")}</tbody></table>`};
+}
+function renderSummary(R){
+  const el=$("summaryCard"); if(!el) return; const S=buildSummary(R), p=R.p, hh=heirsHtml(R,S);
+  const hasA=p.assets&&p.assets.length;
+  el.innerHTML=`<h2>📌 Your plan at a glance</h2>
+    <div class="heirbox">
+      <div class="stat"><b class="big">${pc(R.main.success,0)}</b><span>chance your money lasts till age ${horizon(p).planEnd} <br>(target ${p.target}%)</span></div>
+      <div class="stat"><b class="big" id="heirPct">${pc(S.pH,0)}</b><span>chance your heirs receive at least <b id="heirAmtTxt">${crStr(S.L)}</b> in today's money${hasA?" (incl. unsold assets)":""}</span></div>
+    </div>
+    <div class="heirin"><label for="heirAmt">Check a different amount for heirs:</label><input id="heirAmt" type="text" inputmode="text" value="${Math.round(S.L).toLocaleString("en-IN")}" aria-label="Amount for heirs in rupees"><span class="note" style="font-size:12px">e.g. 50L, 2cr</span></div>
+    <div id="heirLadder">${hh.table}</div>
+    <p class="note" style="margin:2px 0 8px">Heirs: typical (median) estate ${crStr(S.hs.p50)}; in the less lucky 10% of futures ${S.hs.p10>0?crStr(S.hs.p10)+" or less":"nothing left"}. Measured at age ${horizon(p).planEnd}, in today's money, before any inheritance-related costs.</p>
+    ${S.paras.map(x=>`<p>${x}</p>`).join("")}
+    ${S.ai?`<p><b>Your non-liquid assets</b></p><ul class="steps">${S.ai.lines.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}
+    <p><b>Next steps</b></p><ul class="steps">${S.steps.map(x=>`<li>${x}</li>`).join("")}</ul>
+    <div class="repbar"><span style="font-weight:700">Take it with you:</span>
+      <button class="btn small green" type="button" id="repPdf">📄 PDF (print / save)</button>
+      <button class="btn small" type="button" id="repDoc">📝 Word</button>
+      <button class="btn small" type="button" id="repTxt">📃 Text</button>
+      <button class="btn small" type="button" id="repXls">📊 Excel (year by year)</button></div>
+    <p class="note" style="margin-top:6px">PDF: choose “Save as PDF” in the print window. Everything stays on your device. Educational tool — not investment, tax or financial advice.</p>`;
+  el.style.display="block";
+  $("heirAmt").addEventListener("change",()=>{ const v=parseMoney($("heirAmt").value); if(!isFinite(v)){ $("heirAmt").value=Math.round(heirThreshold(p)).toLocaleString("en-IN"); return; }
+    lsSet(HEIR_KEY,String(v)); const S2=buildSummary(R), h2=heirsHtml(R,S2);
+    $("heirPct").textContent=pc(S2.pH,0); $("heirAmtTxt").textContent=crStr(S2.L); $("heirLadder").innerHTML=h2.table; $("heirAmt").value=Math.round(v).toLocaleString("en-IN"); });
+  $("repPdf").addEventListener("click",()=>printReport(R));
+  $("repDoc").addEventListener("click",()=>download("findia-retirement-report.doc","application/msword",reportHtml(R,true)));
+  $("repTxt").addEventListener("click",()=>download("findia-retirement-report.txt","text/plain",reportText(R)));
+  $("repXls").addEventListener("click",()=>$("csvBtn").click());
+}
+function download(name,type,body){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+body],{type:type+";charset=utf-8"})); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1500); }
+function printReport(R){
+  const f=document.createElement("iframe"); f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.appendChild(f);
+  const d=f.contentWindow.document; d.open(); d.write(reportHtml(R,false)); d.close();
+  setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} setTimeout(()=>f.remove(),4000); },400);
+}
+function reportKeyFigures(R){
+  const {p,main,safeExp,needSip,earliest}=R, pre=p.retAge>p.age, cars=Array.from(main.corpusAtRet).sort((a,b)=>a-b), taxes=Array.from(main.taxReal).sort((a,b)=>a-b);
+  const rows=[["Chance your money lasts till age "+horizon(p).planEnd,pc(main.success,0)+" (target "+p.target+"%)"],["Chance it lasts your whole lifetime (random lifespan)",pc(main.lifeSuccess,0)],
+    ["Highest monthly spend that still meets your target",short(safeExp)+" (today's money)"]];
+  if(pre&&needSip!=null&&isFinite(needSip)) rows.push(["Monthly SIP needed to meet your target",needSip===0?"No further SIP needed":short(needSip)]);
+  if(pre&&earliest!=null) rows.push(["Earliest retirement age that meets your target",String(earliest)]);
+  if(pre) rows.push(["Typical investments on the day you retire (today's money)",short(pct(cars,.5))]);
+  rows.push(["Typical lifetime tax paid (today's money)",short(pct(taxes,.5))]);
+  return rows;
+}
+function reportInputs(R){
+  const {p,raw,main}=R, rows=[["Your age / retirement age / plan until",`${p.age} / ${p.retAge} / ${p.lifeAge}`],["Monthly expense (today's money)",short(p.monthlyExp)+(p.sheet?" — from your expense sheet":"")],
+   ["Investments today",short(p.savings)],["Monthly SIP (rising "+p.sipStep+"% a year)",short(p.sip)]];
+  if(p.epfBal||p.epfMonthly||p.ppfBal||p.ppfYearly||p.npsBal||p.npsMonthly) rows.push(["EPF / PPF / NPS balances today",short(p.epfBal)+" / "+short(p.ppfBal)+" / "+short(p.npsBal)]);
+  if(p.couple) rows.push(["Spouse age / plan until",`${p.spAge} / ${p.spLife}`]);
+  if(p.goals.length) rows.push(["One-time goals",p.goals.map(g=>`${g.name} ${short(g.amt)} at ${g.age}`).join("; ")]);
+  if(p.recur.length) rows.push(["Recurring costs",p.recur.map(r=>`${r.name||"cost"} ${short(r.amt)}/yr ${r.from}–${r.to}`).join("; ")]);
+  if(p.assets.length) rows.push(["Non-liquid assets",p.assets.map(a=>`${a.name} ${short(a.val)} (+${a.g}%/yr, ${a.mode==="keep"?"kept for heirs":a.mode==="part"?"sold in parts if needed":"sold if needed"})`).join("; ")]);
+  rows.push(["Equity share (before / at / late retirement)",`${p.eqPre}% / ${p.eqRet}% / ${p.eqEnd}%`],["Withdrawal strategy",({static:"Fixed inflation-adjusted",bucket:"Bucket (debt buffer)",guardrails:"Guardrails"})[p.strategy]||p.strategy],
+   ["Assumed returns: equity / debt / inflation",`${p.eqMean}% / ${p.debtMean}% / ${p.inflMean}% a year`],["Tax","India new regime FY2026-27 applied to every sale"+(p.taxMode==="none"?" (tax switched off)":"")],["Simulations / seed",`${main.n.toLocaleString("en-IN")} / ${p.seed}`]);
+  return rows;
+}
+function reportText(R){
+  const S=buildSummary(R), hh=heirsHtml(R,S), line="-".repeat(60), out=[];
+  out.push("FINDIA — YOUR RETIREMENT PLAN REPORT","Date: "+new Date().toLocaleDateString("en-IN"),"findiafindiafindia.github.io","",line,"SUMMARY",line,stripTags(hh.sentence),"");
+  S.paras.forEach(x=>out.push(stripTags(x),"")); if(S.ai){ out.push("Non-liquid assets:"); S.ai.lines.forEach(x=>out.push(" - "+stripTags(x))); out.push(""); }
+  out.push("NEXT STEPS"); S.steps.forEach((x,i)=>out.push(` ${i+1}. ${stripTags(x)}`));
+  out.push("",line,"KEY NUMBERS",line); reportKeyFigures(R).forEach(r=>out.push(`${r[0]}: ${r[1]}`));
+  out.push("",line,"WHAT HEIRS MIGHT RECEIVE (today's money, at age "+horizon(R.p).planEnd+")",line);
+  out.push(`Typical (median): ${short(S.hs.p50)}; less lucky 10%: ${short(S.hs.p10)} or less`); [5e6,1e7,2e7,5e7].forEach(v=>out.push(`At least ${short(v)}: ${pc(heirChance(R,v),0)}`));
+  out.push("",line,"YOUR INPUTS AND ASSUMPTIONS",line); reportInputs(R).forEach(r=>out.push(`${r[0]}: ${r[1]}`));
+  out.push("","This is an educational estimate based on simulated futures, not investment, tax or financial advice. Markets, inflation, tax rules and health can differ from the assumptions.");
+  return out.join("\n");
+}
+function reportHtml(R,word){
+  const S=buildSummary(R), hh=heirsHtml(R,S), p=R.p, esc=x=>String(x).replace(/&(?!amp;)/g,"&amp;").replace(/</g,"&lt;");
+  const tbl=rows=>`<table class="kv">${rows.map(r=>`<tr><td>${r[0]}</td><td><b>${esc(r[1])}</b></td></tr>`).join("")}</table>`;
+  let yr="";
+  if(CF_ROWS.length>1){ const H=CF_ROWS[0], want=["Age","Year","Phase","Lifestyle","Insurance + medical","Goals & recurring","Assets sold (after tax)","Income","Tax paid","Investments (end)","Total in today's ₹"], idx=want.map(w=>H.indexOf(w)).filter(i=>i>=0);
+    const f=v=>typeof v==="number"?v.toLocaleString("en-IN"):(v===""?"":v);
+    yr=`<h2>Year-by-year (${esc($("pathSel").selectedOptions[0]?$("pathSel").selectedOptions[0].text:"typical path")})</h2><p class="n">Amounts in rupees of that year (not today's money) except the last column.</p><table class="yr"><thead><tr>${idx.map(i=>`<th>${esc(H[i])}</th>`).join("")}</tr></thead><tbody>${CF_ROWS.slice(1).map(r=>`<tr>${idx.map(i=>`<td>${esc(f(r[i]))}</td>`).join("")}</tr>`).join("")}</tbody></table>`; }
+  const css=`body{font:13px/1.5 Arial,Helvetica,sans-serif;color:#222;margin:24px}h1{font-size:22px;margin:0 0 2px;color:#1f6f50}h2{font-size:15px;margin:18px 0 6px;border-bottom:2px solid #1f6f50;padding-bottom:3px}p{margin:5px 0}.n{color:#666;font-size:11.5px}
+  table{border-collapse:collapse;width:100%}table.kv td{padding:3px 8px;border-bottom:1px solid #ddd;vertical-align:top}table.kv td:first-child{width:46%;color:#444}table.yr{font-size:10.5px}table.yr th{background:#1f6f50;color:#fff;padding:3px 5px;text-align:right}table.yr td{padding:2px 5px;text-align:right;border-bottom:1px solid #eee}
+  .big{font-size:17px}.box{border:1px solid #1f6f50;border-radius:6px;padding:8px 12px;background:#eef7f2;margin:8px 0}ul{margin:4px 0 4px 18px;padding:0}li{margin:3px 0}table.ladder td{padding:2px 14px 2px 0}@media print{body{margin:12mm}h2{break-after:avoid}tr{break-inside:avoid}}`;
+  const head=word?`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Findia retirement plan report</title><style>${css}</style></head>`:`<!doctype html><html><head><meta charset="utf-8"><title>Findia retirement plan report</title><style>${css}</style></head>`;
+  return head+`<body><h1>Your retirement plan report</h1><p class="n">Prepared ${new Date().toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"})} with the free Findia calculator — findiafindiafindia.github.io</p>
+  <div class="box big">${hh.sentence}</div>
+  <h2>Summary</h2>${S.paras.map(x=>`<p>${x}</p>`).join("")}
+  ${S.ai?`<p><b>Non-liquid assets</b></p><ul>${S.ai.lines.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}
+  <p><b>Next steps</b></p><ol>${S.steps.map(x=>`<li>${x}</li>`).join("")}</ol>
+  <h2>Key numbers</h2>${tbl(reportKeyFigures(R))}
+  <h2>What your heirs might receive</h2><p class="n">In today's money at age ${horizon(p).planEnd}: typical (median) ${short(S.hs.p50)}; in the less lucky 10% of futures ${short(S.hs.p10)} or less.</p>${hh.table}
+  <h2>Your inputs and assumptions</h2>${tbl(reportInputs(R))}
+  ${yr}
+  <p class="n" style="margin-top:16px">Educational estimate from ${R.main.n.toLocaleString("en-IN")} simulated futures — not investment, tax or financial advice. Markets, inflation, tax rules and health can differ from these assumptions. Review your plan every year.</p></body></html>`;
+}
 
 function render(R){
   const {p,P,main,safeExp,needSip,earliest,extra}=R;
@@ -310,6 +464,7 @@ function render(R){
       +(R.stab?` As a check we re-ran everything with ${R.stab.length} other random draws: results ranged <b>${pc(lo,0)}–${pc(hi,0)}</b>${hi-lo<=0.04?" — stable, so the answer doesn't hinge on luck of the draw":" — fairly wide; use more simulations (Expert mode) for a steadier number"}.`:"")
       +` “Safe spend”, “SIP needed” and “earliest retirement” are solved on the first ${(R.nS||n).toLocaleString("en-IN")} of these futures. Seed ${p.seed}.</p>`; }
   $("verdictText").innerHTML=html;
+  renderSummary(R);
 
   /* accuracy guidance */
   const acc=$("accuracy");
@@ -469,6 +624,7 @@ function renderCashFlow(){
     ["Insurance + medical",x=>(x.prem+x.routine)?short(x.prem+x.routine):"–",x=>Math.round(x.prem+x.routine)],
     (p.medEvents||p.ltcOn)&&["Big bills / care",x=>(x.event+x.ltc)?(x.event?"🏥 ":"")+(x.ltc?"🧑‍⚕️ ":"")+short(x.event+x.ltc):"–",x=>Math.round(x.event+x.ltc)],
     ["Goals & recurring",x=>(x.goal+x.recur)?short(x.goal+x.recur):"–",x=>Math.round(x.goal+x.recur)],
+    p.assets.length&&["Assets sold (after tax)",x=>x.asale?"🏠 "+short(x.asale):"–",x=>Math.round(x.asale||0)],
     ...[["edu","e","Education (sheet)"],["vac","v","Vacations (sheet)"],["lump","o","Big purchases (sheet)"]].map(([g,k,nm])=>p.sheet&&p.sheet.rows.some(r=>r.grp===g)&&[nm,x=>x.sx[k]?short(x.sx[k]):"–",x=>Math.round(x.sx[k])]),
     ["Income",x=>(x.inc+x.ann+x.scssInt)?short(x.inc+x.ann+x.scssInt):"–",x=>Math.round(x.inc+x.ann+x.scssInt)],
     ["Net flow",x=>short(x.need),x=>Math.round(x.need)],
@@ -476,6 +632,7 @@ function renderCashFlow(){
     ["Investments (end)",x=>x.fail?"Ran out":short(x.V[0]+x.V[1]+x.V[2]+x.V[3]),x=>x.fail?"RAN OUT":Math.round(x.V[0]+x.V[1]+x.V[2]+x.V[3])],
     useAcct&&["EPF/PPF/NPS",x=>x.accts?short(x.accts):"–",x=>Math.round(x.accts)],
     useScss&&["SCSS",x=>x.S?short(x.S):"–",x=>Math.round(x.S)],
+    p.assets.length&&["Unsold assets (today's ₹)",x=>x.ast?short(x.ast/x.cum):"–",x=>Math.round((x.ast||0)/x.cum)],
     ["Total in today's ₹",x=>x.fail?"":short((x.V[0]+x.V[1]+x.V[2]+x.V[3]+x.S+x.accts)/x.cum),x=>x.fail?"":Math.round((x.V[0]+x.V[1]+x.V[2]+x.V[3]+x.S+x.accts)/x.cum)],
     ["Withdrawal rate",x=>x.isRet?pc(x.wr,2):"–",x=>x.isRet?(x.wr*100).toFixed(2):""],
     ["Equity %",x=>{const t=x.V[0]+x.V[1]+x.V[2]+x.V[3];return x.fail||!t?"":pc((x.V[0]+x.V[1])/t,0);},x=>{const t=x.V[0]+x.V[1]+x.V[2]+x.V[3];return x.fail||!t?"":((x.V[0]+x.V[1])/t*100).toFixed(1);}],
