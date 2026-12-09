@@ -261,3 +261,10 @@ table.plain th{color:var(--muted);font-weight:600;font-size:12.5px;text-transfor
 .ptable td,.ptable th,table.plain td,table.plain th{white-space:normal}
 .ptable td.v{white-space:nowrap}
 @media(max-width:700px){.ptable td.v{white-space:normal}}
+
+/* expense sheet link inside the calculators */
+.sheetbox{border:1px dashed var(--brand);background:var(--brand-soft);border-radius:10px;padding:10px 12px;margin:-2px 0 12px;font-size:13px}
+.sheetbox .btn.small{display:inline-block;margin:6px 6px 0 0;text-decoration:none}
+.sheetbox .small{font-size:12px;color:var(--muted)}
+.sheetbox .ok{color:var(--good);font-weight:700}
+input.fromsheet{background:var(--brand-soft)!important;border-color:var(--brand)!important}

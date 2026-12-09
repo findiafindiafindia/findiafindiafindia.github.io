@@ -126,6 +126,10 @@ const CAT=['eq','lt','lt','slab'];
 function simulate(p,P,s,ov,out,rec){
   const H=horizon(p), Y=P.Y, b=s*Y, o=ov||{};
   const monthly=o.expense!=null?o.expense:p.monthlyExp;
+  /* Optional year-by-year expense sheet (p.sheet.rows: {grp,ex,amt[age]}). amt is the yearly amount in today's money;
+     ex = extra inflation on top of the simulated general inflation. When absent, everything below behaves exactly as before. */
+  const SH=(p.sheet&&p.sheet.rows&&p.sheet.rows.length)?p.sheet:null, shHealth=!!(SH&&SH.hasHealth);
+  const shScale=(SH&&o.expense!=null&&p.monthlyExp>0)?o.expense/p.monthlyExp:1;   // 'safe spend' solver scales the living rows
   const sip=o.sip!=null?o.sip:p.sip;
   const retAge=o.retAge!=null?o.retAge:p.retAge;
   const extra=o.extra||0;
@@ -191,8 +195,12 @@ function simulate(p,P,s,ov,out,rec){
     if(isRet&&i===npsIdx&&npsIdx>retIdx&&nps>0){ const t=npsExit(R); investW(t,weights(p,eqTargetAt(i))); transfer+=t; }   // NPS unlocks later than retirement
 
     // ---- spending
-    const lifeBase=monthly*12*cum*Math.pow(1+lifeInfl,i);                 // before planned later-life / survivor changes
-    const lifePlan=isRet?lifeBase*lateF(age)*survF(age):0;
+    let shL=0, shH=0, shE=0, shV=0, shO=0;
+    if(SH) for(const r of SH.rows){ const a=r.amt[age]; if(a){ const v=a*cum*Math.pow(1+r.ex/100,i);
+      if(r.grp==='living') shL+=v; else if(r.grp==='health') shH+=v; else if(r.grp==='edu') shE+=v; else if(r.grp==='vac') shV+=v; else shO+=v; } }
+    const shX=shE+shV+shO, sx={e:shE,v:shV,o:shO};
+    const lifeBase=SH?shL*shScale:monthly*12*cum*Math.pow(1+lifeInfl,i);   // before planned later-life / survivor changes
+    const lifePlan=isRet?(SH?lifeBase:lifeBase*lateF(age)*survF(age)):0;     // with a sheet, the user already sets spending year by year
     if(guard&&isRet&&i>retIdx&&WR0!=null){
       const T=tot();
       if(T>0){const wr=lifeBase*F/T;           // compare like with like: planned drops are not a market signal
@@ -203,8 +211,8 @@ function simulate(p,P,s,ov,out,rec){
     // ---- healthcare: premium with age-band jumps, routine costs, random big bills, long-term care
     const mi=Math.pow(1+p.healthInfl/100,i), alive=(H.firstDeath!=null&&age>H.firstDeath)?1:persons;
     const bands=bandsArr.filter(a=>age>=a).length-bandsArr.filter(a=>p.age>=a).length;   // jumps still to come
-    const prem=isRet?p.premium*mi*Math.pow(1+p.premJump/100,bands)*survF(age):0;
-    const routine=isRet?p.health*mi*survF(age):0;
+    const prem=isRet?(shHealth?shH:p.premium*mi*Math.pow(1+p.premJump/100,bands)*survF(age)):0;
+    const routine=isRet&&!shHealth?p.health*mi*survF(age):0;
     let event=0;
     if(p.medEvents){ const pe=(age>=80?p.ev80:age>=70?p.ev70:age>=60?p.ev60:0)/100;
       if(pe>0&&P.medU[b+i]<1-Math.pow(1-pe,alive)) event=p.evCost*mi; }
@@ -227,12 +235,12 @@ function simulate(p,P,s,ov,out,rec){
       const e=p.epfMonthly*12*(egr==null?sx:Math.pow(1+egr/100,i)), pp=Math.min(ppfCap,p.ppfYearly), nn=p.npsMonthly*12*(ngr==null?sx:Math.pow(1+ngr/100,i));
       epf+=e; ppf+=pp; nps+=nn; acct=e+pp+nn;
     }
-    const need=life+health+goal+recur-inc-ann-scssInt-contrib;
+    const need=life+health+goal+recur+shX-inc-ann-scssInt-contrib;
     const needRec=Math.max(0,life+prem+routine+recur-inc-ann-scssInt);   // recurring need only: sizes the bucket
 
     if(isRet&&i===retIdx){
       const T0=tot();
-      need0=(life+prem+routine+goal+recur-inc-ann-scssInt)/cum;
+      need0=(life+prem+routine+goal+recur+shX-inc-ann-scssInt)/cum;
       corpusAtRet=(T0+S)/cum;
       WR0=T0>0?lifeBase/T0:Infinity;
       wrRet=T0>0?Math.max(0,need)/T0:Infinity;
@@ -251,7 +259,7 @@ function simulate(p,P,s,ov,out,rec){
       if(need>tot()+0.5){
         depl=i;
         if(rec) rows.push({i,age,isRet,fail:true,infl:i>0?inflAt(i):0,re:P.eq[b+i],ri:P.intl[b+i],rg:P.gold[b+i],rd:P.debt[b+i],
-          contrib,acct,life,health,prem,routine,event,ltc,goal,recur,inc,ann,scssInt,need,sold,tax:0,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
+          contrib,acct,life,health,prem,routine,event,ltc,goal,recur,sx,inc,ann,scssInt,need,sold,tax:0,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
         break;
       }
       const before=V.slice();
@@ -282,7 +290,7 @@ function simulate(p,P,s,ov,out,rec){
         for(let j=0;j<4;j++){V[j]=0;B[j]=0;}
         depl=i; taxReal+=T/cum;
         if(rec) rows.push({i,age,isRet,fail:true,infl:i>0?inflAt(i):0,re:P.eq[b+i],ri:P.intl[b+i],rg:P.gold[b+i],rd:P.debt[b+i],
-          contrib,acct,life,health,prem,routine,event,ltc,goal,recur,inc,ann,scssInt,need,sold,tax:T,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
+          contrib,acct,life,health,prem,routine,event,ltc,goal,recur,sx,inc,ann,scssInt,need,sold,tax:T,V:[0,0,0,0],S:0,accts:0,cum,F,wr:Infinity});
         break;
       } else sellDebtFirst(T,carry);
     }
@@ -291,7 +299,7 @@ function simulate(p,P,s,ov,out,rec){
     const accts=epf+ppf+nps, total=tot()+S+accts, real=total/cum;
     if(i===H.planIdx) realAtPlan=real;
     if(out){out.wealth[b+i]=real; out.spend[b+i]=isRet?F:NaN;}
-    if(rec) rows.push({i,age,isRet,fail:false,infl:i>0?inflAt(i):0,re,ri,rg,rd,contrib,acct,life,health,prem,routine,event,ltc,goal,recur,inc,ann,scssInt,need,sold,
+    if(rec) rows.push({i,age,isRet,fail:false,infl:i>0?inflAt(i):0,re,ri,rg,rd,contrib,acct,life,health,prem,routine,event,ltc,goal,recur,sx,inc,ann,scssInt,need,sold,
       tax:T,V:V.slice(),S,accts,cum,F,wr:Tst>0?Math.max(0,need)/Tst:0});
   }
   if(out&&depl>=0) for(let i=depl;i<Y;i++){out.wealth[b+i]=0; out.spend[b+i]=0;}

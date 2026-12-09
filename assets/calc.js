@@ -86,6 +86,13 @@ function toParams(v0){
   p.robustN=Math.min(10,Math.max(0,Math.round(p.robustN))); p.seed=Math.round(p.seed);
   p.sims=Math.min(20000,Math.max(100,Math.round(p.sims)));
   p.target=Math.min(99,Math.max(50,p.target));
+  /* optional year-by-year expense sheet (Detailed / Expert only): it feeds the monthly-expense box and the lump-sum costs */
+  p.sheet=null;
+  if(v.mode!=="simple"&&typeof FSheet!=="undefined"){
+    const S=FSheet.load();
+    if(S&&S.on&&S.rows.length){ const X=FSheet.expand(S);
+      if(X.rows.length){ p.sheet=X; const mm=FSheet.baseMonthly(S,p.age,p.retAge); if(mm>0) p.monthlyExp=mm; } }
+  }
   return p;
 }
 
@@ -107,10 +114,44 @@ function words(x){
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
+/* ---------- expense sheet (built on expenses.html) feeds the monthly-expense box ---------- */
+function syncSheet(){
+  const box=$("sheetBox"); if(!box||typeof FSheet==="undefined") return;
+  const S=FSheet.load(), age=parseFloat($("age").value), ret=parseFloat($("retAge").value), st=$("sheetStat"), exp=$("monthlyExp");
+  const back="expenses.html?back="+encodeURIComponent((location.pathname.split("/").pop())||"calculator-detailed.html");
+  const live=S&&S.on&&S.rows.length&&$("mode").value!=="simple"&&isFinite(age)&&isFinite(ret);
+  exp.classList.toggle("fromsheet",!!live);
+  const put=h=>{ if(st.dataset.h!==h){ st.innerHTML=h; st.dataset.h=h; } };   // don't rebuild identical HTML: it would swallow a click in progress
+  if(live){
+    const m=FSheet.summary(S,age,ret); exp.value=Math.round(m.monthly);
+    const bits=[`living <b>${short(m.monthly)}/month</b> in your first retirement year (today's money)`];
+    if(m.edu>0) bits.push(`education ${short(m.edu)} in total`);
+    if(m.vac>0) bits.push(`vacations ${short(m.vac)} in total`);
+    if(m.lumpCount>0) bits.push(`${m.lumpCount} big purchase${m.lumpCount>1?"s":""} (${short(m.lumpTotal)})`);
+    if(m.health) bits.push("health insurance & medical");
+    put(`<span class="ok">✅ Filled from your expense sheet:</span> ${bits.join(" · ")}.<br><span class="small">Each category rises with its own inflation. Goals and recurring costs in box 4 are added on top — remove any you already put in the sheet${m.health?"; the premium and routine-medical boxes in box 4 are ignored":""}. The 'spending changes later in life' and 'survivor spends less' settings are replaced by the sheet. Type in the box above to use your own single number instead.</span><br>
+      <a class="btn small" href="${back}">✏️ Edit sheet</a> <button type="button" class="btn small" data-act="off">Stop using sheet</button>`);
+  } else if(S&&S.rows.length){
+    put(`Your expense sheet is saved but <b>not in use</b> — the single number above is used. <button type="button" class="btn small green" data-act="on">Use my sheet</button> <a class="btn small" href="${back}">✏️ Edit sheet</a>`);
+  } else {
+    put(`Optional: split your spending into categories, give each its own inflation, and add costs that come back every few years — a new car, appliances, vacations. <a class="btn small green" href="${back}">🧮 Build expenses year by year</a>`);
+  }
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest("#sheetBox [data-act]"), a=e.target.closest&&e.target.closest("#sheetBox a");
+  if(a&&!b) saveState();
+  if(!b||typeof FSheet==="undefined") return;
+  const S=FSheet.load(); if(!S) return; S.on=b.dataset.act==="on"; FSheet.save(S); syncSheet(); saveState();
+});
+/* typing in the monthly-expense box means "use my own number": the sheet is switched off */
+(function(){ const el=$("monthlyExp"); if(el) el.addEventListener("input",e=>{
+  if(!e.isTrusted||typeof FSheet==="undefined") return; const S=FSheet.load(); if(S&&S.on){ S.on=false; FSheet.save(S); } }); })();
+
 /* ---------- live UI sync ---------- */
 function syncAll(){
   const mode=$("mode").value||"simple";
   document.body.dataset.mode=mode;
+  syncSheet();
   $("mixBox").classList.toggle("show",$("startMixOn").checked);
   $("stressBox").classList.toggle("show",$("stressOn").checked);
   document.querySelectorAll(".words").forEach(w=>{
@@ -139,14 +180,16 @@ document.querySelectorAll(".modebar a, a[data-keep]").forEach(a=>a.addEventListe
 addEventListener("themechange",()=>{ if(LAST) render(LAST); });
 document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click",()=>setForm(PRESETS[b.dataset.preset])));
 $("reseed").addEventListener("click",()=>{$("seed").value=Math.floor(Math.random()*1e6);});
-$("resetBtn").addEventListener("click",()=>{const m=$("mode").value;setForm({...DEFAULTS,mode:m});try{localStorage.removeItem(STORE_KEY);}catch(e){} history.replaceState(null,"",location.pathname);});
+$("resetBtn").addEventListener("click",()=>{const m=$("mode").value; if(typeof FSheet!=="undefined"){const S=FSheet.load(); if(S){S.on=false;FSheet.save(S);}}setForm({...DEFAULTS,mode:m});try{localStorage.removeItem(STORE_KEY);}catch(e){} history.replaceState(null,"",location.pathname);});
 $("themeBtn").addEventListener("click",()=>{
   const r=document.documentElement, dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
   r.dataset.theme=dark?"light":"dark"; try{localStorage.setItem("findia_theme",r.dataset.theme);}catch(e){}
   if(LAST) render(LAST);
 });
 $("shareBtn").addEventListener("click",async()=>{
-  const url=location.origin+location.pathname+"#"+btoa(unescape(encodeURIComponent(JSON.stringify(getForm()))));
+  const payload=getForm();
+  if(typeof FSheet!=="undefined"){ const S=FSheet.load(); if(S&&S.on&&S.rows.length) payload._sheet=S; }
+  const url=location.origin+location.pathname+"#"+btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
   history.replaceState(null,"",url);
   try{await navigator.clipboard.writeText(url);$("status").textContent="Share link copied!";}catch(e){$("status").textContent="Link is in your address bar — copy it from there.";}
 });
@@ -426,6 +469,7 @@ function renderCashFlow(){
     ["Insurance + medical",x=>(x.prem+x.routine)?short(x.prem+x.routine):"–",x=>Math.round(x.prem+x.routine)],
     (p.medEvents||p.ltcOn)&&["Big bills / care",x=>(x.event+x.ltc)?(x.event?"🏥 ":"")+(x.ltc?"🧑‍⚕️ ":"")+short(x.event+x.ltc):"–",x=>Math.round(x.event+x.ltc)],
     ["Goals & recurring",x=>(x.goal+x.recur)?short(x.goal+x.recur):"–",x=>Math.round(x.goal+x.recur)],
+    ...[["edu","e","Education (sheet)"],["vac","v","Vacations (sheet)"],["lump","o","Big purchases (sheet)"]].map(([g,k,nm])=>p.sheet&&p.sheet.rows.some(r=>r.grp===g)&&[nm,x=>x.sx[k]?short(x.sx[k]):"–",x=>Math.round(x.sx[k])]),
     ["Income",x=>(x.inc+x.ann+x.scssInt)?short(x.inc+x.ann+x.scssInt):"–",x=>Math.round(x.inc+x.ann+x.scssInt)],
     ["Net flow",x=>short(x.need),x=>Math.round(x.need)],
     ["Tax paid",x=>x.fail?"–":short(x.tax),x=>x.fail?"":Math.round(x.tax)],
@@ -502,6 +546,7 @@ function parseCsv(text){
 const ENUMS={mode:["simple","detail","expert"],npsExtraTax:["slab","exempt"],wdOrder:["prop","debt"],outlook:["below","avg","above"],taxMode:["india","flat","none"],model:["mc","mct","hist"],strategy:["static","bucket","guardrails"],
   r1inf:["infl","fixed"],r2inf:["infl","fixed"],i1grow:["infl","0","3","5"],i2grow:["infl","0","3","5"]};
 function loadPlan(text){
+  if(typeof FSheet!=="undefined"){ const old=FSheet.load(); if(old&&old.on){ old.on=false; FSheet.save(old); } }   // a saved plan file holds its own monthly number
   const rows=parseCsv(text), got={}, problems=[]; let ver=null;
   for(const r of rows){ const k=(r[0]||"").trim(); if(!k) continue;
     if(k==="findia_csv_version"){ver=r[1]; if(parseFloat(ver)>CSV_VERSION) throw new Error("This file was saved by a newer version of the calculator. Please use the latest page."); continue;}
@@ -535,7 +580,10 @@ $("loadFile").addEventListener("change",async e=>{
   try{const t=localStorage.getItem("findia_theme"); if(t) document.documentElement.dataset.theme=t;}catch(e){}
   let v={...DEFAULTS};
   try{
-    if(location.hash.length>1) v={...v,...JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1)))))};
+    if(location.hash.length>1){ const h=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1)))));
+      if(h._sheet&&typeof FSheet!=="undefined"){ const cl=FSheet.sanitize(h._sheet); if(cl) FSheet.save(cl); }
+      if(!h._sheet&&typeof FSheet!=="undefined"){ const old=FSheet.load(); if(old&&old.on){ old.on=false; FSheet.save(old); } }   // a shared plan or story link has no sheet: use its own monthly number
+      delete h._sheet; v={...v,...h}; }
     else {const s=localStorage.getItem(STORE_KEY); if(s) v={...v,...JSON.parse(s)};}
   }catch(e){}
   $("mode").value=document.body.dataset.mode||"simple";
