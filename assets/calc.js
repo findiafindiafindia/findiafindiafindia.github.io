@@ -45,7 +45,8 @@ function setForm(v){
     if(k==="mode") continue;                      // the page itself decides the mode (Simple / Detailed / Expert)
     if(RADIOS.includes(k)){const r=document.querySelector(`input[name="${k}"][value="${val}"]`); if(r) r.checked=true; continue;}
     const el=$(k); if(!el) continue;
-    if(CHECKS.includes(k)) el.checked=!!val; else el.value=val;
+    if(CHECKS.includes(k)) el.checked=!!val;
+    else { el.value=val; if(el.tagName==="SELECT"&&val!==""&&el.value!==String(val)){ const o=document.createElement("option"); o.value=String(val); o.textContent=String(val)+(k==="target"?"%":""); el.appendChild(o); el.value=String(val); } }
   }
   syncAll();
 }
@@ -219,6 +220,12 @@ function validate(p){
   for(const [k,lo,hi,nm] of [["savings",0,1e12,"Investments"],["sip",0,1e8,"SIP"],["epfBal",0,1e12,"EPF balance"],["ppfBal",0,1e12,"PPF balance"],["npsBal",0,1e12,"NPS balance"],["epfMonthly",0,1e7,"EPF monthly"],["npsMonthly",0,1e7,"NPS monthly"],["ppfYearly",0,1e8,"PPF yearly"],["scss",0,1e10,"SCSS"],["legacy",0,1e12,"Legacy"],["sipStep",-20,50,"SIP step-up"],["npsEq",0,100,"NPS equity %"],["npsLump",0,100,"NPS lump sum %"],["inflMean",-5,40,"Inflation"],["inflSD",0,20,"Inflation volatility"],["eqSD",0,80,"Equity volatility"],["debtSD",0,30,"Debt volatility"],["intlSD",0,80,"International volatility"],["goldSD",0,80,"Gold volatility"],["eqMean",-20,50,"Equity return"],["debtMean",-5,30,"Debt return"],["eqGainPct",0,99,"Unrealised gain %"]])
     if(bad(k,lo,hi)) return `${nm}: value looks wrong (allowed ${lo} to ${hi}). Nothing has been changed silently — please correct it.`;
   if(p.eqEnd+p.goldPct>100) return "Equity at plan end + gold can't be more than 100%.";
+  for(const j of [1,2,3,4]) if(RAW["g"+j+"a"]!==""&&parseFloat(RAW["g"+j+"a"])<0) return `Goal ${j}: the amount can't be negative. (Windfalls such as an inheritance go in the Expert page's “Windfalls” box.)`;
+  for(const j of [1,2]) if(RAW["r"+j+"a"]!==""&&parseFloat(RAW["r"+j+"a"])<0) return `Recurring cost ${j}: the amount can't be negative.`;
+  for(const j of [1,2,3]){ const v=parseFloat(RAW["a"+j+"v"]), g=parseFloat(RAW["a"+j+"g"]), c=parseFloat(RAW["a"+j+"c"]);
+    if(RAW["a"+j+"v"]!==""&&!(v>=0)) return `Asset ${j}: “Worth today” can't be negative.`;
+    if(RAW["a"+j+"c"]!==""&&!(c>=0)) return `Asset ${j}: “Price you paid” can't be negative — enter the rupees you paid, not a year.`;
+    if(RAW["a"+j+"g"]!==""&&!(g>=-20&&g<=30)) return `Asset ${j}: “Rises by” should be between −20 and 30 percent a year (a negative number means the asset loses value).`; }
   if(p.age<18||p.age>95) return "Your age should be between 18 and 95.";
   if(RAW.mode==="expert"){
     if(!p.slabLim||!p.slabRt) return "Tax slabs: enter numbers separated by commas.";
@@ -283,6 +290,27 @@ const retLine=(idx)=>({id:"retLine",afterDatasetsDraw(c){
 /* ---------- plan summary (top of results) + heirs call-out + downloadable report ---------- */
 const HEIR_KEY="findia_heir";
 const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}}, lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+
+function saveBaseline(R){
+  const {p,P,main}=R, n=Math.min(300,main.n), Hz=horizon(p), len=Math.min(Hz.planIdx+1,60);
+  const by=Array.from({length:len+1},()=>[]);
+  const start=(p.savings||0)+(p.epfBal||0)+(p.ppfBal||0)+(p.npsBal||0);
+  const order=LAST&&LAST.order?LAST.order:null, step=Math.max(1,Math.floor(main.n/n));
+  for(let s=0;s<main.n&&by[0].length<n;s+=step){
+    const r=simulate(p,P,s,null,null,true); by[0].push(start);
+    for(let k=1;k<=len;k++){ const x=r.rows[k-1]; by[k].push(x?(x.V[0]+x.V[1]+x.V[2]+x.V[3]+x.S+x.accts):0); }
+  }
+  const q=(a,f)=>{const b=a.slice().sort((x,y)=>x-y);return Math.round(b[Math.min(b.length-1,Math.floor(f*(b.length-1)))]);};
+  const d=new Date(), iso=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const base={date:iso,age:p.age,retAge:p.retAge,lifeAge:p.lifeAge,monthlyExp:Math.round(p.monthlyExp||0),sip:Math.round(p.sip||0),start:Math.round(start),
+    success:Math.round(main.success*1000)/10,mode:RAW.mode||document.body.dataset.mode,
+    p10:by.map(a=>q(a,0.1)),p50:by.map(a=>q(a,0.5)),p90:by.map(a=>q(a,0.9))};
+  let old={v:1,baseline:null,checkins:[]}; try{ const o=JSON.parse(lsGet("findia_myplan_v1")); if(o&&o.v===1) old=o; }catch(e){}
+  old.baseline=base; lsSet("findia_myplan_v1",JSON.stringify(old));
+  const m=$("repPlanMsg"); m.style.display="block";
+  m.innerHTML='✅ Saved as your plan in this browser. <a href="my-plan.html">Open My plan →</a> to add check-ins and download a plan file.';
+}
+const EQDEBT_NOTE="“Equity” here means a blended mix of pure equity, hybrid and multi-asset type investments; “debt” means a mix of fixed-return options such as FDs, government bonds and similar. We never name or recommend funds or products. To understand how such returns can be targeted, please speak to a SEBI-registered investment adviser.";
 function parseMoney(s){
   s=String(s==null?"":s).replace(/[₹,\s]/g,"").toLowerCase(); const m=s.match(/^(\d*\.?\d+)(k|l|lac|lakh|lakhs|cr|crore|crores)?$/); if(!m) return NaN;
   let v=parseFloat(m[1]); const u=m[2]; if(u==="k") v*=1e3; else if(u&&u[0]==="l") v*=1e5; else if(u&&u.slice(0,2)==="cr") v*=1e7; return Math.round(v);
@@ -347,7 +375,9 @@ function renderSummary(R){
       <button class="btn small green" type="button" id="repPdf">📄 PDF (print / save)</button>
       <button class="btn small" type="button" id="repDoc">📝 Word</button>
       <button class="btn small" type="button" id="repTxt">📃 Text</button>
-      <button class="btn small" type="button" id="repXls">📊 Excel (year by year)</button></div>
+      <button class="btn small" type="button" id="repXls">📊 Excel (year by year)</button>
+      <button class="btn small green" type="button" id="repPlan">📌 Save as my plan</button></div>
+    <p class="note" id="repPlanMsg" style="margin:6px 0 0;display:none"></p>
     <p class="note" style="margin-top:6px">PDF: choose “Save as PDF” in the print window. Everything stays on your device. Educational tool — not investment, tax or financial advice.</p>`;
   el.style.display="block";
   $("heirAmt").addEventListener("change",()=>{ const v=parseMoney($("heirAmt").value); if(!isFinite(v)){ $("heirAmt").value=Math.round(heirThreshold(p)).toLocaleString("en-IN"); return; }
@@ -357,6 +387,7 @@ function renderSummary(R){
   $("repDoc").addEventListener("click",()=>download("findia-retirement-report.doc","application/msword",reportHtml(R,true)));
   $("repTxt").addEventListener("click",()=>download("findia-retirement-report.txt","text/plain",reportText(R)));
   $("repXls").addEventListener("click",()=>$("csvBtn").click());
+  $("repPlan").addEventListener("click",()=>saveBaseline(R));
 }
 function download(name,type,body){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+body],{type:type+";charset=utf-8"})); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1500); }
 function printReport(R){
@@ -395,6 +426,7 @@ function reportText(R){
   out.push("",line,"WHAT HEIRS MIGHT RECEIVE (today's money, at age "+horizon(R.p).planEnd+")",line);
   out.push(`Typical (median): ${short(S.hs.p50)}; less lucky 10%: ${short(S.hs.p10)} or less`); [5e6,1e7,2e7,5e7].forEach(v=>out.push(`At least ${short(v)}: ${pc(heirChance(R,v),0)}`));
   out.push("",line,"YOUR INPUTS AND ASSUMPTIONS",line); reportInputs(R).forEach(r=>out.push(`${r[0]}: ${r[1]}`));
+  out.push("","Equity and debt: "+EQDEBT_NOTE);
   out.push("","This is an educational estimate based on simulated futures, not investment, tax or financial advice. Markets, inflation, tax rules and health can differ from the assumptions.");
   return out.join("\n");
 }
@@ -418,6 +450,7 @@ function reportHtml(R,word){
   <h2>What your heirs might receive</h2><p class="n">In today's money at age ${horizon(p).planEnd}: typical (median) ${short(S.hs.p50)}; in the less lucky 10% of futures ${short(S.hs.p10)} or less.</p>${hh.table}
   <h2>Your inputs and assumptions</h2>${tbl(reportInputs(R))}
   ${yr}
+  <p class="n" style="margin-top:12px"><b>Equity and debt:</b> ${EQDEBT_NOTE}</p>
   <p class="n" style="margin-top:16px">Educational estimate from ${R.main.n.toLocaleString("en-IN")} simulated futures — not investment, tax or financial advice. Markets, inflation, tax rules and health can differ from these assumptions. Review your plan every year.</p></body></html>`;
 }
 
