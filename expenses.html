@@ -21,6 +21,7 @@
   <a class="brand" href="index.html">Findia</a>
   <a class="nl" href="index.html">Home</a><a class="nl" href="how-it-works.html">How it works</a>
   <span class="grp"><small>Calculator</small><a class="nl" href="calculator-simple.html">Simple</a><a class="nl" href="calculator-detailed.html" aria-current="page">Detailed</a><a class="nl" href="calculator-expert.html">Expert</a></span>
+  <a class="nl" href="my-plan.html">My plan</a><a class="nl" href="training.html">Training</a>
   <span class="grp"><a class="nl" href="whatsapp.html">WhatsApp tool</a><a class="nl" href="videos.html">YouTube</a></span>
   <span class="sp"></span>
   <button class="nt" id="navTheme" type="button" aria-label="Switch light or dark theme" title="Light / dark">◐</button>
@@ -30,6 +31,7 @@
   <section class="hero"><h1>🧮 Expense builder</h1>
   <p>Plan your spending <b>year by year</b> instead of one number growing at one rate. Each category has its own inflation, costs can stop (pets, school fees) or come back every few years (a new car, appliances). The Detailed and Expert calculators then use it.</p></section>
 
+  <div class="privacy" role="note"><span class="lk" aria-hidden="true">🔒</span><div><b>No login. No phone number. Nothing leaves your browser.</b><br>Your numbers stay on your own device — your finances never sit in a broker’s or an app’s database.</div></div>
   <section class="card xpctx" id="xpCtx"></section>
   <div class="xpbar"><button class="btn green xpUse" type="button">✅ Use in calculator</button><button class="btn xpOff" type="button">Don't use the sheet</button><button class="btn" type="button" id="xpUndo">↩ Undo</button></div>
 
@@ -86,11 +88,12 @@
 </main>
 <script>document.getElementById("xpLegend").innerHTML=[["#2E865F","Living"],["#c0392b","Health"],["#007BFF","Education"],["#d9a21b","Vacation"],["#8e44ad","Big items"]].map(function(x){return '<span><i class="dot" style="background:'+x[0]+'"></i>'+x[1]+'</span>';}).join("");</script>
 <footer>
-  <a href="index.html">Home</a> · <a href="how-it-works.html">How it works</a> · <a href="calculator-simple.html">Calculator</a> · <a href="whatsapp.html">WhatsApp tool</a> · <a href="videos.html">YouTube</a><br>
+  <a href="index.html">Home</a> · <a href="how-it-works.html">How it works</a> · <a href="calculator-simple.html">Calculator</a> · <a href="my-plan.html">My plan</a> · <a href="training.html">Free training</a> · <a href="glossary.html">Glossary</a> · <a href="whatsapp.html">WhatsApp tool</a> · <a href="videos.html">YouTube</a><br>
   Findia · Educational tool only, not investment, tax or financial advice. Tax rules and scheme rates change — verify with a qualified professional.<br>
-  Your inputs stay in your browser. Questions: findiafindiafindia on Gmail.
+  No login, no phone number — your inputs stay in your browser. Questions: findiafindiafindia on Gmail.
 </footer>
 <script src="assets/site.js"></script>
+<script src="assets/tips.js"></script>
 <script src="assets/sheet.js"></script>
 <script src="assets/expenses.js"></script>
 </body></html>
