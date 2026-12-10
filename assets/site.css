@@ -358,3 +358,7 @@ input.fromsheet{background:var(--brand-soft)!important;border-color:var(--brand)
 }
 :root[data-theme="dark"] .sheetbox .btn,:root[data-theme="dark"] .sheetbox a.btn{color:#06231a!important}
 :root[data-theme="dark"] .fc-strip button.lk,:root[data-theme="dark"] .fc-strip button.lk *{color:#06231a}
+
+.idx.collapsed:not(.searching) tbody tr:nth-child(n+9){display:none}
+.idx.collapsed:not(.searching) #idxMore{display:inline-block}
+.idx.searching #idxMore{display:none}
