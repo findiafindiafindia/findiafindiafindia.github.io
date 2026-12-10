@@ -365,16 +365,16 @@ input.fromsheet{background:var(--brand-soft)!important;border-color:var(--brand)
 
 /* myths page */
 .myth h2{font-size:1.15rem;margin:.2rem 0 .4rem}
-.verdict{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--line,#ccc)}
-.verdict.mid{background:#fff3d6;color:#5b4300;border-color:#f0c36d}.verdict.ok{background:#e3f6ec;color:#0d4a2f;border-color:#8ad1ae}
-:root[data-theme="dark"] .verdict.mid{background:#2c2410;color:#f0d48a;border-color:#6b5420}:root[data-theme="dark"] .verdict.ok{background:#10281d;color:#9be3bf;border-color:#2c6a4a}
+.mverdict{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--line,#ccc)}
+.mverdict.mid{background:#fff3d6;color:#5b4300;border-color:#f0c36d}.mverdict.ok{background:#e3f6ec;color:#0d4a2f;border-color:#8ad1ae}
+:root[data-theme="dark"] .mverdict.mid{background:#2c2410;color:#f0d48a;border-color:#6b5420}:root[data-theme="dark"] .mverdict.ok{background:#10281d;color:#9be3bf;border-color:#2c6a4a}
 .exp{border:1px dashed var(--line,#bbb);border-radius:12px;padding:12px 14px;margin:12px 0}
 .exp h3{margin:0 0 8px;font-size:1rem}
 .expin{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:10px}
 .expin label{display:flex;flex-direction:column;font-size:13px;gap:3px;flex:1 1 150px}
 .expin input{padding:8px;border:1px solid var(--line,#bbb);border-radius:8px;font-size:16px;background:var(--card,#fff);color:inherit}
 .tblwrap{overflow-x:auto}
-table.mt{border-collapse:collapse;width:100%;font-size:14px}
-table.mt th,table.mt td{border:1px solid var(--line,#ccc);padding:6px 9px;text-align:left}
-table.mt td.best{background:#e3f6ec;font-weight:700;color:#0d4a2f}
-:root[data-theme="dark"] table.mt td.best{background:#10281d;color:#9be3bf}
+table.mtab{border-collapse:collapse;width:100%;font-size:14px}
+table.mtab th,table.mtab td{border:1px solid var(--line,#ccc);padding:6px 9px;text-align:left}
+table.mtab td.best{background:#e3f6ec;font-weight:700;color:#0d4a2f}
+:root[data-theme="dark"] table.mtab td.best{background:#10281d;color:#9be3bf}

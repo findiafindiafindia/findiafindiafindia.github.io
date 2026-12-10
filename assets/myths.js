@@ -27,7 +27,7 @@ async function runBucket(){
   var verdict=diff>=2?'At the same average equity, the plain mix did <b>'+diff+' points better</b> than the bucket here.':
               diff<=-2?'At the same average equity, the bucket did <b>'+(-diff)+' points better</b> here.':
               'At the same average equity the two came out <b>about the same</b> — which is what the research would predict.';
-  out.innerHTML='<div class="tblwrap"><table class="mt"><thead><tr><th>Plan</th><th>Average equity held</th><th>Money lasts to 92</th></tr></thead><tbody>'+
+  out.innerHTML='<div class="tblwrap"><table class="mtab"><thead><tr><th>Plan</th><th>Average equity held</th><th>Money lasts to 92</th></tr></thead><tbody>'+
    '<tr><td>Bucket: '+by+' years of spending in debt, the rest in growth assets</td><td>'+q+'%</td><td><b>'+pc(rb.success)+'</b></td></tr>'+
    '<tr><td>Plain mix, rebalanced yearly, same average equity</td><td>'+q+'%</td><td><b>'+pc(rs.success)+'</b></td></tr>'+
    '<tr><td>Plain 50:50 mix, rebalanced yearly</td><td>50%</td><td><b>'+pc(r5.success)+'</b></td></tr></tbody></table></div>'+
@@ -43,7 +43,7 @@ async function runParadox(){
   var tab=[],ri,si;
   for(ri=0;ri<rates.length;ri++){var row=[];for(si=0;si<shares.length;si++){(function(r,s){row.push(later(function(){return go(mk({savings:cr,monthlyExp:cr*r/100/12,eqPre:s,eqRet:s,eqEnd:s,sims:2000})).success}))})(rates[ri],shares[si]);}tab.push(row)}
   var vals=[];for(ri=0;ri<tab.length;ri++){var rr=[];for(si=0;si<tab[ri].length;si++)rr.push(await tab[ri][si]);vals.push(rr)}
-  var h='<div class="tblwrap"><table class="mt"><thead><tr><th>Spending in year 1</th>'+shares.map(function(s){return'<th>'+s+'% equity</th>'}).join('')+'</tr></thead><tbody>';
+  var h='<div class="tblwrap"><table class="mtab"><thead><tr><th>Spending in year 1</th>'+shares.map(function(s){return'<th>'+s+'% equity</th>'}).join('')+'</tr></thead><tbody>';
   for(ri=0;ri<rates.length;ri++){var best=0;vals[ri].forEach(function(v,i){if(v>vals[ri][best])best=i});
     h+='<tr><td>'+rates[ri]+'% of corpus</td>'+vals[ri].map(function(v,i){return'<td'+(i===best?' class="best"':'')+'>'+pc(v)+'</td>'}).join('')+'</tr>'}
   h+='</tbody></table></div><p class="sm">Each cell: share of simulated futures in which the money lasts to 92. The highlighted cell is the best in its row. Equity here means the blended mix described on the calculators, rebalanced yearly. '+'Same default assumptions as above.</p>';
