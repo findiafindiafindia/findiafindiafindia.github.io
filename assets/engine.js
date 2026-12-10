@@ -331,7 +331,7 @@ function simulate(p,P,s,ov,out,rec){
     const accts=epf+ppf+nps, total=tot()+S+accts, real=total/cum, assetsReal=AS?assetNow(i)/cum:0;
     if(i===H.planIdx) realAtPlan=real+assetsReal;
     if(isRet&&i<=H.planIdx){ retN++; if(F<0.6667) brN++; if(F<minF) minF=F; }
-    if(out){out.wealth[b+i]=real; out.spend[b+i]=isRet?F:NaN;}
+    if(out){out.wealth[b+i]=real; out.spend[b+i]=isRet?F:NaN; if(isRet){const tv=V[0]+V[1]+V[2]+V[3]; if(tv>0) out.eqs[b+i]=(V[0]+V[1])/tv;}}
     if(rec) rows.push({i,age,isRet,fail:false,infl:i>0?inflAt(i):0,re,ri,rg,rd,contrib,acct,life,health,prem,routine,event,ltc,goal,recur,sx,asale,inc,ann,scssInt,need,sold,
       ast:AS?assetNow(i):0,tax:T,V:V.slice(),S,accts,cum,F,wr:Tst>0?Math.max(0,need)/Tst:0});
   }
@@ -345,7 +345,7 @@ function successOf(r,H,p){ return (r.depl===-1||r.depl>H.planIdx)&&r.realAtPlan>
 
 function runAll(p,P,ov,collect,nLim){
   const H=horizon(p), n=Math.min(P.n,nLim||P.n);
-  const out=collect?{wealth:new Float32Array(n*P.Y),spend:new Float32Array(n*P.Y)}:null;
+  const out=collect?{wealth:new Float32Array(n*P.Y),spend:new Float32Array(n*P.Y),eqs:new Float32Array(n*P.Y).fill(-1)}:null;
   const depl=new Int32Array(n), realAtPlan=new Float64Array(n), taxReal=new Float64Array(n), corpusAtRet=new Float64Array(n), healthReal=new Float64Array(n);
   let ok=0, okLife=0, okMod=0; const minFs=new Float32Array(n), need0s=[], estate=new Float64Array(n), nAs=(p.assets||[]).length, assetSale=Array.from({length:nAs},()=>new Int16Array(n).fill(-1));
   for(let s=0;s<n;s++){

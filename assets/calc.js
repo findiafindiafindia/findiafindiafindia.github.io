@@ -6,7 +6,7 @@ const DEFAULTS={
   epfBal:0,epfMonthly:0,epfRate:8.25,ppfBal:0,ppfYearly:0,ppfRate:7.1,npsBal:0,npsMonthly:0,npsEq:50,npsLump:80,annRate:6.5,
   couple:false,spAge:37,spLife:88,survPct:70,taxSplit:true,legacy:0,outlook:"avg",
   premium:30000,premJump:15,health:15000,healthInfl:9,medEvents:true,evCost:300000,ev60:3,ev70:6,ev80:10,ltcOn:true,ltcCost:360000,ltcAge:80,ltcProb:8,
-  lateAge:75,latePct:0,
+  lateAge:75,latePct:0,dependents:0,termCover:0,loans:0,healthCover:0,
   g1n:"",g1a:"",g1age:"",g1inf:"",g2n:"",g2a:"",g2age:"",g2inf:"",g3n:"",g3a:"",g3age:"",g3inf:"",g4n:"",g4a:"",g4age:"",g4inf:"",
   r1n:"",r1a:"",r1from:"",r1to:"",r1inf:"infl",r2n:"",r2a:"",r2from:"",r2to:"",r2inf:"fixed",
   a1n:"",a1v:"",a1g:"",a1c:"",a1m:"all",a1age:"",a2n:"",a2v:"",a2g:"",a2c:"",a2m:"all",a2age:"",a3n:"",a3v:"",a3g:"",a3c:"",a3m:"all",a3age:"",
@@ -28,7 +28,7 @@ const DEFAULTS={
   stressOn:false,stressFrom:"",stressYears:2,stressEq:-30,stressInfl:""
 };
 const EXPERT_KEYS=Object.keys(DEFAULTS).slice(Object.keys(DEFAULTS).indexOf("sims"));
-const SIMPLE_KEYS=["mode","age","retAge","lifeAge","monthlyExp","savings","sip","sipStep"];
+const SIMPLE_KEYS=["mode","age","retAge","lifeAge","monthlyExp","savings","sip","sipStep","dependents","termCover","loans","healthCover"];
 const PRESETS={
   findia:{inflMean:6,inflSD:2,eqMean:12,eqSD:18,debtMean:7,debtSD:2,intlMean:11,intlSD:17,goldMean:9,goldSD:15},
   cons:{inflMean:7,inflSD:2,eqMean:10,eqSD:15,debtMean:6,debtSD:2,intlMean:10,intlSD:17,goldMean:8,goldSD:15},
@@ -221,6 +221,7 @@ function validate(p){
   for(const [k,lo,hi,nm] of [["savings",0,1e12,"Investments"],["sip",0,1e8,"SIP"],["epfBal",0,1e12,"EPF balance"],["ppfBal",0,1e12,"PPF balance"],["npsBal",0,1e12,"NPS balance"],["epfMonthly",0,1e7,"EPF monthly"],["npsMonthly",0,1e7,"NPS monthly"],["ppfYearly",0,1e8,"PPF yearly"],["scss",0,1e10,"SCSS"],["legacy",0,1e12,"Legacy"],["sipStep",-20,50,"SIP step-up"],["npsEq",0,100,"NPS equity %"],["npsLump",0,100,"NPS lump sum %"],["inflMean",-5,40,"Inflation"],["inflSD",0,20,"Inflation volatility"],["eqSD",0,80,"Equity volatility"],["debtSD",0,30,"Debt volatility"],["intlSD",0,80,"International volatility"],["goldSD",0,80,"Gold volatility"],["eqMean",-20,50,"Equity return"],["debtMean",-5,30,"Debt return"],["eqGainPct",0,99,"Unrealised gain %"]])
     if(bad(k,lo,hi)) return `${nm}: value looks wrong (allowed ${lo} to ${hi}). Nothing has been changed silently — please correct it.`;
   if(p.eqEnd+p.goldPct>100) return "Equity at plan end + gold can't be more than 100%.";
+  for(const [k,hi,nm] of [["dependents",15,"Number of dependents"],["termCover",1e11,"Term cover"],["loans",1e11,"Loans"],["healthCover",1e10,"Health cover"]]) if(!(p[k]>=0&&p[k]<=hi)) return `${nm}: enter 0 or a positive number (allowed up to ${hi}).`;
   for(const j of [1,2,3,4]) if(RAW["g"+j+"a"]!==""&&parseFloat(RAW["g"+j+"a"])<0) return `Goal ${j}: the amount can't be negative. (Windfalls such as an inheritance go in the Expert page's “Windfalls” box.)`;
   for(const j of [1,2]) if(RAW["r"+j+"a"]!==""&&parseFloat(RAW["r"+j+"a"])<0) return `Recurring cost ${j}: the amount can't be negative.`;
   for(const j of [1,2,3]){ const v=parseFloat(RAW["a"+j+"v"]), g=parseFloat(RAW["a"+j+"g"]), c=parseFloat(RAW["a"+j+"c"]);
@@ -273,7 +274,8 @@ $("runBtn").addEventListener("click",async()=>{
       const p2={...p,seed:p.seed+1000*r}; stab.push(runAll(p2,genPaths(p2),null,false).success); } }
     let noSell=null;
     if(p.assets.length){ st.textContent="Comparing with and without selling your assets…"; await tick(); noSell=runAll({...p,assets:p.assets.map(a=>({...a,mode:"keep"}))},P,null,false); }
-    LAST={p,P,main,safeExp,needSip,earliest,extra,sipTable,mode:v.mode,stab,nS,raw:v,noSell};
+    let prot=null; try{ st.textContent="Checking family protection…"; await tick(); prot=protectionCalc(p,tgt); }catch(e){ console.error(e); }
+    LAST={p,P,main,safeExp,needSip,earliest,extra,sipTable,mode:v.mode,stab,nS,raw:v,noSell,prot};
     render(LAST);
     st.textContent="Done in "+((performance.now()-t0)/1000).toFixed(1)+"s";
     $("results").scrollIntoView({behavior:"smooth",block:"start"});
@@ -365,6 +367,53 @@ function buildSummary(R){
 }
 const stripTags=h=>String(h).replace(/<br\s*\/?>/g,"\n").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&");
 const crStr=v=>short(v);
+
+/* ---------- Protection check: term cover and health cover (educational) ---------- */
+function protectionCalc(p,tgt){
+  const dep=p.dependents||0, loans=p.loans||0, cover=p.termCover||0, hc=p.healthCover||0;
+  const entered=dep>0||loans>0||cover>0||hc>0||p.couple;
+  const R={entered,dep,loans,cover,hc,need:null,years:0,rec:null,gap:null,mode:"none"};
+  const surv=(p.survPct>0?p.survPct:70)/100;
+  if(p.couple||dep>0){
+    const sAge=p.couple?p.spAge:p.age, sLife=p.couple?p.spLife:p.age+25;
+    R.mode=p.couple?"spouse":"dependents"; R.years=sLife-sAge;
+    if(R.years>=2){
+      const p2={...p,couple:false,age:sAge,retAge:sAge,lifeAge:sLife,monthlyExp:p.monthlyExp*surv,sip:0,sipStep:0,incomes:[],legacy:0,stressOn:false,sims:1500,robustN:0};
+      const P2=genPaths(p2);
+      R.need=solve(p2,P2,"extra",tgt,Math.min(P2.n,1200));
+    }
+  }
+  if(R.need!=null&&isFinite(R.need)){ R.rec=R.need+loans; R.gap=R.rec-cover; }
+  else if(R.need==null&&(loans>0)){ R.rec=loans; R.gap=loans-cover; }
+  // health benchmark (the same medical-cost assumptions the simulation uses)
+  const yrs=Math.max(0,p.retAge-p.age), hi=(p.healthInfl||9)/100;
+  R.ev0=p.evCost||0; R.evRet=R.ev0*Math.pow(1+hi,yrs); R.ev70=R.ev0*Math.pow(1+hi,Math.max(0,70-p.age)); R.hi=p.healthInfl||9;
+  return R;
+}
+function protHtml(R,plain){
+  const q=R.prot; if(!q) return "";
+  const L=[];
+  const t=x=>plain?stripTags(x):x;
+  if(!q.entered){
+    L.push("You haven't told us about dependents, loans or insurance, so there is nothing to check yet. Add them in the “Protection check” box and calculate again to see how much term cover your family might need.");
+  } else {
+    if(q.rec!=null){
+      const base=q.need!=null&&isFinite(q.need)?`If you were no longer around, your ${q.mode==="spouse"?"spouse":"dependents"} would need about <b>${crStr(q.need)}</b> on top of the savings you already have, to keep a household running at your plan's survivor spending for ${q.years} years${q.loans>0?`, plus <b>${crStr(q.loans)}</b> to clear loans`:""} — so roughly <b>${crStr(q.rec)}</b> of cover.`
+        :`Your loans of <b>${crStr(q.loans)}</b> would fall on your family.`;
+      const cmp=q.cover>0?(q.gap>0?` You told us you have <b>${crStr(q.cover)}</b> of term cover, so you may be short by about <b>${crStr(q.gap)}</b>.`:` You told us you have <b>${crStr(q.cover)}</b> of term cover, which looks <b>sufficient</b>${q.gap<0?` (about ${crStr(-q.gap)} to spare)`:""}.`)
+        :(q.rec>0?` You haven't entered any term cover, so the whole <b>${crStr(q.rec)}</b> may be uncovered.`:"");
+      L.push(base+cmp);
+      if(q.need===0&&q.loans===0) L.push("Your existing savings already look enough for them, so term cover is less important for you right now.");
+    } else if(q.need===Infinity){ L.push("Even a very large lump sum would not meet your family's needs under these assumptions — review the spending and cost inputs."); }
+    else if(q.dep===0&&!q.loans){ L.push("With no dependents or loans entered, term cover matters less. It becomes important once someone depends on your income."); }
+    if(q.hc>0){
+      const n=q.ev0>0?q.hc/q.ev0:0;
+      L.push(`<b>Health cover:</b> you entered <b>${crStr(q.hc)}</b>. A serious hospital stay is assumed to cost about ${crStr(q.ev0)} today, rising about ${q.hi}% a year — roughly ${crStr(q.evRet)} by your retirement age and ${crStr(q.ev70)} by 70. Your cover would pay for about ${n>=10?"10 or more":n.toFixed(1)} events of today's size, but only about ${(q.hc/q.evRet).toFixed(1)} at retirement-age prices. Cover bought today may need to grow; sub-limits, co-pay and waiting periods also matter.`);
+    } else L.push(`<b>Health cover:</b> not entered. For scale, a serious hospital stay is assumed to cost about ${crStr(q.ev0)} today, rising about ${q.hi}% a year (roughly ${crStr(q.evRet)} by your retirement age).`);
+  }
+  L.push("This is an education-only estimate built from your inputs. We do not recommend any insurer or product. Please speak to a licensed insurance adviser (and a SEBI-registered investment adviser for investments) before buying.");
+  return plain?L.map(t):L;
+}
 function heirsHtml(R,S){
   const {p}=R, L=S.L, lad=[[5e6],[1e7],[2e7],[5e7]];
   const sentence=`<b>${pc(R.main.success,0)}</b> confidence your money lasts till age ${horizon(p).planEnd}, and a <b>${pc(S.pH,0)}</b> chance your heirs are left at least <b>${crStr(L)}</b> in today's money.`;
@@ -384,6 +433,7 @@ function renderSummary(R){
     <p class="note" style="margin:2px 0 8px">Heirs: typical (median) estate ${crStr(S.hs.p50)}; in the less lucky 10% of futures ${S.hs.p10>0?crStr(S.hs.p10)+" or less":"nothing left"}. Measured at age ${horizon(p).planEnd}, in today's money, before any inheritance-related costs.</p>
     ${S.paras.map(x=>`<p>${x}</p>`).join("")}
     ${S.ai?`<p><b>Your non-liquid assets</b></p><ul class="steps">${S.ai.lines.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}
+    <p><b>🛡️ Protection check</b></p><ul class="steps">${protHtml(R).map(x=>`<li>${x}</li>`).join("")}</ul>
     <p><b>Next steps</b></p><ul class="steps">${S.steps.map(x=>`<li>${x}</li>`).join("")}</ul>
     <div class="repbar"><span style="font-weight:700">Take it with you:</span>
       <button class="btn small green" type="button" id="repPdf">📄 PDF (print / save)</button>
@@ -429,12 +479,14 @@ function reportInputs(R){
   if(p.assets.length) rows.push(["Non-liquid assets",p.assets.map(a=>`${a.name} ${short(a.val)} (+${a.g}%/yr, ${a.mode==="keep"?"kept for heirs":a.mode==="part"?"sold in parts if needed":"sold if needed"})`).join("; ")]);
   rows.push(["Equity share (before / at / late retirement)",`${p.eqPre}% / ${p.eqRet}% / ${p.eqEnd}%`],["Withdrawal strategy",({static:"Fixed inflation-adjusted",bucket:"Bucket (debt buffer)",guardrails:"Guardrails",vanguard:"Percentage band (+5% / −2.5%)",endow:"Endowment (3-year average)",hybrid:"Endowment blend (half steady, half portfolio)",forego:"Skip inflation after a down year",ratchet:"Ratchet (raises only)"})[p.strategy]||p.strategy],
    ["Assumed returns: equity / debt / inflation",`${p.eqMean}% / ${p.debtMean}% / ${p.inflMean}% a year`],["Tax","India new regime FY2026-27 applied to every sale"+(p.taxMode==="none"?" (tax switched off)":"")],["Simulations / seed",`${main.n.toLocaleString("en-IN")} / ${p.seed}`]);
+  if(p.dependents||p.loans||p.termCover||p.healthCover) rows.push(["Protection inputs",`${p.dependents||0} dependents · loans ${short(p.loans||0)} · term cover ${short(p.termCover||0)} · health cover ${short(p.healthCover||0)}`]);
   return rows;
 }
 function reportText(R){
   const S=buildSummary(R), hh=heirsHtml(R,S), line="-".repeat(60), out=[];
   out.push("FINDIA — YOUR RETIREMENT PLAN REPORT","Date: "+new Date().toLocaleDateString("en-IN"),"findiafindiafindia.github.io","",line,"SUMMARY",line,stripTags(hh.sentence),"");
   S.paras.forEach(x=>out.push(stripTags(x),"")); if(S.ai){ out.push("Non-liquid assets:"); S.ai.lines.forEach(x=>out.push(" - "+stripTags(x))); out.push(""); }
+  out.push("PROTECTION CHECK"); protHtml(R,true).forEach(x=>out.push(" - "+x)); out.push("");
   out.push("NEXT STEPS"); S.steps.forEach((x,i)=>out.push(` ${i+1}. ${stripTags(x)}`));
   out.push("",line,"KEY NUMBERS",line); reportKeyFigures(R).forEach(r=>out.push(`${r[0]}: ${r[1]}`));
   out.push("",line,"WHAT HEIRS MIGHT RECEIVE (today's money, at age "+horizon(R.p).planEnd+")",line);
@@ -459,6 +511,7 @@ function reportHtml(R,word){
   <div class="box big">${hh.sentence}</div>
   <h2>Summary</h2>${S.paras.map(x=>`<p>${x}</p>`).join("")}
   ${S.ai?`<p><b>Non-liquid assets</b></p><ul>${S.ai.lines.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}
+  <p><b>Protection check</b></p><ul>${protHtml(R).map(x=>`<li>${x}</li>`).join("")}</ul>
   <p><b>Next steps</b></p><ol>${S.steps.map(x=>`<li>${x}</li>`).join("")}</ol>
   <h2>Key numbers</h2>${tbl(reportKeyFigures(R))}
   <h2>What your heirs might receive</h2><p class="n">In today's money at age ${horizon(p).planEnd}: typical (median) ${short(S.hs.p50)}; in the less lucky 10% of futures ${short(S.hs.p10)} or less.</p>${hh.table}
