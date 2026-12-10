@@ -140,7 +140,7 @@ function simulate(p,P,s,ov,out,rec){
   const st=p.stressOn?{from:X(p,'stressFrom',null)!=null?p.stressFrom-p.age:retIdx,n:Math.max(1,X(p,'stressYears',2)),eq:X(p,'stressEq',-30)/100,infl:X(p,'stressInfl',null)}:null;
   const inStress=i=>st&&i>=st.from&&i<st.from+st.n;
   const inflAt=i=>(inStress(i)&&st.infl!=null)?st.infl/100:P.infl[b+i];
-  const persons=p.couple?2:1, bucket=p.strategy==='bucket', guard=p.strategy==='guardrails';
+  const persons=p.couple?2:1, bucket=p.strategy==='bucket', guard=p.strategy==='guardrails', dyn=['vanguard','endow','hybrid','forego','ratchet'].includes(p.strategy);
   const lateF=a=>(a>=p.lateAge?1+p.latePct/100:1)*(a>=X(p,'lateAge2',999)?1+X(p,'latePct2',0)/100:1);
   const survF=a=>(H.firstDeath!=null&&a>H.firstDeath)?p.survPct/100:1;
   const glideYears=Math.max(1,H.planIdx-retIdx);
@@ -184,6 +184,7 @@ function simulate(p,P,s,ov,out,rec){
   for(let j=0;j<4;j++){V[j]=L0*w0[j]; B[j]=w0[j]*(p.savings*(1-gn[j]/100)+extra);}   // new lump sum has no gain
   let epf=p.epfBal, ppf=p.ppfBal, nps=p.npsBal, S=0, ann=0;
   let ltcOn=false, healthReal=0;
+  let hist=[], lastR=-99, cum0=1, retN=0, brN=0, minF=1;
   let F=1, WR0=null, cum=1, depl=-1, taxReal=0, realAtPlan=0, corpusAtRet=0, need0=NaN, wrRet=NaN;
   const incStart=p.incomes.map(()=>null);
   const npsIdx=Math.max(retIdx,Math.round(X(p,'npsAge',60))-p.age);          // NPS cannot be withdrawn before this age
@@ -223,6 +224,19 @@ function simulate(p,P,s,ov,out,rec){
         if(wr>WR0*(1+p.gUp/100)) F=Math.max(p.gFloor/100,F*(1-p.gAdj/100));
         else if(wr<WR0*(1-p.gLow/100)) F=Math.min(gCap,F*(1+p.gAdj/100));}
     }
+    if(dyn&&isRet&&i>retIdx&&WR0!=null){
+      const T=tot();
+      if(T>0&&lifeBase>0){
+        const tgt=WR0*T/lifeBase, k=p.strategy;      // spend today's share of the portfolio, as at the start of retirement
+        if(k==='vanguard') F=Math.min(F*1.05,Math.max(F*0.975,tgt));          // real spending may rise at most 5% / fall at most 2.5% a year
+        else if(k==='endow'){ const h=[T].concat(hist.slice(-2)); F=WR0*(h.reduce((a,x)=>a+x,0)/h.length)/lifeBase; }
+        else if(k==='hybrid') F=0.5*F+0.5*tgt;                                // half steady, half follows the portfolio
+        else if(k==='forego'){ if(T<=hist[hist.length-1]) F=F/(1+inflAt(i)); } // no inflation rise after a year the portfolio did not grow
+        else if(k==='ratchet'){ if(T/cum>1.5*hist[0]/cum0&&i-lastR>=3){F*=1.10;lastR=i;} }   // permanent 10% raise when 50% above the start, at most every 3 years
+        F=Math.min(gCap,Math.max(p.gFloor/100,F));
+      }
+      hist.push(T);
+    }
     const life=lifePlan*F;
     // ---- healthcare: premium with age-band jumps, routine costs, random big bills, long-term care
     const mi=Math.pow(1+p.healthInfl/100,i), alive=(H.firstDeath!=null&&age>H.firstDeath)?1:persons;
@@ -258,7 +272,7 @@ function simulate(p,P,s,ov,out,rec){
       const T0=tot();
       need0=(life+prem+routine+goal+recur+shX-inc-ann-scssInt)/cum;
       corpusAtRet=(T0+S)/cum;
-      WR0=T0>0?lifeBase/T0:Infinity;
+      WR0=T0>0?lifeBase/T0:Infinity; hist=[T0]; cum0=cum;
       wrRet=T0>0?Math.max(0,need)/T0:Infinity;
       if(bucket){
         const D=Math.min(T0,p.buffer*needRec), w=weights(p,p.eqRet), g=w[0]+w[1]+w[2];
@@ -316,6 +330,7 @@ function simulate(p,P,s,ov,out,rec){
 
     const accts=epf+ppf+nps, total=tot()+S+accts, real=total/cum, assetsReal=AS?assetNow(i)/cum:0;
     if(i===H.planIdx) realAtPlan=real+assetsReal;
+    if(isRet&&i<=H.planIdx){ retN++; if(F<0.6667) brN++; if(F<minF) minF=F; }
     if(out){out.wealth[b+i]=real; out.spend[b+i]=isRet?F:NaN;}
     if(rec) rows.push({i,age,isRet,fail:false,infl:i>0?inflAt(i):0,re,ri,rg,rd,contrib,acct,life,health,prem,routine,event,ltc,goal,recur,sx,asale,inc,ann,scssInt,need,sold,
       ast:AS?assetNow(i):0,tax:T,V:V.slice(),S,accts,cum,F,wr:Tst>0?Math.max(0,need)/Tst:0});
@@ -323,7 +338,7 @@ function simulate(p,P,s,ov,out,rec){
   if(out&&depl>=0) for(let i=depl;i<Y;i++){out.wealth[b+i]=0; out.spend[b+i]=0;}
   const planOk=depl===-1||depl>H.planIdx;
   const estate=planOk?realAtPlan:(AS?assetNow(H.planIdx)/Math.pow(1+p.inflMean/100,H.planIdx):0);   // what heirs get: everything, or just the unsold assets if the liquid money ran out
-  return {depl,realAtPlan,taxReal,healthReal,need0,corpusAtRet,wrRet,rows,retIdx,estate,assetSale};
+  return {depl,realAtPlan,taxReal,healthReal,need0,corpusAtRet,wrRet,rows,retIdx,estate,assetSale,retN,brN,minF};
 }
 
 function successOf(r,H,p){ return (r.depl===-1||r.depl>H.planIdx)&&r.realAtPlan>=(p.legacy||0)-1; }
@@ -332,18 +347,19 @@ function runAll(p,P,ov,collect,nLim){
   const H=horizon(p), n=Math.min(P.n,nLim||P.n);
   const out=collect?{wealth:new Float32Array(n*P.Y),spend:new Float32Array(n*P.Y)}:null;
   const depl=new Int32Array(n), realAtPlan=new Float64Array(n), taxReal=new Float64Array(n), corpusAtRet=new Float64Array(n), healthReal=new Float64Array(n);
-  let ok=0, okLife=0; const need0s=[], estate=new Float64Array(n), nAs=(p.assets||[]).length, assetSale=Array.from({length:nAs},()=>new Int16Array(n).fill(-1));
+  let ok=0, okLife=0, okMod=0; const minFs=new Float32Array(n), need0s=[], estate=new Float64Array(n), nAs=(p.assets||[]).length, assetSale=Array.from({length:nAs},()=>new Int16Array(n).fill(-1));
   for(let s=0;s<n;s++){
     const r=simulate(p,P,s,ov,out,false);
     estate[s]=r.estate; if(r.assetSale) r.assetSale.forEach((x,q)=>{assetSale[q][s]=x;});
     depl[s]=r.depl; healthReal[s]=r.healthReal; realAtPlan[s]=r.realAtPlan; taxReal[s]=r.taxReal; corpusAtRet[s]=r.corpusAtRet;
     if(isFinite(r.need0)) need0s.push(r.need0);
-    if(successOf(r,H,p)) ok++;
+    const sOk=successOf(r,H,p); if(sOk) ok++;
+    minFs[s]=r.depl===-1||r.depl>H.planIdx?r.minF:0; if(sOk&&!(r.retN>0&&r.brN/r.retN>1/3)) okMod++;
     const lastFunded=r.depl===-1?Infinity:p.age+r.depl-1;
     if(lastFunded>=Math.floor(P.death[s])) okLife++;
   }
   need0s.sort((a,b)=>a-b);
-  return {n,success:ok/n,lifeSuccess:okLife/n,depl,estate,assetSale,realAtPlan,taxReal,healthReal,corpusAtRet,out,need0:pct(need0s,0.5)};
+  return {n,success:ok/n,modSuccess:okMod/n,minF:minFs,lifeSuccess:okLife/n,depl,estate,assetSale,realAtPlan,taxReal,healthReal,corpusAtRet,out,need0:pct(need0s,0.5)};
 }
 
 /* Bisection on a monotone input to hit the target success rate. */

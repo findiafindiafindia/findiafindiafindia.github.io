@@ -35,6 +35,7 @@ const PRESETS={
   pess:{inflMean:7.5,inflSD:2.5,eqMean:9,eqSD:20,debtMean:6,debtSD:2,intlMean:9,intlSD:18,goldMean:7,goldSD:16},
   opt:{inflMean:5.5,inflSD:1.5,eqMean:14,eqSD:18,debtMean:7.5,debtSD:1.5,intlMean:12,intlSD:17,goldMean:10,goldSD:15}
 };
+const DYN=["guardrails","vanguard","endow","hybrid","forego","ratchet"];
 const RADIOS=["model","strategy"], CHECKS=["couple","taxSplit","indexTax","ltcgHike","medEvents","ltcOn","startMixOn","stressOn"];
 const STRS=new Set(["mode","outlook","taxMode","r1inf","r2inf","a1n","a2n","a3n","a1m","a2m","a3m","i1grow","i2grow","g1n","g2n","g3n","g4n","r1n","r2n","i1n","i2n","slabLimits","slabRates","premBands","npsExtraTax","wdOrder","w1n","w2n"]);
 const STORE_KEY="findia_v6";
@@ -334,6 +335,19 @@ function buildSummary(R){
   const paras=[], steps=[];
   paras.push(`You are ${p.age}, plan to retire at ${p.retAge} and spend about <b>${short(p.monthlyExp)} a month</b> in today's money${p.sheet?" (from your expense sheet)":""}. You have ${short(p.savings)} invested${pre&&p.sip>0?` and add ${short(p.sip)} a month`:""}.`);
   paras.push(`In ${n.toLocaleString("en-IN")} simulated market futures your money lasts till age ${H.planEnd} in <b>${pc(succ,0)}</b> of them (your target is ${p.target}%), so you are <b>${succ>=tgt?"on track":succ>=0.75?"close, but short of your target":"short of your target"}</b>.`);
+  { const med=a=>{const b=Array.from(a).filter(x=>isFinite(x)&&x>0).sort((x,y)=>x-y);return b.length?b[Math.floor(b.length/2)]:NaN;};
+    const w0=main.need0/med(main.corpusAtRet), yrs=H.planEnd-p.retAge;
+    if(isFinite(w0)&&w0>0&&w0<1&&yrs>0){
+      const rel=w0*100<3?"below":w0*100<=3.5?"inside":"above", X=pc(w0,1);
+      const tail=rel==="above"?" That is only workable if your other income (EPF, NPS, rent and so on) carries part of the load, markets are kind, or you are willing to trim spending in bad years."
+        :rel==="below"?" That leaves a cushion, at the cost of living more lightly than you might need to.":" That is a middle-of-the-road starting rate.";
+      paras.push(`<b>A sanity check.</b> In your first year of retirement you would draw about <b>${X}</b> of the typical portfolio you will have then. Research on Indian market data suggests about <b>3.0–3.5%</b> for a 30-year retirement (<a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4697720" target="_blank" rel="noopener">Raju &amp; Saraogi, 2024</a>) and around 3%, or 2.6% for cautious investors, in an earlier study (<a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4216077" target="_blank" rel="noopener">Saraogi, 2022</a>), so you are <b>${rel}</b> that range.${tail} Your plan runs ${yrs} years, and those studies used 25–35 years, mostly with up to half in equity, so treat this as a rough check, not a rule.`);
+    } }
+  if(DYN.includes(p.strategy)&&main.minF){
+    const mf=Array.from(main.minF), nn=mf.length, share=x=>mf.filter(v=>v<x).length/nn, b=Array.from(mf).sort((x,y)=>x-y), lo=b[Math.floor(0.1*(nn-1))];
+    const name=({guardrails:"guardrails",vanguard:"percentage-band",endow:"endowment",hybrid:"endowment-blend",forego:"skip-inflation",ratchet:"ratchet"})[p.strategy];
+    paras.push(`<b>The price of flexible spending.</b> With the ${name} rule, “money lasts” is only half the story, because spending moves with the market. In <b>${pc(share(0.9),0)}</b> of futures spending drops below 90% of your plan at some point, in <b>${pc(share(0.8),0)}</b> below 80%, and in the unluckiest 10% your lowest year is <b>${pc(lo,0)}</b> of plan or less. Counting a plan as failed when spending stays under two-thirds of plan for a third of retirement, the success rate is <b>${pc(main.modSuccess,0)}</b> (against ${pc(succ,0)} for simply not running out).${p.strategy==="ratchet"?" The ratchet only ever raises spending, so it protects the downside no better than fixed spending.":""} Research on Indian data finds that rules which cut after bad markets protect the portfolio best, at the cost of a bumpier income (<a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5381648" target="_blank" rel="noopener">Saraogi, 2025</a>).`);
+  }
   if(succ>=tgt){
     steps.push(`Keep going${pre&&needSip!=null&&isFinite(needSip)&&needSip>0?`: invest at least <b>${short(needSip)} a month</b>`:""}. You could spend up to <b>${short(safeExp)} a month</b> and still meet your ${p.target}% target.`);
     if(pre&&earliest!=null&&earliest<p.retAge) steps.push(`You could retire as early as <b>${earliest}</b>.`);
@@ -413,7 +427,7 @@ function reportInputs(R){
   if(p.goals.length) rows.push(["One-time goals",p.goals.map(g=>`${g.name} ${short(g.amt)} at ${g.age}`).join("; ")]);
   if(p.recur.length) rows.push(["Recurring costs",p.recur.map(r=>`${r.name||"cost"} ${short(r.amt)}/yr ${r.from}–${r.to}`).join("; ")]);
   if(p.assets.length) rows.push(["Non-liquid assets",p.assets.map(a=>`${a.name} ${short(a.val)} (+${a.g}%/yr, ${a.mode==="keep"?"kept for heirs":a.mode==="part"?"sold in parts if needed":"sold if needed"})`).join("; ")]);
-  rows.push(["Equity share (before / at / late retirement)",`${p.eqPre}% / ${p.eqRet}% / ${p.eqEnd}%`],["Withdrawal strategy",({static:"Fixed inflation-adjusted",bucket:"Bucket (debt buffer)",guardrails:"Guardrails"})[p.strategy]||p.strategy],
+  rows.push(["Equity share (before / at / late retirement)",`${p.eqPre}% / ${p.eqRet}% / ${p.eqEnd}%`],["Withdrawal strategy",({static:"Fixed inflation-adjusted",bucket:"Bucket (debt buffer)",guardrails:"Guardrails",vanguard:"Percentage band (+5% / −2.5%)",endow:"Endowment (3-year average)",hybrid:"Endowment blend (half steady, half portfolio)",forego:"Skip inflation after a down year",ratchet:"Ratchet (raises only)"})[p.strategy]||p.strategy],
    ["Assumed returns: equity / debt / inflation",`${p.eqMean}% / ${p.debtMean}% / ${p.inflMean}% a year`],["Tax","India new regime FY2026-27 applied to every sale"+(p.taxMode==="none"?" (tax switched off)":"")],["Simulations / seed",`${main.n.toLocaleString("en-IN")} / ${p.seed}`]);
   return rows;
 }
@@ -591,8 +605,9 @@ function render(R){
     return `<tr><td>${r>0?"+":""}${r}%</td><td>${a===Infinity?"Forever":a>=100?"100+":a<p.retAge?"Not even 1 year":a}</td></tr>`;}).join("");
 
   /* guardrails */
-  if(p.strategy==="guardrails"){
+  if(DYN.includes(p.strategy)){
     $("spendCard").style.display="";
+    $("spendTitle").textContent=({guardrails:"Guardrails",vanguard:"Percentage band",endow:"Endowment average",hybrid:"Endowment blend",forego:"Skip-inflation rule",ratchet:"Ratchet"})[p.strategy]+": how much you actually get to spend";
     const med=[],p10=[],lab=[];
     for(let i=retIdx;i<Y;i++){
       const c=[]; for(let s=0;s<n;s++) c.push(main.out.spend[s*Y+i]); c.sort((a,b)=>a-b);
@@ -640,7 +655,7 @@ function renderCashFlow(){
   const {p,P,order}=LAST, q=parseFloat($("pathSel").value);
   const s=order[Math.round(q*(order.length-1))];
   const r=simulate(p,P,s,null,null,true), H=horizon(p);
-  const yr0=new Date().getFullYear(), g=p.strategy==="guardrails";
+  const yr0=new Date().getFullYear(), g=DYN.includes(p.strategy);
   const useIntl=p.intlShare>0, useGold=p.goldPct>0, useAcct=p.epfBal||p.epfMonthly||p.ppfBal||p.ppfYearly||p.npsBal||p.npsMonthly, useScss=p.scss>0;
   const C=[
     ["Age",x=>x.age,x=>x.age],
@@ -733,7 +748,7 @@ function parseCsv(text){
   }
   row.push(cell); if(row.some(x=>x!==""))rows.push(row); return rows;
 }
-const ENUMS={mode:["simple","detail","expert"],npsExtraTax:["slab","exempt"],wdOrder:["prop","debt"],outlook:["below","avg","above"],taxMode:["india","flat","none"],model:["mc","mct","hist"],strategy:["static","bucket","guardrails"],
+const ENUMS={mode:["simple","detail","expert"],npsExtraTax:["slab","exempt"],wdOrder:["prop","debt"],outlook:["below","avg","above"],taxMode:["india","flat","none"],model:["mc","mct","hist"],strategy:["static","bucket","guardrails","vanguard","endow","hybrid","forego","ratchet"],
   r1inf:["infl","fixed"],r2inf:["infl","fixed"],i1grow:["infl","0","3","5"],i2grow:["infl","0","3","5"]};
 function loadPlan(text){
   if(typeof FSheet!=="undefined"){ const old=FSheet.load(); if(old&&old.on){ old.on=false; FSheet.save(old); } }   // a saved plan file holds its own monthly number
