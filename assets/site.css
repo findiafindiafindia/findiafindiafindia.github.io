@@ -336,3 +336,25 @@ input.fromsheet{background:var(--brand-soft)!important;border-color:var(--brand)
 .gl .jump{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.gl .jump a{padding:3px 9px;border:1px solid var(--line,#ccc);border-radius:99px;font-size:13px;text-decoration:none}
 
 .xpbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+
+/* ---- dark theme: light-green / light-blue fills need dark text to stay readable ---- */
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .btn:not(.ghost),:root:not([data-theme="light"]) .btn.green,:root:not([data-theme="light"]) #runBtn,
+:root:not([data-theme="light"]) .modebar button[aria-pressed="true"],:root:not([data-theme="light"]) .modebar a[aria-current="page"],
+:root:not([data-theme="light"]) .card h2 .num,:root:not([data-theme="light"]) .tag.ess,:root:not([data-theme="light"]) th,:root:not([data-theme="light"]) .steps3 .st .n,
+:root:not([data-theme="light"]) .tabs button[aria-selected="true"],:root:not([data-theme="light"]) .xtabs button[aria-pressed="true"],
+:root:not([data-theme="light"]) .sheetbox .btn,:root:not([data-theme="light"]) .xpbar .green{color:#06231a}
+:root:not([data-theme="light"]) .tabs button[aria-selected="true"] span,:root:not([data-theme="light"]) .tabs button[aria-selected="true"] b{color:#06231a}
+}
+:root[data-theme="dark"] .btn:not(.ghost),:root[data-theme="dark"] .btn.green,:root[data-theme="dark"] #runBtn,
+:root[data-theme="dark"] .modebar button[aria-pressed="true"],:root[data-theme="dark"] .modebar a[aria-current="page"],
+:root[data-theme="dark"] .card h2 .num,:root[data-theme="dark"] .tag.ess,:root[data-theme="dark"] th,:root[data-theme="dark"] .steps3 .st .n,
+:root[data-theme="dark"] .tabs button[aria-selected="true"],:root[data-theme="dark"] .xtabs button[aria-pressed="true"],
+:root[data-theme="dark"] .sheetbox .btn,:root[data-theme="dark"] .xpbar .green{color:#06231a}
+:root[data-theme="dark"] .tabs button[aria-selected="true"] span,:root[data-theme="dark"] .tabs button[aria-selected="true"] b{color:#06231a}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .sheetbox .btn,:root:not([data-theme="light"]) .sheetbox a.btn{color:#06231a!important}
+:root:not([data-theme="light"]) .fc-strip button.lk,:root:not([data-theme="light"]) .fc-strip button.lk *{color:#06231a}
+}
+:root[data-theme="dark"] .sheetbox .btn,:root[data-theme="dark"] .sheetbox a.btn{color:#06231a!important}
+:root[data-theme="dark"] .fc-strip button.lk,:root[data-theme="dark"] .fc-strip button.lk *{color:#06231a}
