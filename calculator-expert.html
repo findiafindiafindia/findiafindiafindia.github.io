@@ -231,8 +231,13 @@
         <label class="choice"><input type="radio" name="strategy" value="static"><div><b>Fixed spending, rebalanced</b><span>Withdraw the inflation-adjusted expense every year and rebalance back to your mix.</span></div></label>
         <label class="choice"><input type="radio" name="strategy" value="bucket"><div><b>Bucket strategy</b><span>Keep N years of expenses in debt, spend from it, refill from equity only after good equity years.</span></div></label>
         <label class="choice"><input type="radio" name="strategy" value="guardrails"><div><b>Guardrails (flexible spending)</b><span>Spend 10% less in bad markets, more in good ones. Usually the safest.</span></div></label>
+        <label class="choice"><input type="radio" name="strategy" value="vanguard"><div><b>Percentage band</b><span>Spend a share of the portfolio, but real spending may rise at most 5% and fall at most 2.5% a year (the “Vanguard” rule).</span></div></label>
+        <label class="choice"><input type="radio" name="strategy" value="endow"><div><b>Endowment average</b><span>Spend a share of the average of the last 3 years’ portfolio, which smooths the ups and downs.</span></div></label>
+        <label class="choice"><input type="radio" name="strategy" value="hybrid"><div><b>Endowment blend</b><span>Half of your spending stays steady (inflation-linked), half follows the portfolio.</span></div></label>
+        <label class="choice"><input type="radio" name="strategy" value="forego"><div><b>Skip inflation after a down year</b><span>If the portfolio did not grow last year, spending is held flat instead of rising with inflation.</span></div></label>
+        <label class="choice"><input type="radio" name="strategy" value="ratchet"><div><b>Ratchet (raises only)</b><span>Fixed spending, but a permanent 10% raise whenever the portfolio is 50% above its start (at most every 3 years). Never cuts.</span></div></label>
       </div>
-      <div class="cond" data-strat="static guardrails">
+      <div class="cond" data-strat="static guardrails vanguard endow hybrid forego ratchet">
         <div class="field"><label for="band">Rebalance only if mix drifts by more than (%)</label><input type="number" id="band" min="0" max="30"></div>
       </div>
       <div class="cond" data-strat="bucket">
@@ -245,7 +250,11 @@
         </div>
         <div class="row2">
           <div class="field"><label for="gAdj">Adjust spending by (%)</label><input type="number" id="gAdj"></div>
-          <div class="field"><label for="gFloor">Never below (% of plan)</label><input type="number" id="gFloor"></div>
+        </div>
+      </div>
+      <div class="cond" data-strat="guardrails vanguard endow hybrid forego">
+        <div class="row2">
+          <div class="field"><label for="gFloor">Never below (% of plan)</label><input type="number" id="gFloor"><div class="hint">A safety floor for flexible rules. Below about 67% counts as a serious cut in the results.</div></div>
         </div>
       </div>
     </section>
@@ -391,8 +400,8 @@
     </div>
 
     <div class="card mt" id="spendCard" style="display:none">
-      <h3>Guardrails: how much you actually get to spend</h3>
-      <p class="note" style="margin-top:0">Lifestyle spending as % of your plan, after retirement. Below 100% = guardrail cuts.</p>
+      <h3 id="spendTitle">Guardrails: how much you actually get to spend</h3>
+      <p class="note" style="margin-top:0">Lifestyle spending as % of your plan, after retirement. Below 100% means spending was cut; above 100% means it was raised.</p>
       <div class="chartbox"><canvas id="spendChart"></canvas></div>
     </div>
 
