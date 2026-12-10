@@ -28,7 +28,7 @@ const DEFAULTS={
   stressOn:false,stressFrom:"",stressYears:2,stressEq:-30,stressInfl:""
 };
 const EXPERT_KEYS=Object.keys(DEFAULTS).slice(Object.keys(DEFAULTS).indexOf("sims"));
-const SIMPLE_KEYS=["mode","age","retAge","lifeAge","monthlyExp","savings","sip","sipStep","dependents","termCover","loans","healthCover"];
+const SIMPLE_KEYS=["mode","age","retAge","lifeAge","monthlyExp","savings","sip","sipStep","target","dependents","termCover","loans","healthCover"];
 const PRESETS={
   findia:{inflMean:6,inflSD:2,eqMean:12,eqSD:18,debtMean:7,debtSD:2,intlMean:11,intlSD:17,goldMean:9,goldSD:15},
   cons:{inflMean:7,inflSD:2,eqMean:10,eqSD:15,debtMean:6,debtSD:2,intlMean:10,intlSD:17,goldMean:8,goldSD:15},
@@ -369,50 +369,61 @@ const stripTags=h=>String(h).replace(/<br\s*\/?>/g,"\n").replace(/<[^>]+>/g,"").
 const crStr=v=>short(v);
 
 /* ---------- Protection check: term cover and health cover (educational) ---------- */
+const HEALTH_BENCH=[500000,800000];   // a serious hospital stay in an Indian city, today's money (planning range for this check only)
 function protectionCalc(p,tgt){
   const dep=p.dependents||0, loans=p.loans||0, cover=p.termCover||0, hc=p.healthCover||0;
   const entered=dep>0||loans>0||cover>0||hc>0||p.couple;
-  const R={entered,dep,loans,cover,hc,need:null,years:0,rec:null,gap:null,mode:"none"};
   const surv=(p.survPct>0?p.survPct:70)/100;
+  const R={entered,dep,loans,cover,hc,surv:Math.round(surv*100),needMin:null,needFull:null,years:0,toAge:null,mode:"none"};
   if(p.couple||dep>0){
-    const sAge=p.couple?p.spAge:p.age, sLife=p.couple?p.spLife:p.age+25;
-    R.mode=p.couple?"spouse":"dependents"; R.years=sLife-sAge;
+    // the family is assumed NOT to earn: they are supported for the whole period, using today's savings first
+    const sAge=p.couple?p.spAge:p.age, sLife=p.couple?p.spLife:p.lifeAge;
+    R.mode=p.couple?"spouse":"dependents"; R.years=sLife-sAge; R.toAge=sLife;
     if(R.years>=2){
-      const p2={...p,couple:false,age:sAge,retAge:sAge,lifeAge:sLife,monthlyExp:p.monthlyExp*surv,sip:0,sipStep:0,incomes:[],legacy:0,stressOn:false,sims:1500,robustN:0};
-      const P2=genPaths(p2);
-      R.need=solve(p2,P2,"extra",tgt,Math.min(P2.n,1200));
+      const need=sv=>{ const p2={...p,couple:false,age:sAge,retAge:sAge,lifeAge:sLife,monthlyExp:p.monthlyExp*sv,sip:0,sipStep:0,incomes:[],legacy:0,stressOn:false,sims:1500,robustN:0};
+        const P2=genPaths(p2); return solve(p2,P2,"extra",tgt,Math.min(P2.n,1200)); };
+      R.needMin=need(surv); R.needFull=need(1);
     }
   }
-  if(R.need!=null&&isFinite(R.need)){ R.rec=R.need+loans; R.gap=R.rec-cover; }
-  else if(R.need==null&&(loans>0)){ R.rec=loans; R.gap=loans-cover; }
-  // health benchmark (the same medical-cost assumptions the simulation uses)
-  const yrs=Math.max(0,p.retAge-p.age), hi=(p.healthInfl||9)/100;
-  R.ev0=p.evCost||0; R.evRet=R.ev0*Math.pow(1+hi,yrs); R.ev70=R.ev0*Math.pow(1+hi,Math.max(0,70-p.age)); R.hi=p.healthInfl||9;
+  R.min=R.needMin!=null&&isFinite(R.needMin)?R.needMin+loans:(R.needMin==null&&loans>0?loans:null);
+  R.sug=R.needFull!=null&&isFinite(R.needFull)?R.needFull+loans:(R.needFull==null&&loans>0?loans:null);
+  const yrs=Math.max(0,p.retAge-p.age), hi=(p.healthInfl||9)/100, g=Math.pow(1+hi,yrs), g70=Math.pow(1+hi,Math.max(0,70-p.age));
+  R.hLo=HEALTH_BENCH[0]; R.hHi=HEALTH_BENCH[1]; R.hRetLo=R.hLo*g; R.hRetHi=R.hHi*g; R.h70Lo=R.hLo*g70; R.h70Hi=R.hHi*g70; R.hi=p.healthInfl||9;
   return R;
 }
 function protHtml(R,plain){
   const q=R.prot; if(!q) return "";
   const L=[];
-  const t=x=>plain?stripTags(x):x;
   if(!q.entered){
     L.push("You haven't told us about dependents, loans or insurance, so there is nothing to check yet. Add them in the “Protection check” box and calculate again to see how much term cover your family might need.");
   } else {
-    if(q.rec!=null){
-      const base=q.need!=null&&isFinite(q.need)?`If you were no longer around, your ${q.mode==="spouse"?"spouse":"dependents"} would need about <b>${crStr(q.need)}</b> on top of the savings you already have, to keep a household running at your plan's survivor spending for ${q.years} years${q.loans>0?`, plus <b>${crStr(q.loans)}</b> to clear loans`:""} — so roughly <b>${crStr(q.rec)}</b> of cover.`
-        :`Your loans of <b>${crStr(q.loans)}</b> would fall on your family.`;
-      const cmp=q.cover>0?(q.gap>0?` You told us you have <b>${crStr(q.cover)}</b> of term cover, so you may be short by about <b>${crStr(q.gap)}</b>.`:` You told us you have <b>${crStr(q.cover)}</b> of term cover, which looks <b>sufficient</b>${q.gap<0?` (about ${crStr(-q.gap)} to spare)`:""}.`)
-        :(q.rec>0?` You haven't entered any term cover, so the whole <b>${crStr(q.rec)}</b> may be uncovered.`:"");
-      L.push(base+cmp);
-      if(q.need===0&&q.loans===0) L.push("Your existing savings already look enough for them, so term cover is less important for you right now.");
-    } else if(q.need===Infinity){ L.push("Even a very large lump sum would not meet your family's needs under these assumptions — review the spending and cost inputs."); }
+    if(q.mode!=="none"&&q.years>=2){
+      const who=q.mode==="spouse"?"your spouse":"your dependents";
+      L.push(`<b>What we assume:</b> ${who} would <b>not</b> earn an income, and must be supported for ${q.years} years (to age ${q.toAge}), using your existing savings first. Your SIP stops, and your own spending drops out.`);
+    }
+    if(q.sug!=null){
+      const parts=[];
+      if(q.needFull!=null&&isFinite(q.needFull)){
+        parts.push(q.needMin===0?`At ${q.surv}% of today's spending, your existing savings already carry them, so there is no extra cover needed for bare survival.`
+          :`At ${q.surv}% of today's spending (the minimum), they would need about <b>${crStr(q.needMin)}</b> more than your savings.`);
+        parts.push(`To keep <b>today's full lifestyle</b>, they would need about <b>${crStr(q.needFull)}</b> more than your savings.`);
+      }
+      if(q.loans>0) parts.push(`Add <b>${crStr(q.loans)}</b> to clear loans.`);
+      L.push(parts.join(" ")+` <b>Suggested term cover: about ${crStr(q.sug)}</b>${q.min!=null&&q.min>0&&q.min<q.sug?` (minimum about ${crStr(q.min)})`:""}.`);
+      if(q.cover>0){
+        if(q.cover>=q.sug) L.push(`You told us you have <b>${crStr(q.cover)}</b> of term cover, which looks <b>sufficient</b> (about ${crStr(q.cover-q.sug)} above the suggestion).`);
+        else if(q.min!=null&&q.cover>=q.min) L.push(`You told us you have <b>${crStr(q.cover)}</b> of term cover. That covers the minimum, but you may be <b>short by about ${crStr(q.sug-q.cover)}</b> of the full-lifestyle suggestion.`);
+        else L.push(`You told us you have <b>${crStr(q.cover)}</b> of term cover, so you may be <b>short by about ${crStr(q.sug-q.cover)}</b>.`);
+      } else if(q.sug>0) L.push(`You haven't entered any term cover, so about <b>${crStr(q.sug)}</b> may be uncovered. A pure term plan is usually the cheapest way to close a gap like this.`);
+    } else if(q.needFull===Infinity){ L.push("Even a very large lump sum would not meet your family's needs under these assumptions — review the spending and cost inputs."); }
     else if(q.dep===0&&!q.loans){ L.push("With no dependents or loans entered, term cover matters less. It becomes important once someone depends on your income."); }
     if(q.hc>0){
-      const n=q.ev0>0?q.hc/q.ev0:0;
-      L.push(`<b>Health cover:</b> you entered <b>${crStr(q.hc)}</b>. A serious hospital stay is assumed to cost about ${crStr(q.ev0)} today, rising about ${q.hi}% a year — roughly ${crStr(q.evRet)} by your retirement age and ${crStr(q.ev70)} by 70. Your cover would pay for about ${n>=10?"10 or more":n.toFixed(1)} events of today's size, but only about ${(q.hc/q.evRet).toFixed(1)} at retirement-age prices. Cover bought today may need to grow; sub-limits, co-pay and waiting periods also matter.`);
-    } else L.push(`<b>Health cover:</b> not entered. For scale, a serious hospital stay is assumed to cost about ${crStr(q.ev0)} today, rising about ${q.hi}% a year (roughly ${crStr(q.evRet)} by your retirement age).`);
+      const lo=q.hc/q.hLo, hi=q.hc/q.hHi, verdict=q.hc<q.hLo?"<b>below</b> that range, so it may be low":q.hc<=q.hHi?"<b>within</b> that range":"<b>above</b> that range";
+      L.push(`<b>Health cover:</b> you entered <b>${crStr(q.hc)}</b>. A serious hospital stay can cost about ${crStr(q.hLo)} to ${crStr(q.hHi)} today in an Indian city — your cover is ${verdict}. Medical costs rise about ${q.hi}% a year, so the same stay may cost ${crStr(q.hRetLo)} to ${crStr(q.hRetHi)} by your retirement age and ${crStr(q.h70Lo)} to ${crStr(q.h70Hi)} by 70. Cover bought today may need topping up. Sub-limits, room-rent caps, co-pay and waiting periods matter as much as the headline amount.`);
+    } else L.push(`<b>Health cover:</b> not entered. For scale, a serious hospital stay can cost about ${crStr(q.hLo)} to ${crStr(q.hHi)} today in an Indian city, and medical costs rise about ${q.hi}% a year (so ${crStr(q.hRetLo)} to ${crStr(q.hRetHi)} by your retirement age).`);
   }
   L.push("This is an education-only estimate built from your inputs. We do not recommend any insurer or product. Please speak to a licensed insurance adviser (and a SEBI-registered investment adviser for investments) before buying.");
-  return plain?L.map(t):L;
+  return plain?L.map(stripTags):L;
 }
 function heirsHtml(R,S){
   const {p}=R, L=S.L, lad=[[5e6],[1e7],[2e7],[5e7]];
