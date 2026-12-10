@@ -50,7 +50,7 @@ window.FTIPS_DATA={"H": {"age": "Your age today, in completed years.", "retAge":
   var alts=Object.keys(map).sort(function(a,b){return b.length-a.length;}).map(function(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');});
   var RX=new RegExp('(^|[^A-Za-z0-9])('+alts.join('|')+')(?![A-Za-z0-9])','gi');
   var SKIP=/^(A|BUTTON|LABEL|SELECT|TEXTAREA|OPTION|SCRIPT|STYLE|INPUT|H1|CODE|SVG|CANVAS)$/;
-  function skip(n){ for(;n;n=n.parentNode){ if(n.nodeType===1){ if(n.classList&&(n.classList.contains('jg')||n.classList.contains('nojg'))) return true; if(SKIP.test(n.tagName)) return true; if(n.id==='tipsOff') return true; } } return false; }
+  function skip(n){ for(;n;n=n.parentNode){ if(n.nodeType===1){ if(n.classList&&(n.classList.contains('jg')||n.classList.contains('nojg'))) return true; if(SKIP.test(n.tagName)&&!(n.tagName==='A'&&n.classList.contains('sebi-link'))) return true; if(n.id==='tipsOff') return true; } } return false; }
   function openJ(el){
     var k=el.getAttribute('data-t'), d=T[k]; if(!d) return;
     show(el,'<span class="ftl">'+esc(k)+'</span>'+esc(d[1])+' <a href="glossary.html" target="_blank" rel="noopener">Full glossary ↗</a>',true,0);
@@ -75,8 +75,53 @@ window.FTIPS_DATA={"H": {"age": "Your age today, in completed years.", "retAge":
       if(out){ out.appendChild(document.createTextNode(s.slice(last))); node.parentNode.replaceChild(out,node); }
     });
   }
+
+  /* ---------- SEBI adviser lookup link (one place to switch it off) ---------- */
+  var SEBI_URL='https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=13'; // set to '' to turn every SEBI link off
+  var SEBI_RX=/SEBI-registered (?:investment )?advis[eo]rs?/gi, sebiOn=!!SEBI_URL;
+  var SEBI_NOLINK=/^(A|BUTTON|SELECT|TEXTAREA|OPTION|SCRIPT|STYLE|INPUT|CODE|SVG|CANVAS|TITLE)$/;
+  function linkSebi(root){
+    if(!sebiOn) return; root=root||document.body; if(!root) return;
+    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null), nodes=[], n;
+    while((n=w.nextNode())){ if(n.nodeValue.indexOf('SEBI-registered')<0) continue; var bad=false;
+      for(var p=n.parentNode;p&&p!==document.body;p=p.parentNode){ if(p.nodeType===1&&(SEBI_NOLINK.test(p.tagName)||(p.classList&&p.classList.contains('nosebi')))){bad=true;break;} }
+      if(!bad) nodes.push(n); }
+    nodes.forEach(function(node){
+      var s=node.nodeValue, last=0, m, out=null; SEBI_RX.lastIndex=0;
+      while((m=SEBI_RX.exec(s))){
+        if(!out) out=document.createDocumentFragment();
+        out.appendChild(document.createTextNode(s.slice(last,m.index)));
+        var a=document.createElement('a'); a.className='sebi-link'; a.href=SEBI_URL; a.target='_blank'; a.rel='noopener noreferrer';
+        a.title='Opens SEBI\u2019s list of registered investment advisers in a new tab'; a.textContent=m[0]; out.appendChild(a); last=m.index+m[0].length;
+      }
+      if(out){ out.appendChild(document.createTextNode(s.slice(last))); node.parentNode.replaceChild(out,node); }
+    });
+  }
+  function unlinkSebi(){
+    sebiOn=false;
+    Array.prototype.forEach.call(document.querySelectorAll('a.sebi-link'),function(a){
+      var f=document.createDocumentFragment(); while(a.firstChild) f.appendChild(a.firstChild); a.parentNode.replaceChild(f,a); });
+  }
+  // If SEBI's site can't be reached (while the visitor is online) the links quietly turn back into plain text.
+  // A browser cannot see an HTTP 404 on another site, so a wrongly-moved page needs SEBI_URL to be edited (or emptied) here.
+  function checkSebi(){
+    if(!sebiOn||!window.fetch||navigator.onLine===false) return;
+    try{
+      var ck=sessionStorage.getItem('findia_sebi_ok'); if(ck==='1') return; if(ck==='0'){ unlinkSebi(); return; }
+    }catch(e){}
+    var done=false, t=setTimeout(function(){ if(!done){ done=true; try{sessionStorage.setItem('findia_sebi_ok','0')}catch(e){} unlinkSebi(); } },9000);
+    fetch(SEBI_URL,{mode:'no-cors',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'}).then(function(){ if(done) return; done=true; clearTimeout(t); try{sessionStorage.setItem('findia_sebi_ok','1')}catch(e){} })
+      .catch(function(){ if(done) return; done=true; clearTimeout(t); if(navigator.onLine===false) return; try{sessionStorage.setItem('findia_sebi_ok','0')}catch(e){} unlinkSebi(); });
+  }
+  // The check runs only when a visitor points at, focuses or touches a SEBI link, so ordinary page views never contact SEBI.
+  ['mouseover','focusin','touchstart'].forEach(function(ev){ document.addEventListener(ev,function(e){ if(e.target.closest&&e.target.closest('a.sebi-link')) checkSebi(); },{passive:true}); });
+  window.FSEBI={
+    html:function(h){ return sebiOn?h.replace(SEBI_RX,function(m){return '<a href="'+SEBI_URL+'" target="_blank" rel="noopener noreferrer">'+m+'</a>';}):h; },
+    text:function(t){ if(!sebiOn) return t; var first=true; return t.replace(SEBI_RX,function(m){ if(first){first=false; return m+' ('+SEBI_URL+')';} return m; }); }
+  };
   var TARGETS='.tale,.hint,.why,.note,.sm,.lead,.sub,.eg,.small,#verdictText p,#verdictText li,.summary p,.summary li,.summary .nx,.eqnote,.glossable';
   function scan(root){
+    linkSebi(document.body);
     root=root||document; var els=root.querySelectorAll?root.querySelectorAll(TARGETS):[];
     for(var i=0;i<els.length;i++){
       var el=els[i]; if(el.getAttribute('data-jg')) continue; el.setAttribute('data-jg','1');
@@ -87,7 +132,7 @@ window.FTIPS_DATA={"H": {"age": "Your age today, in completed years.", "retAge":
   }
   document.addEventListener('click',function(e){
     var jg=e.target.closest&&e.target.closest('.jg');
-    if(jg){ e.preventDefault(); if(cur===jg&&!bub.hidden) hide(); else openJ(jg); return; }
+    if(jg){ if(jg.closest('a.sebi-link')) return; e.preventDefault(); if(cur===jg&&!bub.hidden) hide(); else openJ(jg); return; }
     if(bub.classList.contains('act')&&!bub.contains(e.target)) hide();
   });
   document.addEventListener('keydown',function(e){ if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('jg')) openJ(e.target); });

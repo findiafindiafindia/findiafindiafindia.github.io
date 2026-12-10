@@ -378,3 +378,4 @@ table.mtab{border-collapse:collapse;width:100%;font-size:14px}
 table.mtab th,table.mtab td{border:1px solid var(--line,#ccc);padding:6px 9px;text-align:left}
 table.mtab td.best{background:#e3f6ec;font-weight:700;color:#0d4a2f}
 :root[data-theme="dark"] table.mtab td.best{background:#10281d;color:#9be3bf}
+a.sebi-link{font-weight:600;text-underline-offset:2px}

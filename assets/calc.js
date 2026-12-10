@@ -493,7 +493,7 @@ function reportInputs(R){
   if(p.dependents||p.loans||p.termCover||p.healthCover) rows.push(["Protection inputs",`${p.dependents||0} dependents · loans ${short(p.loans||0)} · term cover ${short(p.termCover||0)} · health cover ${short(p.healthCover||0)}`]);
   return rows;
 }
-function reportText(R){
+function reportTextRaw(R){
   const S=buildSummary(R), hh=heirsHtml(R,S), line="-".repeat(60), out=[];
   out.push("FINDIA — YOUR RETIREMENT PLAN REPORT","Date: "+new Date().toLocaleDateString("en-IN"),"findiafindiafindia.github.io","",line,"SUMMARY",line,stripTags(hh.sentence),"");
   S.paras.forEach(x=>out.push(stripTags(x),"")); if(S.ai){ out.push("Non-liquid assets:"); S.ai.lines.forEach(x=>out.push(" - "+stripTags(x))); out.push(""); }
@@ -507,7 +507,9 @@ function reportText(R){
   out.push("","This is an educational estimate based on simulated futures, not investment, tax or financial advice. Markets, inflation, tax rules and health can differ from the assumptions.");
   return out.join("\n");
 }
-function reportHtml(R,word){
+function reportHtml(R,word){ const h=reportHtmlRaw(R,word); return window.FSEBI?window.FSEBI.html(h):h; }
+function reportText(R){ const t=reportTextRaw(R); return window.FSEBI?window.FSEBI.text(t):t; }
+function reportHtmlRaw(R,word){
   const S=buildSummary(R), hh=heirsHtml(R,S), p=R.p, esc=x=>String(x).replace(/&(?!amp;)/g,"&amp;").replace(/</g,"&lt;");
   const tbl=rows=>`<table class="kv">${rows.map(r=>`<tr><td>${r[0]}</td><td><b>${esc(r[1])}</b></td></tr>`).join("")}</table>`;
   let yr="";
