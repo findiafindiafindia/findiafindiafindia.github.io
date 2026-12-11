@@ -379,3 +379,13 @@ table.mtab th,table.mtab td{border:1px solid var(--line,#ccc);padding:6px 9px;te
 table.mtab td.best{background:#e3f6ec;font-weight:700;color:#0d4a2f}
 :root[data-theme="dark"] table.mtab td.best{background:#10281d;color:#9be3bf}
 a.sebi-link{font-weight:600;text-underline-offset:2px}
+
+/* "no fixed withdrawal rate" call-out: calm, with a gentle glow that stops after a few pulses */
+.nofix{display:flex;gap:12px;align-items:flex-start;background:#fff8e6;border:1.5px solid #e0a82e;border-left-width:6px;color:#4a3500;border-radius:12px;padding:12px 16px;margin:12px 0;font-size:15px;line-height:1.5;animation:nfpulse 2.6s ease-in-out 3}
+.nofix .nfi{font-size:24px;flex:none;line-height:1.2}
+.nofix b{color:#3a2a00}
+@keyframes nfpulse{0%,100%{box-shadow:0 0 0 0 rgba(224,168,46,0)}50%{box-shadow:0 0 0 6px rgba(224,168,46,.28)}}
+:root[data-theme="dark"] .nofix{background:#2b2410;border-color:#b98a22;color:#f3deaa}
+:root[data-theme="dark"] .nofix b{color:#ffe9b0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nofix{background:#2b2410;border-color:#b98a22;color:#f3deaa}:root:not([data-theme="light"]) .nofix b{color:#ffe9b0}}
+@media (prefers-reduced-motion:reduce){.nofix{animation:none}}
