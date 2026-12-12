@@ -57,8 +57,42 @@ async function runParadox(){
    '<p class="sm">A “₹0” means the money had run out by 92 in at least half of futures (table 2) or at least one in ten (table 3). Tables 2 and 3 show the shape behind table 1: at low spending, more equity usually lifts the middle outcome while the bad-future outcome can get worse (the tail-risk side); at high spending, a cautious mix runs out of growth (the return-sufficiency side). Equity here means the blended mix described on the calculators, rebalanced yearly. Same default assumptions as above.</p>';
   out.innerHTML=h;btn.disabled=false;
 }
+
+function pctl(arr,f){var a=Array.prototype.slice.call(arr).sort(function(x,y){return x-y});var x=(a.length-1)*f,lo=Math.floor(x),hi=Math.ceil(x);return a[lo]+(a[hi]-a[lo])*(x-lo)}
+function col(r,key,idx){var Y=r.out[key].length/r.n,a=[],k,v;for(k=0;k<r.n;k++){v=r.out[key][k*Y+idx];a.push(isNaN(v)?0:v)}return a}
+function pcs(x){return Math.round(x*100)+'%'}
+function lk(x){return x<=0?'₹0':x>=1e7?'₹'+(x/1e7).toFixed(1)+' Cr':'₹'+Math.round(x/1e5)+' L'}
+function cardsHtml(items){return '<div class="rcards">'+items.map(function(it){return '<div class="rcardx"><div class="rct">'+it.t+(it.hl?'<span class="rch">'+it.hl+'</span>':'')+'</div><dl>'+it.rows.map(function(r){return '<div><dt>'+r[0]+'</dt><dd>'+r[1]+'</dd></div>'}).join('')+'</dl></div>'}).join('')+'</div>'}
+async function runRules(){
+  var btn=$('rlRun'),out=$('rlOut');btn.disabled=true;out.innerHTML='<p class="sm">Running… five rules, a few seconds.</p>';
+  var cr=val('rlCorpus',0.5,200,3.2)*1e7, wr=val('rlRate',1.5,8,3.2)/100, age=60, last=29;
+  var rules=[['static','Fixed amount, raised with inflation'],['forego','Skip the inflation rise after a down year'],['vanguard','Percentage band (up 5%, down 2.5% a year)'],['endow','3-year average of the portfolio'],['fixedpct','Same % of the portfolio every year']];
+  var res=[],i;
+  for(i=0;i<rules.length;i++){(function(k){res.push(later(function(){var r=go(mk({age:age,retAge:age,lifeAge:90,savings:cr,monthlyExp:cr*wr/12,strategy:k,gFloor:1,gCap:1000,sims:2000}));
+    var sp=col(r,'spend',last),wl=col(r,'wealth',last);
+    return{ok:r.success,i:[pctl(sp,.1),pctl(sp,.5),pctl(sp,.9)],c:[pctl(wl,.1),pctl(wl,.5),pctl(wl,.9)]}}))})(rules[i][0])}
+  var data=[];for(i=0;i<res.length;i++)data.push(await res[i]);
+  var items=[];for(i=0;i<rules.length;i++){var d=data[i];items.push({t:rules[i][1],hl:'Lasts '+pc(d.ok),rows:[['Income in year 30 (poor / typical / good)',pcs(d.i[0])+' / '+pcs(d.i[1])+' / '+pcs(d.i[2])],['Money left at 90 (poor / typical / good)',lk(d.c[0])+' / '+lk(d.c[1])+' / '+lk(d.c[2])]]})}
+  var h=cardsHtml(items);
+  h+='<p class="sm">“Poor” is the unluckiest 10% of simulated futures, “typical” the middle, “good” the luckiest 10%. 100% means income is still what it was in year 1, in today’s money. Starting corpus: '+lk(cr)+' at 60, spending '+(wr*100).toFixed(1)+'% of it in year 1, for 30 years. Rules that follow the portfolio have no floor here, so you see their full swing.</p>';
+  var a=data[0],f=data[4],g=data[1];
+  h+='<p><b>What this run shows.</b> The fixed rule keeps income at 100% but the money left at 90 ranges from '+lk(a.c[0])+' (poor) to '+lk(a.c[2])+' (good). The follow-the-portfolio rule keeps the corpus in a tighter range ('+lk(f.c[0])+' to '+lk(f.c[2])+') but income in year 30 ranges from '+pcs(f.i[0])+' to '+pcs(f.i[2])+' of where it began. Skipping inflation increases protects the corpus (typical '+lk(g.c[1])+') by letting typical income slip to '+pcs(g.i[1])+'.</p>';
+  out.innerHTML=h;btn.disabled=false;
+}
+async function runAnnuity(){
+  var btn=$('anRun'),out=$('anOut');btn.disabled=true;out.innerHTML='<p class="sm">Running… four cases, a few seconds.</p>';
+  var C=val('anCorpus',0.5,200,3)*1e7, wr=val('anRate',2,8,4)/100, pay=val('anPay',3,16,7)/100, age=Math.round(val('anAge',55,75,60)), shares=[0,0.2,0.4,0.6],res=[],i;
+  for(i=0;i<shares.length;i++){(function(sh){res.push(later(function(){var ann=C*sh*pay;
+    var r=go(mk({age:age,retAge:age,lifeAge:age+30,savings:C*(1-sh),monthlyExp:C*wr/12,incomes:ann>0?[{amt:ann,from:age,grow:0}]:[],strategy:'static',sims:2000}));
+    return{ok:r.success,m:pctl(r.estate,.5),p:pctl(r.estate,.1)}}))})(shares[i])}
+  var data=[];for(i=0;i<res.length;i++)data.push(await res[i]);
+  var items=[];for(i=0;i<shares.length;i++){var d=data[i];items.push({t:shares[i]?(shares[i]*100)+'% of the corpus in an annuity':'No annuity (keep it all invested)',hl:'Lasts '+pc(d.ok),rows:[['Yearly annuity income',shares[i]?lk(C*shares[i]*pay):'none'],['Money left at the end (typical / bad case)',lk(d.m)+' / '+lk(d.p)]]})}
+  var h=cardsHtml(items);
+  h+='<p class="sm">Bought at '+age+' with a '+(pay*100).toFixed(1)+'% payout, level for life (it does not rise with inflation), no return of the purchase price, taxed as income. You spend '+(wr*100).toFixed(1)+'% of the full corpus in year 1, rising with inflation. “Money left” is in today’s ₹ at the end of 30 years; the bad case is the unluckiest 10% of futures. Try payout rates of 6%, 8% and 10%, and buying at 60 versus 70, to see how much the payout decides.</p>';
+  out.innerHTML=h;btn.disabled=false;
+}
 document.addEventListener('DOMContentLoaded',function(){
   if(typeof genPaths!=='function'){var e=document.querySelectorAll('.exp');for(var i=0;i<e.length;i++)e[i].style.display='none';return}
-  $('bkRun').addEventListener('click',runBucket);$('pxRun').addEventListener('click',runParadox);
+  $('bkRun').addEventListener('click',runBucket);$('pxRun').addEventListener('click',runParadox);$('rlRun').addEventListener('click',runRules);$('anRun').addEventListener('click',runAnnuity);
 });
 })();

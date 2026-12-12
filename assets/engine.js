@@ -140,7 +140,7 @@ function simulate(p,P,s,ov,out,rec){
   const st=p.stressOn?{from:X(p,'stressFrom',null)!=null?p.stressFrom-p.age:retIdx,n:Math.max(1,X(p,'stressYears',2)),eq:X(p,'stressEq',-30)/100,infl:X(p,'stressInfl',null)}:null;
   const inStress=i=>st&&i>=st.from&&i<st.from+st.n;
   const inflAt=i=>(inStress(i)&&st.infl!=null)?st.infl/100:P.infl[b+i];
-  const persons=p.couple?2:1, bucket=p.strategy==='bucket', guard=p.strategy==='guardrails', dyn=['vanguard','endow','hybrid','forego','ratchet'].includes(p.strategy);
+  const persons=p.couple?2:1, bucket=p.strategy==='bucket', guard=p.strategy==='guardrails', dyn=['vanguard','endow','hybrid','forego','ratchet','fixedpct'].includes(p.strategy);
   const lateF=a=>(a>=p.lateAge?1+p.latePct/100:1)*(a>=X(p,'lateAge2',999)?1+X(p,'latePct2',0)/100:1);
   const survF=a=>(H.firstDeath!=null&&a>H.firstDeath)?p.survPct/100:1;
   const glideYears=Math.max(1,H.planIdx-retIdx);
@@ -230,6 +230,7 @@ function simulate(p,P,s,ov,out,rec){
         const tgt=WR0*T/lifeBase, k=p.strategy;      // spend today's share of the portfolio, as at the start of retirement
         if(k==='vanguard') F=Math.min(F*1.05,Math.max(F*0.975,tgt));          // real spending may rise at most 5% / fall at most 2.5% a year
         else if(k==='endow'){ const h=[T].concat(hist.slice(-2)); F=WR0*(h.reduce((a,x)=>a+x,0)/h.length)/lifeBase; }
+        else if(k==='fixedpct') F=tgt;                                       // withdraw the same share of the portfolio every year (used on the Myths page)
         else if(k==='hybrid') F=0.5*F+0.5*tgt;                                // half steady, half follows the portfolio
         else if(k==='forego'){ if(T<=hist[hist.length-1]) F=F/(1+inflAt(i)); } // no inflation rise after a year the portfolio did not grow
         else if(k==='ratchet'){ if(T/cum>1.5*hist[0]/cum0&&i-lastR>=3){F*=1.10;lastR=i;} }   // permanent 10% raise when 50% above the start, at most every 3 years
