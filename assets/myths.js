@@ -41,12 +41,20 @@ async function runParadox(){
   var btn=$('pxRun'),out=$('pxOut');btn.disabled=true;out.innerHTML='<p class="sm">Running… this one does 15 sets of simulations, so give it a few seconds.</p>';
   var cr=val('pxCorpus',0.5,200,3)*1e7, shares=[20,40,60,80,100], rates=[2.5,4,6];
   var tab=[],ri,si;
-  for(ri=0;ri<rates.length;ri++){var row=[];for(si=0;si<shares.length;si++){(function(r,s){row.push(later(function(){return go(mk({savings:cr,monthlyExp:cr*r/100/12,eqPre:s,eqRet:s,eqEnd:s,sims:2000})).success}))})(rates[ri],shares[si]);}tab.push(row)}
-  var vals=[];for(ri=0;ri<tab.length;ri++){var rr=[];for(si=0;si<tab[ri].length;si++)rr.push(await tab[ri][si]);vals.push(rr)}
-  var h='<div class="tblwrap"><table class="mtab"><thead><tr><th>Spending in year 1</th>'+shares.map(function(s){return'<th>'+s+'% equity</th>'}).join('')+'</tr></thead><tbody>';
-  for(ri=0;ri<rates.length;ri++){var best=0;vals[ri].forEach(function(v,i){if(v>vals[ri][best])best=i});
-    h+='<tr><td>'+rates[ri]+'% of corpus</td>'+vals[ri].map(function(v,i){return'<td'+(i===best?' class="best"':'')+'>'+pc(v)+'</td>'}).join('')+'</tr>'}
-  h+='</tbody></table></div><p class="sm">Each cell: share of simulated futures in which the money lasts to 92. The highlighted cell is the best in its row. Equity here means the blended mix described on the calculators, rebalanced yearly. '+'Same default assumptions as above.</p>';
+  function stat(r){var a=Array.prototype.slice.call(r.estate).sort(function(x,y){return x-y}),q=function(f){var x=(a.length-1)*f,lo=Math.floor(x),hi=Math.ceil(x);return a[lo]+(a[hi]-a[lo])*(x-lo)};return{ok:r.success,med:q(0.5),p10:q(0.1)}}
+  for(ri=0;ri<rates.length;ri++){var row=[];for(si=0;si<shares.length;si++){(function(r,s){row.push(later(function(){return stat(go(mk({savings:cr,monthlyExp:cr*r/100/12,eqPre:s,eqRet:s,eqEnd:s,sims:2000})))}))})(rates[ri],shares[si]);}tab.push(row)}
+  var vals=[],meds=[],p10s=[];for(ri=0;ri<tab.length;ri++){var rr=[],mm=[],pp=[];for(si=0;si<tab[ri].length;si++){var st=await tab[ri][si];rr.push(st.ok);mm.push(st.med);pp.push(st.p10)}vals.push(rr);meds.push(mm);p10s.push(pp)}
+  var head='<thead><tr><th>Spending in year 1</th>'+shares.map(function(s){return'<th>'+s+'% equity</th>'}).join('')+'</tr></thead>';
+  function cr2(v){return v<=0?'₹0':v>=1e7?'₹'+(v/1e7).toFixed(1)+' Cr':'₹'+Math.round(v/1e5)+' L'}
+  function table(M,fmt,pickBest){var t='<div class="tblwrap"><table class="mtab">'+head+'<tbody>';
+    for(ri=0;ri<rates.length;ri++){var best=0;if(pickBest)M[ri].forEach(function(v,i){if(v>M[ri][best])best=i});var hl=pickBest&&M[ri][best]>0;
+      t+='<tr><td>'+rates[ri]+'% of corpus</td>'+M[ri].map(function(v,i){return'<td'+(hl&&i===best?' class="best"':'')+'>'+fmt(v)+'</td>'}).join('')+'</tr>'}
+    return t+'</tbody></table></div>'}
+  var h='<h3 class="sm" style="margin:6px 0">1. Chance the money lasts to 92</h3>'+table(vals,pc,true)+
+   '<p class="sm">Share of simulated futures in which the money lasts to 92. The highlighted cell is the best in its row.</p>'+
+   '<h3 class="sm" style="margin:14px 0 6px">2. A typical future: what is left at 92 (middle outcome, in today’s money)</h3>'+table(meds,cr2,true)+
+   '<h3 class="sm" style="margin:14px 0 6px">3. A bad future: what is left at 92 in the unluckiest 10% of futures (today’s money)</h3>'+table(p10s,cr2,true)+
+   '<p class="sm">A “₹0” means the money had run out by 92 in at least half of futures (table 2) or at least one in ten (table 3). Tables 2 and 3 show the shape behind table 1: at low spending, more equity usually lifts the middle outcome while the bad-future outcome can get worse (the tail-risk side); at high spending, a cautious mix runs out of growth (the return-sufficiency side). Equity here means the blended mix described on the calculators, rebalanced yearly. Same default assumptions as above.</p>';
   out.innerHTML=h;btn.disabled=false;
 }
 document.addEventListener('DOMContentLoaded',function(){
