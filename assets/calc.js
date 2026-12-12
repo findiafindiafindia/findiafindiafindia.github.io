@@ -431,6 +431,61 @@ function heirsHtml(R,S){
   const rows=[[L,true],...lad.map(x=>[x[0],false]).filter(x=>x[0]!==L)].sort((a,b)=>a[0]-b[0]);
   return {sentence,table:`<table class="ladder"><tbody>${rows.map(([v,on])=>`<tr class="${on?"on":""}"><td>Heirs get at least ${crStr(v)}</td><td>${pc(heirChance(R,v),0)}</td></tr>`).join("")}</tbody></table>`};
 }
+
+/* ---------- "what is pulling this number down?" ---------- */
+function cushionInfo(R){
+  const p=R.p,H=horizon(p),n0=R.main.need0,retYears=H.planEnd-Math.max(p.retAge,p.age);
+  const a=Array.from(R.main.corpusAtRet).filter(x=>isFinite(x)).sort((x,y)=>x-y);
+  if(!a.length||!(n0>0)||retYears<=0) return null;
+  const c=pct(a,.5); return {c,n0,cover:c/n0,retYears};
+}
+function cushionText(R){
+  const k=cushionInfo(R); if(!k) return "";
+  const cov=k.cover>=10?Math.round(k.cover):Math.round(k.cover*10)/10;
+  let t=`At retirement your investments (typically ${short(k.c)} in today's money) would pay for about <b>${cov} years</b> of your spending if they earned nothing above inflation. You are planning for <b>${k.retYears} years</b>.`;
+  t+=k.cover<k.retYears*1.25?` That leaves little or no cushion, so hospital bills, care costs, tax and any weak stretch of markets must be paid for by returns above inflation.`:` That is a comfortable cushion; most of the remaining risk comes from poor sequences of market returns early in retirement.`;
+  return t;
+}
+function pullHtml(R){
+  const t=cushionText(R); if(!t) return "";
+  const need=R.main.success<0.995;
+  return `<div class="pullbox" id="pullBox"><p><b>🔍 What is pulling this number down?</b></p><p>${t}</p>${need?`<button class="btn small" type="button" id="pullBtn">Show what costs me the most</button><div id="pullOut" aria-live="polite"></div>`:""}</div>`;
+}
+async function runPull(R){
+  const btn=$("pullBtn"), out=$("pullOut"); if(!btn||!out) return; btn.disabled=true;
+  const p=R.p, tgt=p.target/100, H=horizon(p), say=m=>{out.innerHTML=`<p class="note">${m}</p>`};
+  try{
+    const vars=[];
+    if(p.premium>0||p.health>0) vars.push(["Without the insurance premium and routine medical you entered",{premium:0,health:0}]);
+    if(p.medEvents) vars.push(["Without random big hospital bills",{medEvents:false}]);
+    if(p.ltcOn) vars.push(["Without long-term-care costs",{ltcOn:false}]);
+    if(p.taxMode!=="none") vars.push(["Without tax",{taxMode:"none"}]);
+    if(vars.length>1){ const all={}; vars.forEach(v=>Object.assign(all,v[1])); vars.push([vars.length===2?"Without either":"Without any of these",all]); }
+    const rows=[["As you entered it",R.main.success]];
+    for(const [lab,o] of vars){ say("Re-running: "+lab.toLowerCase()+"…"); await tick(); rows.push([lab,runAll({...p,...o},R.P,null,false).success]); }
+    say("Working out how far your investments must beat inflation…"); await tick();
+    const det=r=>{ const m=p.inflMean+r, q={...p,model:"mc",stressOn:false,sims:1000,inflSD:0,eqSD:0,debtSD:0,intlSD:0,goldSD:0,eqMean:m,debtMean:m,intlMean:m,goldMean:m}; return runAll(q,genPaths(q),null,false).success; };
+    let lo=-2, hi=8, be;
+    if(det(lo)>=tgt) be=-Infinity; else if(det(hi)<tgt) be=Infinity; else { for(let k=0;k<7;k++){ const mid=(lo+hi)/2; if(det(mid)>=tgt) hi=mid; else lo=mid; } be=hi; }
+    const yrs=H.planEnd-Math.max(p.retAge,p.age), r0=Math.max(0,p.retAge-p.age), P=R.P, Y=P.Y, n=P.n, w=weights(p,(p.eqRet+p.eqEnd)/2), g=[];
+    if(yrs>0) for(let s=0;s<n;s++){ let lg=0; for(let i=r0;i<r0+yrs&&i<Y;i++){ const b=s*Y+i, rr=w[0]*P.eq[b]+w[1]*P.intl[b]+w[2]*P.gold[b]+w[3]*P.debt[b]; lg+=Math.log(Math.max(0.01,(1+rr)/(1+P.infl[b]))); } g.push(Math.exp(lg/yrs)-1); }
+    g.sort((a,b)=>a-b);
+    const med=g.length?pct(g,.5)*100:NaN, f1=x=>(x>=0?"+":"−")+Math.abs(x).toFixed(1)+"%";
+    let h="";
+    if(rows.length>1) h+=`<table class="ladder"><tbody>${rows.map(([l,sv],i)=>`<tr${i===0?' class="on"':""}><td>${l}</td><td>${pc(sv)}</td></tr>`).join("")}</tbody></table>`;
+    else h+=`<p class="note">None of the extra costs (random hospital bills, care costs, tax) is switched on in your plan, so the gap to 100% comes from the ups and downs of markets.</p>`;
+    if(be===-Infinity) h+=`<p>Even if your investments lost a little to inflation every year, the plan would still meet your ${p.target}% target, so what remains is market ups and downs.</p>`;
+    else if(be===Infinity) h+=`<p>Your spending is high for this corpus: even investments that beat inflation by 8% a year, every year, would not meet your ${p.target}% target.</p>`;
+    else {
+      h+=`<p>To meet your ${p.target}% target, your investments would need to beat inflation by about <b>${be.toFixed(1)}% a year, every year</b>, with no ups and downs.`;
+      if(g.length){ const below=g.filter(x=>x<be/100).length/g.length; h+=` Your mix's typical after-inflation return over these ${yrs} years was ${f1(med)} a year, but in <b>${pc(below,0)}</b> of simulated futures it came in below ${be.toFixed(1)}%. Those are mostly the futures where the money runs out, and that is what keeps your chance below 100%.`; }
+      h+=`</p>`;
+    }
+    h+=`<p class="note">Each line is a separate re-run of the same ${n.toLocaleString("en-IN")} futures with one assumption switched off. It shows what each cost does to your number; it is not a suggestion to ignore these costs. The "beat inflation" figure uses fixed returns with the same expenses, tax and random hospital bills.</p>`;
+    out.innerHTML=h;
+  }catch(e){ console.error(e); out.innerHTML=`<p class="note">Could not run this check. Please try again.</p>`; }
+  btn.disabled=false;
+}
 function renderSummary(R){
   const el=$("summaryCard"); if(!el) return; const S=buildSummary(R), p=R.p, hh=heirsHtml(R,S);
   const hasA=p.assets&&p.assets.length;
@@ -443,6 +498,7 @@ function renderSummary(R){
     <div id="heirLadder">${hh.table}</div>
     <p class="note" style="margin:2px 0 8px">Heirs: typical (median) estate ${crStr(S.hs.p50)}; in the less lucky 10% of futures ${S.hs.p10>0?crStr(S.hs.p10)+" or less":"nothing left"}. Measured at age ${horizon(p).planEnd}, in today's money, before any inheritance-related costs.</p>
     ${S.paras.map(x=>`<p>${x}</p>`).join("")}
+    ${pullHtml(R)}
     ${S.ai?`<p><b>Your non-liquid assets</b></p><ul class="steps">${S.ai.lines.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}
     <p><b>🛡️ Protection check</b></p><ul class="steps">${protHtml(R).map(x=>`<li>${x}</li>`).join("")}</ul>
     <p><b>Next steps</b></p><ul class="steps">${S.steps.map(x=>`<li>${x}</li>`).join("")}</ul>
@@ -458,6 +514,7 @@ function renderSummary(R){
   $("heirAmt").addEventListener("change",()=>{ const v=parseMoney($("heirAmt").value); if(!isFinite(v)){ $("heirAmt").value=Math.round(heirThreshold(p)).toLocaleString("en-IN"); return; }
     lsSet(HEIR_KEY,String(v)); const S2=buildSummary(R), h2=heirsHtml(R,S2);
     $("heirPct").textContent=pc(S2.pH,0); $("heirAmtTxt").textContent=crStr(S2.L); $("heirLadder").innerHTML=h2.table; $("heirAmt").value=Math.round(v).toLocaleString("en-IN"); });
+  if($("pullBtn")) $("pullBtn").addEventListener("click",()=>runPull(R));
   $("repPdf").addEventListener("click",()=>printReport(R));
   $("repDoc").addEventListener("click",()=>download("findia-retirement-report.doc","application/msword",reportHtml(R,true)));
   $("repTxt").addEventListener("click",()=>download("findia-retirement-report.txt","text/plain",reportText(R)));
@@ -497,6 +554,7 @@ function reportTextRaw(R){
   const S=buildSummary(R), hh=heirsHtml(R,S), line="-".repeat(60), out=[];
   out.push("FINDIA — YOUR RETIREMENT PLAN REPORT","Date: "+new Date().toLocaleDateString("en-IN"),"findiafindiafindia.github.io","",line,"SUMMARY",line,stripTags(hh.sentence),"");
   S.paras.forEach(x=>out.push(stripTags(x),"")); if(S.ai){ out.push("Non-liquid assets:"); S.ai.lines.forEach(x=>out.push(" - "+stripTags(x))); out.push(""); }
+  { const ct=cushionText(R).replace(/<[^>]+>/g,""); if(ct){ out.push("PLAN CUSHION"); out.push(" - "+ct); out.push(""); } }
   out.push("PROTECTION CHECK"); protHtml(R,true).forEach(x=>out.push(" - "+x)); out.push("");
   out.push("NEXT STEPS"); S.steps.forEach((x,i)=>out.push(` ${i+1}. ${stripTags(x)}`));
   out.push("",line,"KEY NUMBERS",line); reportKeyFigures(R).forEach(r=>out.push(`${r[0]}: ${r[1]}`));
@@ -524,6 +582,7 @@ function reportHtmlRaw(R,word){
   <div class="box big">${hh.sentence}</div>
   <h2>Summary</h2>${S.paras.map(x=>`<p>${x}</p>`).join("")}
   ${S.ai?`<p><b>Non-liquid assets</b></p><ul>${S.ai.lines.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}
+  ${cushionText(R)?`<p><b>Plan cushion</b></p><p>${cushionText(R)}</p>`:""}
   <p><b>Protection check</b></p><ul>${protHtml(R).map(x=>`<li>${x}</li>`).join("")}</ul>
   <p><b>Next steps</b></p><ol>${S.steps.map(x=>`<li>${x}</li>`).join("")}</ol>
   <h2>Key numbers</h2>${tbl(reportKeyFigures(R))}
