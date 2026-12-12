@@ -96,6 +96,7 @@ function matches(){
     return true; });
 }
 function sync(){
+  if(window.__peekStop&&window.__peekReady)window.__peekStop();
   Object.keys(pathByState).forEach(function(s){pathByState[s].classList.toggle('sel',s===sel.state)});
   drawCities();
   var m=matches(), box=$('rlist'), more=$('rmore');
@@ -120,6 +121,23 @@ function init(){
   $('rlist').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.rcopy');if(!b)return;var v=b.getAttribute('data-reg'),old=b.getAttribute('data-l')||b.textContent;b.setAttribute('data-l',old);
     function done(){b.textContent=v+' \u2713 copied \u2013 paste it into SEBI\u2019s search';setTimeout(function(){b.textContent=old},2600)}
     try{navigator.clipboard.writeText(v).then(done,function(){window.prompt('Copy this registration number:',v)})}catch(err){window.prompt('Copy this registration number:',v)}});
+  /* one-time slow "peek" scroll so people see the list is long. Runs once, never loops, stops on any touch or interaction. It is not a ranking: the list is A-Z. */
+  (function(){
+    var box=$('rlist'),on=false,raf=0,done=false,last=0,phase=0,ready=false,pos=0;
+    try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch(e){}
+    function stop(){on=false;done=true;if(raf)cancelAnimationFrame(raf);raf=0}
+    window.__peekStop=stop;
+    ['pointerdown','wheel','touchstart','keydown','focusin','mouseenter'].forEach(function(ev){box.addEventListener(ev,stop,{passive:true})});
+    ['rq','rstate'].forEach(function(id){var n=$(id);if(n){n.addEventListener('focus',stop);n.addEventListener('pointerdown',stop)}});
+    function tick(t){
+      if(!on)return;var dt=last?Math.min(64,t-last):16;last=t;
+      if(phase===0){pos+=dt*0.035;box.scrollTop=pos;if(pos+box.clientHeight>=box.scrollHeight-2)phase=1}
+      else{pos-=dt*0.5;box.scrollTop=Math.max(0,pos);if(pos<=0){box.scrollTop=0;stop();return}}
+      raf=requestAnimationFrame(tick)}
+    function begin(){if(done||on||box.scrollHeight<=box.clientHeight)return;on=true;last=0;pos=box.scrollTop;raf=requestAnimationFrame(tick)}
+    if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting&&e.intersectionRatio>=0.6){setTimeout(function(){if(!done)begin()},900);io.disconnect()}})},{threshold:[0.6]});io.observe(box)}
+    ready=true;setTimeout(function(){window.__peekReady=true},0);
+  })();
   $('rclear').addEventListener('click',clearAll); $('rmore').addEventListener('click',function(){shown+=30;sync()});
   svg.addEventListener('click',function(e){ if(e.target===svg||e.target.classList.contains('rframe')) { if(sel.state||sel.city) clearAll(); } });
   $('rreset').addEventListener('click',clearAll);
