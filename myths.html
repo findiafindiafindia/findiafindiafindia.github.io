@@ -65,6 +65,42 @@
     <p class="sm">Reading it: in the light-spending row the best mix tends to sit towards the lower-equity end, and in the heavy-spending row it moves towards higher equity. That is the paper’s pattern, reproduced with this site’s assumptions. Your own result will change with your return assumptions.</p>
   </section>
 
+  <section class="card myth" id="rules">
+    <h2>Myth: “A smarter withdrawal rule gives you steady income and a safe corpus”</h2>
+    <p><span class="mverdict mid">You choose which one to give up</span></p>
+    <p><b>The idea.</b> Instead of withdrawing a fixed amount every year, link spending to the portfolio: skip the inflation rise after a bad year, cap how much spending can change each year, average the portfolio over three years, or take the same percentage every year.</p>
+    <p><b>What the research says.</b> An India study of these rules (<a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5381648" target="_blank" rel="noopener">“Dynamic withdrawal strategies…”</a>, which this site’s flexible-spending options are based on) reports that every rule moves the risk somewhere else. A fixed inflation-adjusted amount keeps income steady but can leave very little (or a lot) of the corpus. Rules that follow the portfolio protect the corpus but income can fall to roughly half of the starting level in poor markets. The author also reports that capping yearly changes (the percentage band) ended up very close to the plain fixed-percentage rule. That is a summary of the author’s results, not a re-derivation.</p>
+    <div class="exp">
+      <h3>Test it yourself</h3>
+      <div class="expin">
+        <label>Corpus at 60 (₹ crore)<input id="rlCorpus" type="number" inputmode="decimal" value="3.2" min="0.5" max="200" step="0.1"></label>
+        <label>Spending in year 1 (% of corpus)<input id="rlRate" type="number" inputmode="decimal" value="3.2" min="1.5" max="8" step="0.1"></label>
+        <button id="rlRun" class="btn" type="button">Compare the five rules</button>
+      </div>
+      <div id="rlOut" aria-live="polite"></div>
+    </div>
+    <p class="sm">Reading it: the fixed rule is the only one with the same income every year, and in the default run it has the widest swing in money left. Averaging over three years barely changes how much income moves in the long run. The Detailed and Expert calculators let you apply the first four of these rules to your own plan; the same-percentage rule is shown here for comparison only.</p>
+  </section>
+
+  <section class="card myth" id="annuity">
+    <h2>Myth: “An annuity is the safe answer, guaranteed income ends the worry”</h2>
+    <p><span class="mverdict mid">Certainty has a price, and the payout rate decides if it is worth it</span></p>
+    <p><b>The idea.</b> Hand part of your corpus to an insurer in exchange for income for life, so that you cannot outlive that part of your money.</p>
+    <p><b>What the research says.</b> An India study (<a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7171358" target="_blank" rel="noopener">“Annuities and retirement sustainability…”</a>) reports that putting more of the corpus into an annuity lowers the typical money left at the end, and that whether it improves the chance the money lasts depends on the payout rate, the withdrawal rate and the age at purchase. It also reports that payout rates without return of purchase price rise with the age you buy and are much flatter for products that return the price. We have not re-derived their figures, and payout rates change, so use quotes you have in hand. We do not recommend any product; an annuity is an insurance contract, so talk to a licensed adviser before buying.</p>
+    <div class="exp">
+      <h3>Test it yourself</h3>
+      <div class="expin">
+        <label>Corpus at purchase (₹ crore)<input id="anCorpus" type="number" inputmode="decimal" value="3" min="0.5" max="200" step="0.1"></label>
+        <label>Spending in year 1 (% of corpus)<input id="anRate" type="number" inputmode="decimal" value="4" min="2" max="8" step="0.1"></label>
+        <label>Annuity payout (% a year)<input id="anPay" type="number" inputmode="decimal" value="7" min="3" max="16" step="0.1"></label>
+        <label>Age when you buy<input id="anAge" type="number" inputmode="numeric" value="60" min="55" max="75" step="1"></label>
+        <button id="anRun" class="btn" type="button">Run the comparison</button>
+      </div>
+      <div id="anOut" aria-live="polite"></div>
+    </div>
+    <p class="sm">Reading it: money left at the end always falls as the annuity share grows, because that money is gone. Whether the chance of lasting rises depends on the payout. At a low payout the annuity can make things worse, because a level income loses buying power to inflation. At a high payout or a later age it can help a lot. The model here is simple: level income, no return of price, no insurer risk, taxed as income.</p>
+  </section>
+
   <section class="card myth" id="target">
     <h2>Myth: “Work out the corpus you need, then save towards that number”</h2>
     <p><span class="mverdict ok">Works, but can overshoot</span></p>
