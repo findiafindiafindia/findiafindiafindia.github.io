@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Find a SEBI-registered investment adviser on a map of India | Findia</title>
+<meta name="description" content="Map and list of SEBI-registered investment advisers by state and city, from SEBI's public list. A directory, not a recommendation.">
+<meta property="og:title" content="Find a SEBI-registered investment adviser on a map of India | Findia"><meta property="og:description" content="Map and list of SEBI-registered investment advisers by state and city, from SEBI's public list. A directory, not a recommendation."><meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+
+</head>
+<body>
+<div class="sitehead">
+<header class="topbar">
+  📺 More insights on our YouTube channel —
+  <a href="https://www.youtube.com/@Findia-FinancialIndependence" target="_blank" rel="noopener">Subscribe Now</a>
+  · Questions: <b>findiafindiafindia</b> on Gmail
+</header>
+<nav class="sitenav" aria-label="Main"><div class="in">
+  <a class="brand" href="index.html">Findia</a>
+  <a class="nl" href="index.html">Home</a><a class="nl" href="how-it-works.html">How it works</a><a class="nl" href="myths.html">Myths</a><a class="nl" href="advisers.html" aria-current="page">Advisers map</a>
+  <span class="grp"><small>Calculator</small><a class="nl" href="calculator-simple.html">Simple</a><a class="nl" href="calculator-detailed.html">Detailed</a><a class="nl" href="calculator-expert.html">Expert</a></span>
+  <a class="nl" href="my-plan.html">My plan</a><a class="nl" href="training.html">Training</a>
+  <span class="grp"><a class="nl" href="whatsapp.html">WhatsApp tool</a><a class="nl" href="videos.html">YouTube</a></span>
+  <span class="sp"></span>
+  <button class="nt" id="navTheme" type="button" aria-label="Switch light or dark theme" title="Light / dark">◐</button>
+</div></nav>
+</div>
+<main class="wrap">
+  <section class="hero"><h1>🗺️ Find a registered investment adviser</h1>
+  <p>Every SEBI-registered investment adviser on SEBI’s public list, placed on a map of India. Tap a state or a city to see who is registered there. This is a directory, not a recommendation: we do not rank, rate or endorse anyone.</p></section>
+  <div class="privacy" role="note"><span class="lk" aria-hidden="true">🔒</span><div><b>No login. No phone number. Nothing leaves your browser.</b><br>Your numbers stay on your own device — your finances never sit in a broker’s or an app’s database.</div></div>
+  <section class="card advdate" id="rage" role="note"><div class="advdate1">📅 <b>List date: SEBI’s list “as on” <span id="rdate1"></span></b> · copied by us on <span id="rdate2"></span> (<span id="rdays"></span>)</div><div class="sm" id="rageText"></div></section>
+  <section class="card advnote"><p class="sm"><b>Before you rely on this:</b> registrations can lapse or be suspended after this list was copied, and an address on the list may not be where an adviser actually works. Always confirm a registration number on <a class="sebi-link" href="https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=13" target="_blank" rel="noopener noreferrer">SEBI’s official list of registered investment advisers</a> before you share any money or personal details. Only a SEBI-registered investment adviser can give you personal investment advice, and our calculators do not.</p>
+  <p class="sm"><b>Is every registration “active”?</b> We list only advisers that were on SEBI’s official list on the date above, and every one of them shows a registration with no end date (“Perpetual”). SEBI’s own FAQ says a registration <a class="sebi-link" href="https://www.sebi.gov.in/sebi_data/faqfiles/aug-2025/1755174193178.pdf" target="_blank" rel="noopener noreferrer">stays valid until SEBI suspends or cancels it</a> (and fees are paid). The list does not show a status, so we cannot see suspensions, cancellations or unpaid fees that happened after the date above. To check, open SEBI’s website, go to Intermediaries / Market Infrastructure Institutions, then Recognised Intermediaries, choose Investment Adviser and search the registration number. Tap a registration number below to copy it.</p></section>
+
+  <section class="advgrid">
+    <div class="card advmap">
+      <div class="advctl">
+        <label class="advf">Search name, registration number or city<input id="rq" type="search" placeholder="e.g. Pune, or INA000…" autocomplete="off"></label>
+        <label class="advf">State or union territory<select id="rstate"></select></label>
+        <button id="rclear" class="btn ghost" type="button" style="display:none">✕ Clear</button>
+      </div>
+      <div class="rwrap"><svg id="rmap" viewBox="0 0 28 31" role="group" aria-label="Map of India with registered investment advisers by state and city"></svg><div id="rtip" class="rtip" role="status"></div>
+        <p id="rnogeo" class="sm" style="display:none;margin:6px 0 0">The state outlines are not loaded, so only city dots are shown.</p>
+        <button id="rreset" class="btn ghost small rzoom" type="button">↺ Reset map</button></div>
+      <div class="rlegend"><span><i class="sw s1"></i>few</span><span><i class="sw s2"></i></span><span><i class="sw s3"></i>many advisers in the state</span><span><i class="dot"></i>city (bigger = more)</span></div>
+    </div>
+    <div class="card advlist">
+      <p id="rhead" class="rhead" aria-live="polite"></p>
+      <ul id="rlist" class="rlist"></ul>
+      <button id="rmore" class="btn ghost" type="button" style="display:none">Show more</button>
+    </div>
+  </section>
+
+  <section class="card"><p class="sm"><b>About this list.</b> Copied from SEBI’s public list of registered investment advisers (shown by SEBI “as on” <span id="rasof"></span>), on <span id="rcol"></span>. SEBI listed <span id="rn2"></span> entries; <span id="rn1"></span> had distinct registration numbers, and <span id="rn3"></span> of those could be placed on a city. The rest are counted in their state, or shown under “address not listed” when SEBI’s list has no address. City and state are read from the address text, so a few may be placed on the wrong city. We keep only the name, registration number and city and state. We do not publish emails or phone numbers. This list is a snapshot and will go out of date.</p>
+  <p class="sm"><b>About the map.</b> State outlines are © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL), simplified, and drawn to follow the Government of India’s depiction of India’s boundaries, including all of Jammu and Kashmir and Ladakh. They are a best-effort drawing, not an official or survey-grade map. For the official map, see the Survey of India.</p></section>
+</main>
+<footer>
+  <a href="index.html">Home</a> · <a href="how-it-works.html">How it works</a> · <a href="calculator-simple.html">Calculator</a> · <a href="my-plan.html">My plan</a> · <a href="training.html">Free training</a> · <a href="myths.html">Myths &amp; evidence</a> · <a href="advisers.html">Advisers map</a> · <a href="glossary.html">Glossary</a> · <a href="whatsapp.html">WhatsApp tool</a> · <a href="videos.html">YouTube</a><br>
+  Findia · Educational tool only, not investment, tax or financial advice. Tax rules and scheme rates change — verify with a qualified professional.<br>
+  No login, no phone number — your inputs stay in your browser. Questions: findiafindiafindia on Gmail.
+</footer>
+<script src="assets/site.js"></script>
+<script src="assets/tips.js"></script>
+<script src="assets/ria-data.js"></script>
+<script src="assets/india-states.js"></script>
+<script src="assets/advisers.js"></script>
+</body>
+</html>
