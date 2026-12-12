@@ -389,3 +389,44 @@ a.sebi-link{font-weight:600;text-underline-offset:2px}
 :root[data-theme="dark"] .nofix b{color:#ffe9b0}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nofix{background:#2b2410;border-color:#b98a22;color:#f3deaa}:root:not([data-theme="light"]) .nofix b{color:#ffe9b0}}
 @media (prefers-reduced-motion:reduce){.nofix{animation:none}}
+
+/* advisers map */
+.advnote{border-left:6px solid #e0a82e}
+.advgrid{display:grid;grid-template-columns:1fr;gap:14px;margin:12px 0}
+@media (min-width:960px){.advgrid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.advmap{position:sticky;top:70px}}
+.advctl{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:10px}
+.advf{display:flex;flex-direction:column;font-size:13px;gap:3px;flex:1 1 170px}
+.advf input,.advf select{padding:9px;border:1px solid var(--line,#bbb);border-radius:8px;font-size:16px;background:var(--card,#fff);color:inherit;min-width:0}
+.rwrap{position:relative;--rm-none:#e9eeea;--rm-line:#7d8f84;--rm-sel:#b45309;--rm-dot:#c2410c;background:#f4f8f5;border:1px solid var(--line,#ccc);border-radius:12px;overflow:hidden}
+:root[data-theme="dark"] .rwrap{--rm-none:#25302a;--rm-line:#6c7f73;--rm-sel:#fbbf24;--rm-dot:#fb923c;background:#141a17}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rwrap{--rm-none:#25302a;--rm-line:#6c7f73;--rm-sel:#fbbf24;--rm-dot:#fb923c;background:#141a17}}
+#rmap{display:block;width:100%;height:auto;max-height:78vh}
+.rframe{fill:none;stroke:var(--rm-line);stroke-dasharray:.2 .3;stroke-width:.05}
+.rst{stroke:var(--rm-line);stroke-width:.7;cursor:pointer;outline:none;transition:fill .15s}
+.rst:hover,.rst:focus-visible{stroke:var(--rm-sel);stroke-width:1.6}
+.rst.sel{stroke:var(--rm-sel);stroke-width:2.2}
+.rct{fill:var(--rm-dot);fill-opacity:.82;stroke:#fff;stroke-width:.04;cursor:pointer;outline:none;transition:opacity .15s}
+:root[data-theme="dark"] .rct{stroke:#111}
+.rct:hover,.rct:focus-visible{fill-opacity:1;stroke:var(--rm-sel);stroke-width:.09}
+.rct.act{stroke:var(--rm-sel);stroke-width:.11;fill-opacity:1}
+.rct.dim{opacity:.18}
+.rtip{display:none;position:absolute;pointer-events:none;background:#0f2a1e;color:#fff;font-size:13px;padding:6px 9px;border-radius:8px;line-height:1.35;z-index:5;max-width:170px}
+.rzoom{position:absolute;right:8px;bottom:8px}
+.rlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;margin-top:8px;color:var(--muted,#555);align-items:center}
+.rlegend .sw{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:4px;vertical-align:-2px;border:1px solid var(--line,#aaa)}
+.rlegend .s1{background:hsl(150,33%,84%)}.rlegend .s2{background:hsl(150,48%,62%)}.rlegend .s3{background:hsl(150,65%,36%)}
+.rlegend .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#c2410c;margin-right:4px;vertical-align:-1px}
+.rhead{margin:0 0 8px;font-size:15px}
+.rlist{list-style:none;margin:0 0 10px;padding:0;max-height:560px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:10px}
+.rlist li{padding:9px 12px;border-bottom:1px solid var(--line,#e5e5e5)}.rlist li:last-child{border-bottom:0}
+.rn{font-weight:600;font-size:14.5px;overflow-wrap:anywhere}.rm{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--muted,#555);margin-top:2px}
+.rreg{font-family:ui-monospace,Menlo,monospace}.rempty{color:var(--muted,#666)}
+
+.advdate{border-left:6px solid #1f7a52;background:#eaf6ef;color:#0d3b27}
+.advdate.old{border-left-color:#c2410c;background:#fff1e8;color:#5a1f06}
+.advdate1{font-size:15px;margin-bottom:2px}
+:root[data-theme="dark"] .advdate{background:#10281d;color:#bdeed4}
+:root[data-theme="dark"] .advdate.old{background:#2c1a10;color:#ffd7bd}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .advdate{background:#10281d;color:#bdeed4}:root:not([data-theme="light"]) .advdate.old{background:#2c1a10;color:#ffd7bd}}
+button.rcopy{background:none;border:0;padding:0;cursor:pointer;color:inherit;text-align:left;text-decoration:underline dotted;text-underline-offset:3px;font-size:inherit}
+button.rcopy:hover,button.rcopy:focus-visible{color:var(--rm-sel,#b45309)}
