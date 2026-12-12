@@ -9,6 +9,9 @@ var X0=68,X1=98,Y0=6,Y1=37.6,K=Math.cos(22*Math.PI/180);
 function px(lon){return (lon-X0)*K} function py(lat){return Y1-lat}
 var W=(X1-X0)*K, H=Y1-Y0, VB0={x:0,y:0,w:W,h:H}, vb={x:0,y:0,w:W,h:H};
 var rows=D.rows.map(function(r){return{name:r[0],reg:r[1],city:r[2],state:r[3],lat:r[4],lon:r[5],since:r[6]||''}});
+/* fresh random order on every visit, so no firm always sits at the top (the data file itself is A-Z). Fisher-Yates with crypto randomness where available. */
+(function(){function rnd(n){try{var u=new Uint32Array(1);crypto.getRandomValues(u);return u[0]%n}catch(e){return Math.floor(Math.random()*n)}}
+  for(var i=rows.length-1;i>0;i--){var j=rnd(i+1),t=rows[i];rows[i]=rows[j];rows[j]=t}})();
 var sel={state:'',city:'',q:''}, shown=30, stateCount={}, cityAgg={}, geo=null, pathByState={}, normMap={};
 function norm(s){return String(s||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z]/g,'')}
 rows.forEach(function(r){ var s=r.state||'(address not listed)'; stateCount[s]=(stateCount[s]||0)+1;
@@ -92,7 +95,7 @@ function matches(){
     if(sel.state==='(address not listed)'){ if(r.state) return false }
     else if(sel.state&&r.state!==sel.state) return false;
     if(sel.city&&r.city!==sel.city) return false;
-    if(q&&r.name.toLowerCase().indexOf(q)<0&&r.reg.toLowerCase().indexOf(q)<0&&r.city.toLowerCase().indexOf(q)<0) return false;
+    if(q&&r.name.toLowerCase().indexOf(q)<0&&r.reg.toLowerCase().indexOf(q)<0&&r.city.toLowerCase().indexOf(q)<0&&(r.state||'').toLowerCase().indexOf(q)<0) return false;
     return true; });
 }
 function sync(){
@@ -121,7 +124,7 @@ function init(){
   $('rlist').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.rcopy');if(!b)return;var v=b.getAttribute('data-reg'),old=b.getAttribute('data-l')||b.textContent;b.setAttribute('data-l',old);
     function done(){b.textContent=v+' \u2713 copied \u2013 paste it into SEBI\u2019s search';setTimeout(function(){b.textContent=old},2600)}
     try{navigator.clipboard.writeText(v).then(done,function(){window.prompt('Copy this registration number:',v)})}catch(err){window.prompt('Copy this registration number:',v)}});
-  /* one-time slow "peek" scroll so people see the list is long. Runs once, never loops, stops on any touch or interaction. It is not a ranking: the list is A-Z. */
+  /* one-time slow "peek" scroll so people see the list is long. Runs once, never loops, stops on any touch or interaction. It is not a ranking: the order is random on every visit. */
   (function(){
     var box=$('rlist'),on=false,raf=0,done=false,last=0,phase=0,ready=false,pos=0;
     try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch(e){}
