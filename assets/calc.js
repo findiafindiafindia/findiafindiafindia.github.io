@@ -10,7 +10,7 @@ const DEFAULTS={
   g1n:"",g1a:"",g1age:"",g1inf:"",g2n:"",g2a:"",g2age:"",g2inf:"",g3n:"",g3a:"",g3age:"",g3inf:"",g4n:"",g4a:"",g4age:"",g4inf:"",
   r1n:"",r1a:"",r1from:"",r1to:"",r1inf:"infl",r2n:"",r2a:"",r2from:"",r2to:"",r2inf:"fixed",
   a1n:"",a1v:"",a1g:"",a1c:"",a1m:"all",a1age:"",a2n:"",a2v:"",a2g:"",a2c:"",a2m:"all",a2age:"",a3n:"",a3v:"",a3g:"",a3c:"",a3m:"all",a3age:"",
-  i1n:"",i1a:"",i1from:"",i1grow:"infl",i2n:"",i2a:"",i2from:"",i2grow:"5",
+  i1n:"",i1a:"",i1from:"",i1to:"",i1grow:"infl",i2n:"",i2a:"",i2from:"",i2to:"",i2grow:"5",
   scss:0,scssRate:8.2,
   eqPre:70,eqRet:60,eqEnd:50,intlShare:0,goldPct:0,eqGainPct:30,band:5,
   strategy:"static",buffer:7,gUp:20,gLow:20,gAdj:10,gFloor:75,
@@ -78,8 +78,8 @@ function toParams(v0){
   p.recur=[1,2].map(j=>{const from=n(v["r"+j+"from"]), to=n(v["r"+j+"to"]);
       return {name:v["r"+j+"n"]||("Cost "+j),amt:n(v["r"+j+"a"]),from:from==null?p.age:Math.round(from),to:to==null?200:Math.round(to),infl:v["r"+j+"inf"]!=="fixed"};})
     .filter(r=>r.amt>0);
-  p.incomes=[1,2].map(j=>{const from=n(v["i"+j+"from"]), g=v["i"+j+"grow"];
-      return {name:v["i"+j+"n"]||("Income "+j),amt:n(v["i"+j+"a"]),from:from==null?null:Math.round(from),grow:g==="infl"?"infl":parseFloat(g)};})
+  p.incomes=[1,2].map(j=>{const from=n(v["i"+j+"from"]), to=n(v["i"+j+"to"]), g=v["i"+j+"grow"];
+      return {name:v["i"+j+"n"]||("Income "+j),amt:n(v["i"+j+"a"]),from:from==null?null:Math.round(from),to:to==null?null:Math.round(to),grow:g==="infl"?"infl":parseFloat(g)};})
     .filter(I=>I.amt>0);
   for(const j of [1,2]){const a=n(v["w"+j+"a"]), ag=n(v["w"+j+"age"]); if(a>0&&ag!=null&&Math.round(ag)>=p.age) p.goals.push({name:v["w"+j+"n"]||("Windfall "+j),amt:-a,age:Math.round(ag),infl:null});}
   p.slabLim=parseList(v.slabLimits); p.slabRt=parseList(v.slabRates); p.premBandsArr=parseList(v.premBands);
@@ -243,6 +243,7 @@ function validate(p){
   }
   if(RAW.mode!=="simple"){
   for(const j of [1,2,3,4]) if(parseFloat(RAW["g"+j+"a"])>0&&!(parseFloat(RAW["g"+j+"age"])>=p.age)) return `Goal ${j}: enter the age it happens (it must be your current age or later).`;
+  for(const j of [1,2]) if(parseFloat(RAW["i"+j+"a"])>0&&parseFloat(RAW["i"+j+"to"])<parseFloat(RAW["i"+j+"from"])) return `Income ${j}: "Until age" must not be before "From age".`;
   for(const j of [1,2]) if(parseFloat(RAW["r"+j+"a"])>0&&parseFloat(RAW["r"+j+"to"])<parseFloat(RAW["r"+j+"from"])) return `Recurring cost ${j}: "To age" must not be before "From age".`;
   if(p.incomes.some(I=>I.amt>0&&I.from>150)) return "Check the 'From age' of your income.";
   }

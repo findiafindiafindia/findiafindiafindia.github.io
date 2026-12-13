@@ -63,6 +63,20 @@ function col(r,key,idx){var Y=r.out[key].length/r.n,a=[],k,v;for(k=0;k<r.n;k++){
 function pcs(x){return Math.round(x*100)+'%'}
 function lk(x){return x<=0?'₹0':x>=1e7?'₹'+(x/1e7).toFixed(1)+' Cr':'₹'+Math.round(x/1e5)+' L'}
 function cardsHtml(items){return '<div class="rcards">'+items.map(function(it){return '<div class="rcardx"><div class="rct">'+it.t+(it.hl?'<span class="rch">'+it.hl+'</span>':'')+'</div><dl>'+it.rows.map(function(r){return '<div><dt>'+r[0]+'</dt><dd>'+r[1]+'</dd></div>'}).join('')+'</dl></div>'}).join('')+'</div>'}
+
+function irrAnnual(inv,pay,months,resid){var lo=-0.2,hi=0.5,f=function(m){var pv=0,k;for(k=1;k<=months;k++)pv+=pay/Math.pow(1+m,k);pv+=resid/Math.pow(1+m,months);return pv-inv};
+  if(f(lo)<0)return -1;if(f(hi)>0)return 9.99;for(var i=0;i<80;i++){var mid=(lo+hi)/2;if(f(mid)>0)lo=mid;else hi=mid}return Math.pow(1+(lo+hi)/2,12)-1}
+function runPayout(){
+  var out=$('poOut'),inv=val('poInv',0.1,1000,10)*1e5,pay=val('poPay',0,1e7,20000),yrs=Math.round(val('poYrs',1,30,5)),res=val('poRes',0,100,0)/100*inv,mo=yrs*12;
+  var total=pay*mo,yieldPct=pay*12/inv*100,own=Math.min(1,Math.max(0,(inv-res)/Math.max(1,total)));
+  function pr(x){return x<=-0.99?'everything lost':(x*100).toFixed(1)+'%'}
+  var rows=[[100,'You receive every payout as promised'],[70,'You receive 70% of the payouts'],[40,'You receive 40% of the payouts']].map(function(r){return{t:r[1],hl:(function(v){return pr(v)+(v<=-0.99?'':' a year')})(irrAnnual(inv,pay*r[0]/100,mo,res*(r[0]>=100?1:r[0]/100)))}});
+  var items=[{t:'What the payout looks like',rows:[['Payout as a share of what you put in',yieldPct.toFixed(1)+'% a year'],['Total you receive over '+yrs+' years',lk(total)],['Left at the end',lk(res)]]},
+    {t:'What it really returns',hl:pr(irrAnnual(inv,pay,mo,res))+(irrAnnual(inv,pay,mo,res)<=-0.99?'':' a year'),rows:[['Your own money coming back inside the payouts',total>0?Math.round(own*100)+' paise in every ₹1 paid':'n/a'],['Payouts plus what is left, against what you put in',(total+res)>=inv?'You get back '+lk(total+res-inv)+' more than you put in':'You get back '+lk(inv-total-res)+' less than you put in']]}];
+  var h=cardsHtml(items)+'<p class="sm"><b>If some payouts do not arrive</b> (the operator under-delivers, a customer defaults, the asset earns less than planned):</p>'+cardsHtml(rows.map(function(r){return{t:r.t,hl:r.hl,rows:[]}}));
+  h+='<p class="sm">The “true return” is the single yearly rate that turns what you put in into the payouts and what is left at the end (an IRR, worked out monthly). Compare that number, not the payout percentage, with what a plain deposit or the rest of your portfolio could earn. Payouts are not guaranteed: check who stands behind them and what happens if the business under-delivers. Taxes are ignored here.</p>';
+  out.innerHTML=h;
+}
 async function runRules(){
   var btn=$('rlRun'),out=$('rlOut');btn.disabled=true;out.innerHTML='<p class="sm">Running… five rules, a few seconds.</p>';
   var cr=val('rlCorpus',0.5,200,3.2)*1e7, wr=val('rlRate',1.5,8,3.2)/100, age=60, last=29;
@@ -93,6 +107,6 @@ async function runAnnuity(){
 }
 document.addEventListener('DOMContentLoaded',function(){
   if(typeof genPaths!=='function'){var e=document.querySelectorAll('.exp');for(var i=0;i<e.length;i++)e[i].style.display='none';return}
-  $('bkRun').addEventListener('click',runBucket);$('pxRun').addEventListener('click',runParadox);$('rlRun').addEventListener('click',runRules);$('anRun').addEventListener('click',runAnnuity);
+  $('bkRun').addEventListener('click',runBucket);$('pxRun').addEventListener('click',runParadox);$('rlRun').addEventListener('click',runRules);$('anRun').addEventListener('click',runAnnuity);if($('poRun'))$('poRun').addEventListener('click',runPayout);
 });
 })();

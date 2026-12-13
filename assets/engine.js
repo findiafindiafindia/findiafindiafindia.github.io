@@ -254,7 +254,7 @@ function simulate(p,P,s,ov,out,rec){
     let goal=0; for(const g of p.goals) if(g.age===age) goal+=g.infl==null?g.amt*cum:g.amt*Math.pow(1+g.infl/100,i);
     let recur=0; for(const r of p.recur) if(age>=r.from&&age<=r.to) recur+=r.infl?r.amt*cum:r.amt;
     let inc=0;
-    if(isRet) p.incomes.forEach((I,j)=>{ if(age>=Math.max(I.from==null?0:I.from,retAge)){
+    if(isRet) p.incomes.forEach((I,j)=>{ if(age>=Math.max(I.from==null?0:I.from,retAge)&&(I.to==null||age<=I.to)){
       if(!incStart[j]) incStart[j]={cum,i};
       inc+=I.grow==='infl'?I.amt*cum:I.amt*incStart[j].cum*Math.pow(1+I.grow/100,i-incStart[j].i); }});
     const scssInt=S*p.scssRate/100;
