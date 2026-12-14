@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retiring at 45 on under ₹10 lakh a year: a white paper | Findia</title>
+<meta name="description" content="A working paper on how much a 45-year-old needs for 45 years of retirement spending under ₹10 lakh a year, with debt returns linked to inflation and the Section 87A rebate.">
+<meta property="og:title" content="Retiring at 45 on under ₹10 lakh a year: a white paper | Findia"><meta property="og:description" content="A working paper on how much a 45-year-old needs for 45 years of retirement spending under ₹10 lakh a year, with debt returns linked to inflation and the Section 87A rebate."><meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+
+</head>
+<body><div class="sitehead">
+<header class="topbar">
+  📺 More insights on our YouTube channel —
+  <a href="https://www.youtube.com/@Findia-FinancialIndependence" target="_blank" rel="noopener">Subscribe Now</a>
+  · Questions: <b>findiafindiafindia</b> on Gmail
+</header>
+<nav class="sitenav" aria-label="Main"><div class="in">
+  <a class="brand" href="index.html">Findia</a>
+  <a class="nl" href="index.html">Home</a><a class="nl" href="how-it-works.html">How it works</a><a class="nl" href="myths.html">Myths</a><a class="nl" href="case-study.html">45-year case</a><a class="nl" href="advisers.html">Advisers map</a>
+  <span class="grp"><small>Calculator</small><a class="nl" href="calculator-simple.html">Simple</a><a class="nl" href="calculator-detailed.html">Detailed</a><a class="nl" href="calculator-expert.html">Expert</a></span>
+  <a class="nl" href="my-plan.html">My plan</a><a class="nl" href="training.html">Training</a>
+  <span class="grp"><a class="nl" href="whatsapp.html">WhatsApp tool</a><a class="nl" href="videos.html">YouTube</a></span>
+  <span class="sp"></span>
+  <button class="nt" id="navTheme" type="button" aria-label="Switch light or dark theme" title="Light / dark">◐</button>
+</div></nav>
+</div>
+
+<main class="wrap case paper" id="top">
+  <p class="sm" style="margin:0 0 10px"><a href="case-study.html">← Back to the interactive 45-year case study</a></p>
+  <article>
+  <header class="phead">
+    <p class="pkind">Working paper, version 1.0, 14 December 2026</p>
+    <h1>Retiring at 45 on Under ₹10 Lakh a Year</h1>
+    <p class="psub">How much money is enough for 45 years, and how to spend it down, when debt returns follow inflation and the Section 87A rebate shapes the tax bill</p>
+    <p class="pby">Findia research note. Not peer reviewed. Findia is not a SEBI-registered investment adviser.</p>
+  </header>
+
+  <div class="card2 comp"><b>Companion page.</b> This paper has an interactive companion, the <a href="case-study.html">45-year case study</a>. It repeats the main tables, adds a yearly check tool for the equity share, and lets you re-run the simulation in your own browser with your own corpus. Every number in this paper was produced by the same engine that runs there. Nothing leaves your browser when you use it.</div>
+
+  <section class="abs"><h2>Abstract</h2>
+  <p>We ask how much money a 45-year-old needs in order to stop earning and pay for ₹10 lakh a year of recurring spending until age 90, with no income other than the investments, a paid-up home, no loans, and separate funds for education and holidays. We simulate 5,000 to 10,000 random futures under four sets of assumptions. In the two central sets, debt returns are linked to inflation with a delay: when inflation runs above its average, deposit and bond yields rise by most of the difference, partly in the same year and partly in the next. We compare every withdrawal rule in the Findia calculators with a new rule, Rebate-Band Glide, which uses the funded ratio to set the equity share each year and uses the tax-free room each year (the Section 87A rebate and the yearly equity exemption) to keep the tax bill low.</p>
+  <p>The smallest corpus that keeps the money lasting to 90 in 98% of futures is between ₹3.89 Cr and ₹4.87 Cr, depending on the assumptions, and about ₹4.50 Cr and ₹4.37 Cr in the two central sets. That is roughly 44 to 49 times the first year's spending. A plan with ₹4.90 Cr kept the money lasting in at least 98.3% of futures in every set and on every random seed we tried, with debt held in funds taxed when sold. Holding the first part of the debt in a fixed-deposit ladder needs about 3 to 4 percent more. Most of the saving against a conventional 60% equity mix comes from holding far less equity and some gold. Tax-aware withdrawals add a smaller amount. The yearly glide rule adds little in most sets, and more when returns follow Indian equity history. Holding everything in debt needs 3 to 16 percent more than the new rule. We list what the model leaves out, and what would change the answer.</p>
+  <p class="kw"><b>Keywords:</b> retirement income, sequence risk, withdrawal strategy, Monte Carlo simulation, India, Section 87A, inflation-linked debt, glide path</p>
+  </section>
+
+  <nav class="toc card2"><b>Contents</b>
+    <ol>
+      <li><a href="#s1">Why age 45, and why this case</a></li>
+      <li><a href="#s2">The case, defined</a></li>
+      <li><a href="#s3">The model</a></li>
+      <li><a href="#s4">Strategies compared</a></li>
+      <li><a href="#s5">The new strategy: Rebate-Band Glide</a></li>
+      <li><a href="#s6">Results</a></li>
+      <li><a href="#s7">Is zero real return the whole story?</a></li>
+      <li><a href="#s8">A worked allocation and yearly routine</a></li>
+      <li><a href="#s9">Limits</a></li>
+      <li><a href="#s10">Conclusion</a></li>
+      <li><a href="#app">Appendix: parameters and how to reproduce</a></li>
+      <li><a href="#refs">References</a></li>
+    </ol></nav>
+
+  <section id="s1"><h2>1. Why age 45, and why this case</h2>
+  <p>Most retirement research starts at 60 or 65 and looks 30 years ahead. The best known result in the field, the 4% rule, comes from 30-year periods in the United States (Bengen 1994). We think two things make a different starting point worth studying in India.</p>
+  <p>First, thirty is too early for most people to stop earning, and sixty is the age at which employers have traditionally asked people to leave. Between the two sits forty-five. Roles in the middle of an organisation are changing quickly as software takes over routine analysis and coordination, and many people in their mid-forties will find that the choice to stop, or the push to stop, comes earlier than they planned. We do not forecast how many. We only note that planning for a 45-year retirement, from 45 to 90, is a realistic question for a growing number of households, and the usual 30-year tables do not answer it.</p>
+  <p>Second, India has a tax feature that changes the arithmetic at this spending level. Under the new tax regime, a resident individual whose total taxable income stays within ₹12 lakh pays no income tax, because of the Section 87A rebate. A household that lives on under ₹10 lakh a year, and funds it by selling investments, can often stay inside that band for decades. How the withdrawals are arranged then matters as much as how much is saved. Standard international studies assume a flat tax rate, so they cannot show this.</p>
+  <p>This paper therefore studies one specific, well-defined person, and then shows how the answer moves when the person's spending, age or the assumptions change. It does not offer a rule for every household. The companion calculators on the site let anyone try their own numbers.</p>
+  </section>
+
+  <section id="s2"><h2>2. The case, defined</h2>
+  <p>Everything below applies to the person described in Table 1. If your situation differs on any line, the numbers in this paper do not apply to you directly.</p>
+  <div class="tw"><table class="dt"><caption>Table 1. The case as simulated</caption><tbody>
+    <tr><th>Age and horizon</th><td>45 now, plan to 90. That is 46 annual payments, counting the first at age 45. The money must last to age 90 in every future that counts as a success.</td></tr>
+    <tr><th>Spending</th><td>₹10 lakh a year (₹83,333 a month) in today's money, rising with inflation every year. It includes routine health costs and the health insurance premium. It excludes education, holidays and any loan payments, which are assumed to have their own funds or not to exist.</td></tr>
+    <tr><th>Extra shocks, on top of the ₹10 lakh</th><td>Random large hospital bills of ₹3 lakh in today's money (annual chance 3% from age 60, 6% from 70, 10% from 80), and long-term care of ₹3.6 lakh a year from age 80 (8% chance of starting in a given year). These are what insurance does not pay.</td></tr>
+    <tr><th>Income</th><td>None except the investments. No salary, pension, rent, EPF, PPF or NPS.</td></tr>
+    <tr><th>Home and debt</th><td>One self-owned home that is never sold, and no debt of any kind.</td></tr>
+    <tr><th>Tax</th><td>New tax regime, rules as at December 2026, paid from the fund on top of the ₹10 lakh. Section 3.5 gives the details.</td></tr>
+    <tr><th>Success</th><td>The portfolio can pay the full ₹10 lakh (inflation-adjusted), plus shocks and tax, in every year up to age 90. Cutting the spending is not allowed in the main comparison.</td></tr>
+    <tr><th>Target</th><td>98% of simulated futures succeed. We choose 98% to leave room for the unusual bad futures, and show how the answer moves at other targets in Figure 1.</td></tr>
+  </tbody></table></div>
+  <p class="sm">Throughout, "equity" means a blended mix of pure equity, hybrid and multi-asset type investments, and "debt" means fixed-return options such as fixed deposits and government bonds, held directly or through funds. "Gold" is held in a form that can be sold in small amounts. We do not name, rank or recommend any fund or product. For choosing products, please speak to a <a class="sebi-link" href="#">SEBI-registered investment adviser</a>.</p>
+  </section>
+
+  <section id="s3"><h2>3. The model</h2>
+  <h3>3.1 Assets and yearly returns</h3>
+  <p>We use Monte Carlo simulation. Each simulated future is a sequence of 46 yearly returns for equity, gold and debt, together with a yearly inflation rate. For equity, gold and debt we draw yearly returns from a normal distribution, cut off at a loss of 95% for equity and 90% for gold. Table 2 gives the inputs. These are the default inputs of the Findia calculators. They are assumptions, not forecasts, and Section 6.6 shows what happens when they change.</p>
+  <div class="tw"><table class="dt"><caption>Table 2. Return and inflation inputs (nominal, per year)</caption><thead><tr><th>Asset</th><th class="num">Average</th><th class="num">Yearly swing (std. deviation)</th><th>Note</th></tr></thead><tbody>
+    <tr><td>Equity</td><td class="num">12%</td><td class="num">18%</td><td>An arithmetic average. With this swing the long-run compound return is about 10.4% a year.</td></tr>
+    <tr><td>Gold</td><td class="num">9%</td><td class="num">15%</td><td>Compound about 7.9% a year.</td></tr>
+    <tr><td>Debt</td><td class="num">7%</td><td class="num">2% (1% when linked)</td><td>Fixed deposits, government bonds and similar. Before tax.</td></tr>
+    <tr><td>Inflation</td><td class="num">6%</td><td class="num">2%</td><td>The debt average is therefore about 1% above inflation.</td></tr>
+  </tbody></table></div>
+  <p>Equity and gold returns are independent of each other and of debt in the base inputs. We did not impose a correlation, because the Indian studies we reviewed report it as small for real returns on equity and deposits, and because the calculators do the same. We discuss the risk in Section 9.</p>
+
+  <h3>3.2 What we mean by inflation-linked debt</h3>
+  <p>The Reserve Bank of India runs flexible inflation targeting. The target is 4% consumer price inflation with a tolerance band of 2 percentage points either side, and the Government of India renewed it in March 2026 for five more years (Gupta 2026). The Monetary Policy Committee works towards that target mainly by changing the policy repo rate. When inflation runs high, the repo rate tends to rise, and when it runs low, the rate tends to fall. Deposit rates and bond yields follow the policy rate, but not at once.</p>
+  <p>Many simple retirement models ignore this and draw inflation and debt returns separately. In that setup a year of high inflation can arrive with a low deposit rate, and runs of poor real returns on debt happen only by chance. The feedback from policy to yields is left out. To test how much this matters, we ran every comparison two ways. In the <b>independent</b> version, inflation and debt returns are drawn separately. In the <b>inflation-linked</b> version, debt returns follow inflation as follows.</p>
+  <ol>
+    <li>Inflation in year t is its average (6%) plus a deviation <i>e<sub>t</sub></i>. The deviation carries over: <i>e<sub>t</sub></i> = 0.5 × <i>e<sub>t-1</sub></i> + a fresh random shock, scaled so that its yearly swing stays 2%. So a high-inflation year makes the next year more likely to be high as well.</li>
+    <li>The debt return in year t is its average (7%) plus 90% of an inflation surprise, where the surprise is half the current deviation and half the previous year's deviation, plus a small independent noise of 1%. The half-and-half split is the delay: part of the policy response, and so of the yield change, arrives in the same year and part the year after.</li>
+  </ol>
+  <p>The three numbers 0.5, 0.9 and the half-and-half timing are our assumptions. We did not estimate them from Indian data, and we do not claim they describe the past. They are a plain way to represent what the policy mechanism implies, and the results below show how much they matter. We measured the effect on the simulated paths: the correlation between debt returns and inflation is about 0.49, the correlation of inflation with its previous year is about 0.50, and the yearly swing of the real (after-inflation) debt return falls from about 2.7% to about 2.1%. The average real return on debt stays at about 1% in both versions. In other words, linking does not make debt more generous on average. It makes the real return on debt steadier.</p>
+
+  <h3>3.3 The four sets of assumptions</h3>
+  <div class="tw"><table class="dt"><caption>Table 3. Assumption sets used in every comparison</caption><thead><tr><th>Set</th><th>Definition</th></tr></thead><tbody>
+    <tr><td><b>Independent</b></td><td>Table 2 inputs. Inflation and debt returns are drawn separately. (Called "Base" on the case study page.)</td></tr>
+    <tr><td><b>Inflation-linked</b></td><td>Table 2 inputs, with inflation persistence and the delayed pass-through into debt returns as in Section 3.2. (Called "Linked" on the case study page.)</td></tr>
+    <tr><td><b>Cautious</b></td><td>Inflation-linked, but equity averages 10.5% and debt 6.5%, so debt earns only 0.5% above 6% inflation.</td></tr>
+    <tr><td><b>History</b></td><td>Inflation-linked, but equity returns are drawn from Indian share-index history, 2000 to 2025, in blocks of six consecutive years, with twelve possible starting months. These are price returns, so they leave out dividends and are on the cautious side. Debt, gold and inflation still come from the model.</td></tr>
+  </tbody></table></div>
+  <p>With only 26 years of Indian index history, the History set cannot cover a 45-year retirement. The block draw reuses short stretches of the past. We treat the History set as one more view, not as proof.</p>
+
+  <h3>3.4 Health shocks</h3>
+  <p>The ₹10 lakh includes routine health costs and the premium. The random hospital bills and the long-term care cost in Table 1 are added on top, because they are the costs that cause real damage and cannot be budgeted in an average year. We chose the sizes and chances ourselves. A larger bill is plausible. A table in Section 6.6 doubles them.</p>
+
+  <h3>3.5 Tax</h3>
+  <ul>
+    <li><b>Ordinary income</b> (interest, and gains on debt investments) is taxed at the new-regime slab rates. A rebate under Section 87A makes tax nil while total taxable income is within ₹12 lakh, with marginal relief just above the limit. We confirmed this reading from published explanations of the 2025 Budget changes (Business Today 2025).</li>
+    <li><b>Long-term gains on listed equity</b> are taxed at 12.5% above a yearly exemption of ₹1.25 lakh. The rebate does not reduce this tax, although the gains count towards total income when deciding whether the rebate applies (Business Today 2025, CA Ahuja 2026).</li>
+    <li><b>Gold</b> gains are taxed as long-term gains at 12.5% after the holding period.</li>
+    <li><b>Unused basic exemption.</b> We assume that the unused part of the ₹4 lakh basic exemption can be set against long-term equity gains. We could not confirm this for the new regime, so we run a version with it switched off (Table 10).</li>
+    <li><b>Debt</b> is assumed to be held in debt funds, taxed as ordinary income when sold. This is the basis of every headline number. Fixed deposits, whose interest is taxed every year, cost more, and Table 10 shows by how much.</li>
+    <li><b>Limits rise with inflation.</b> In the law, the Budget changes limits from time to time and does not index them. We assume they rise with inflation, and Table 11 freezes them.</li>
+    <li>Cess is 4% on tax. The Income-tax Act, 2025 replaced the 1961 Act from 1 April 2026, so section numbers may differ from those quoted. Please check the rules at the time you act with a qualified tax professional.</li>
+  </ul>
+
+  <h3>3.6 Simulation, seeds and accuracy</h3>
+  <p>The same set of random futures is used for every strategy within a table, so that differences between strategies come from the rules, not from luck. For each strategy we find the smallest starting corpus that makes at least 98% of futures succeed, by repeated halving of the search range. A result with N futures has a sampling error. At a 98% success rate, the standard error of the measured rate is about 0.20 percentage points with 5,000 futures and 0.14 with 10,000. Near the 98% point of Figure 1, each ₹0.1 crore of corpus moves the success rate by about 0.9 percentage points, so a sampling error of 0.14 to 0.20 points corresponds to a corpus error of roughly ₹0.016 to ₹0.023 crore, which is under 1% of the corpus. We therefore treat differences of about one per cent or less between neighbouring steps in Table 5 as noise.</p>
+  <p>We used 10,000 futures for the step-by-step table, the tax table and the corpus curve, and 5,000 for the strategy comparison and the other robustness tables. For the headline answer, we chose settings on one random seed and then checked the corpus on three others (2024, 31415 and 271828) that had not been used for tuning. All numbers in this paper are in today's money unless stated otherwise.</p>
+  </section>
+
+  <section id="s4"><h2>4. Strategies compared</h2>
+  <p>We compared every spending rule that the Findia calculators offer, plus two simple benchmarks. All rules use yearly rebalancing, with a five percentage point band.</p>
+  <ul>
+    <li><b>Fixed spending.</b> The same real amount every year, with a fixed asset mix. This is the 4% rule family (Bengen 1994).</li>
+    <li><b>Bucket.</b> Several years of spending are kept in debt and refilled from equity. Our Myths page tests this and finds it behaves like a plain mix with a different equity share (see also SSRN 7757183).</li>
+    <li><b>Ratchet.</b> Fixed spending that is raised after strong markets and never cut.</li>
+    <li><b>Guardrails</b> (Guyton and Klinger 2006): spending is cut when the withdrawal rate drifts too high, and raised when it drifts too low.</li>
+    <li><b>Percentage band</b>: spending is a percentage of the portfolio, but a year's change is limited to a band, here +5% and -2.5%. The idea is Vanguard's, and it is tested on Indian data in SSRN 5381648.</li>
+    <li><b>Endowment average and blend</b>: spending follows an average of recent portfolio values, in the manner of university endowments (Tobin 1974).</li>
+    <li><b>Skip inflation after a down year.</b> A simple rule: no inflation increase after a year in which the portfolio fell.</li>
+    <li><b>Benchmarks.</b> A conventional 60% equity, 40% debt mix, and 100% debt.</li>
+  </ul>
+  <p>For each rule we let it choose its own best fixed equity share from 10% to 50%, with 10% gold, on one random seed, then judged it on a different seed. So no rule is held back by a poor mix.</p>
+  <p>There are two fair ways to compare, because flexible rules look cheaper only by letting the retiree spend less. In the <b>strict</b> comparison the retiree spends the full ₹10 lakh every year, no cuts. In the <b>flexible</b> comparison, spending can be cut to a floor of 90% or 80% of plan, and never raised above plan. We report how often spending is cut by 10% or more at some point in the retirement, so that no one mistakes a cheaper corpus for a free lunch.</p>
+  </section>
+
+  <section id="s5"><h2>5. The new strategy: Rebate-Band Glide</h2>
+  <p>We built the rule from pieces that the literature and our own runs supported, plus one piece that is specific to the Indian tax position. The rule has four parts.</p>
+  <ol>
+    <li><b>The funded ratio sets the equity share every year.</b> The funded ratio is the portfolio divided by the present value of all remaining planned spending, discounted at 0.5% a year above inflation. A ratio of 1 means the portfolio exactly covers the plan at that cautious return. The equity share is 10% plus 30 times the amount by which the ratio exceeds 1.8, so equity stays at 10% while the plan is comfortable, and rises towards a cap of 30% as the portfolio gets far ahead. If the ratio falls below 1.25, equity rises from the 10% floor by 100 percentage points for each full point of shortfall, up to a cap of 60%, to give a plan that has fallen behind a chance to catch up. The shape combines two ideas: a rising equity share through retirement (Pfau and Kitces 2014), and risk that follows how well funded the plan is.</li>
+    <li><b>Gold is held at 10%</b>, and the rest is debt.</li>
+    <li><b>Spend from what is above its target first.</b> After a falling year, equity sits below its target, so the year's spending comes from debt. After a rising year, equity sits above target, so spending comes from equity. This keeps the useful part of the bucket idea without selling equity into a fall.</li>
+    <li><b>Use the tax-free room each year.</b> Each year the rule sells and buys back enough equity to use the ₹1.25 lakh exemption and any unused basic exemption. This resets the purchase cost, so later gains are smaller. All the debt is assumed to sit in funds that are taxed only when sold, so that the yearly sale of debt stays under the ₹12 lakh band.</li>
+  </ol>
+  <p>Spending itself is fixed in real terms by default. The parameters are in the Appendix. We did not search over a wide grid and then report the best cell. The settings were set by hand after early runs, tuned on one seed, and then fixed before the checks on the other three seeds.</p>
+  </section>
+
+  <section id="s6"><h2>6. Results</h2>
+  <h3>6.1 Strict spending: the corpus needed</h3>
+  <div class="tw"><table class="dt"><caption>Table 4. Smallest corpus for 98% success, ₹10 lakh a year, no cuts (₹ crore, 5,000 futures)</caption><thead><tr><th>Strategy</th><th class="num">Independent</th><th class="num">Inflation-linked</th><th class="num">Cautious</th><th class="num">History</th></tr></thead><tbody><tr><td>Fixed spending, 60% equity, 40% debt</td><td class="num">5.66</td><td class="num">5.69</td><td class="num">7.31</td><td class="num">4.32</td></tr><tr><td>Fixed spending, 100% debt</td><td class="num">5.00</td><td class="num">4.51</td><td class="num">5.03</td><td class="num">4.50</td></tr><tr><td>Fixed spending, 10% equity, 10% gold, 80% debt</td><td class="num">4.60</td><td class="num">4.34</td><td class="num">4.88</td><td class="num">4.19</td></tr><tr><td>Bucket (10% equity, 10% gold, rest debt)</td><td class="num">5.90</td><td class="num">5.97</td><td class="num">7.06</td><td class="num">5.01</td></tr><tr><td>Ratchet (same mix)</td><td class="num">4.60</td><td class="num">4.34</td><td class="num">4.88</td><td class="num">4.19</td></tr><tr><td>Rebate-Band Glide (new)</td><td class="num">4.50</td><td class="num">4.37</td><td class="num">4.87</td><td class="num">3.89</td></tr></tbody></table></div>
+  <p>Four things stand out. A conventional 60/40 mix needs 5.66 / 5.69 / 7.31 / 4.32 crore across the four sets (in the order of the table columns). The new strategy needs 10 to 33 percent less. Holding everything in debt is cheaper than the conventional mix in the independent, inflation-linked and cautious sets, but not in the History set, and in every set it needs 3 to 16 percent more than the new strategy. The bucket strategy, run with 10% equity and 10% gold, was the most expensive in three of the four sets (5.90 / 5.97 / 7.06 / 5.01 crore), which is consistent with our earlier finding that the bucket behaves like a plain mix and leaks. The ratchet gave results identical to fixed spending at the same mix in every set, so we report them together.</p>
+  <p>The honest comparison for the new rule is not the 60/40 mix. It is the same low-equity mix held fixed (10% equity, 10% gold, 80% debt). Against that benchmark the new strategy is 2.0% cheaper in the independent set, 0.9% dearer in the inflation-linked set, 0.2% cheaper in the cautious set and 7.1% cheaper in the History set. So the glide earns its keep mostly when returns follow Indian history, and not in the inflation-linked set, where it is slightly worse than doing nothing clever. We report this plainly because the rule is named and promoted on our site.</p>
+
+  <h3>6.2 Where the saving comes from</h3>
+  <div class="tw"><table class="dt"><caption>Table 5. Adding the pieces one at a time (₹ crore, 10,000 futures)</caption><thead><tr><th>Step</th><th class="num">Independent</th><th class="num">Inflation-linked</th><th class="num">Cautious</th><th class="num">History</th></tr></thead><tbody><tr><td>A. Conventional: fixed spending, 60% equity / 40% debt</td><td class="num">5.70</td><td class="num">5.74</td><td class="num">7.35</td><td class="num">4.33</td></tr><tr><td>A2. All debt, fixed spending</td><td class="num">5.00</td><td class="num">4.50</td><td class="num">5.02</td><td class="num">4.50</td></tr><tr><td>B. Lower-equity mix (10% equity, 10% gold, 80% debt), same fixed spending</td><td class="num">4.60</td><td class="num">4.34</td><td class="num">4.88</td><td class="num">4.19</td></tr><tr><td>C. + Take money from what is above target first, and use the tax-free band every year</td><td class="num">4.57</td><td class="num">4.32</td><td class="num">4.85</td><td class="num">4.15</td></tr><tr><td>D. + Equity share follows funded ratio (10% up to 30%)</td><td class="num">4.57</td><td class="num">4.32</td><td class="num">4.85</td><td class="num">4.15</td></tr><tr><td>E. + Catch-up tilt when plan falls behind (Rebate-Band Glide, strict spending)</td><td class="num">4.50</td><td class="num">4.38</td><td class="num">4.87</td><td class="num">3.89</td></tr><tr><td>F. + Spending may be cut up to 10% in bad stretches (floor 90%)</td><td class="num">4.42</td><td class="num">4.32</td><td class="num">4.86</td><td class="num">3.71</td></tr><tr><td>G. + Spending may be cut up to 20% (floor 80%)</td><td class="num">4.36</td><td class="num">4.23</td><td class="num">4.84</td><td class="num">3.51</td></tr></tbody></table></div>
+  <p>Step B, holding less equity and some gold, accounts for most of the improvement over step A. The tax layer (C) saves between 0.4% and 0.9%, depending on the set. The funded-ratio glide (D) gave exactly the same corpus as C in this case, which means that the rise in equity above a funded ratio of 1.8 rarely changes anything at these corpus sizes. The catch-up tilt (E) helps in the independent set (about 1% less) and in the History set (about 6% less), and slightly hurts in the inflation-linked and cautious sets (about 2% and 0% more). Steps F and G allow spending cuts, so their saving is not comparable with the others.</p>
+
+  <h3>6.3 Flexible spending</h3>
+  <div class="tw"><table class="dt"><caption>Table 6. Spending may be cut to 90% of plan, never raised (₹ crore, 5,000 futures)</caption><thead><tr><th>Strategy</th><th class="num">Independent</th><th class="num">Inflation-linked</th><th class="num">Cautious</th><th class="num">History</th><th class="num">Cut 10%+ (linked)</th><th class="num">Cut 10%+ (History)</th></tr></thead><tbody><tr><td>Guardrails</td><td class="num">4.23</td><td class="num">4.01</td><td class="num">4.50</td><td class="num">3.88</td><td class="num">99%</td><td class="num">99%</td></tr><tr><td>Percentage band</td><td class="num">4.20</td><td class="num">3.97</td><td class="num">4.46</td><td class="num">3.84</td><td class="num">99%</td><td class="num">99%</td></tr><tr><td>Endowment average</td><td class="num">4.18</td><td class="num">3.95</td><td class="num">4.45</td><td class="num">3.82</td><td class="num">100%</td><td class="num">100%</td></tr><tr><td>Endowment blend</td><td class="num">4.20</td><td class="num">3.97</td><td class="num">4.46</td><td class="num">3.84</td><td class="num">99%</td><td class="num">99%</td></tr><tr><td>Skip inflation after a down year</td><td class="num">4.21</td><td class="num">4.09</td><td class="num">4.66</td><td class="num">3.78</td><td class="num">91%</td><td class="num">96%</td></tr><tr><td>Rebate-Band Glide with floor</td><td class="num">4.43</td><td class="num">4.30</td><td class="num">4.86</td><td class="num">3.72</td><td class="num">9%</td><td class="num">61%</td></tr></tbody></table></div>
+  <div class="tw"><table class="dt"><caption>Table 7. Spending may be cut to 80% of plan, never raised (₹ crore, 5,000 futures)</caption><thead><tr><th>Strategy</th><th class="num">Independent</th><th class="num">Inflation-linked</th><th class="num">Cautious</th><th class="num">History</th><th class="num">Cut 10%+ (linked)</th><th class="num">Cut 10%+ (History)</th></tr></thead><tbody><tr><td>Guardrails</td><td class="num">3.91</td><td class="num">3.72</td><td class="num">4.16</td><td class="num">3.61</td><td class="num">100%</td><td class="num">100%</td></tr><tr><td>Percentage band</td><td class="num">3.85</td><td class="num">3.65</td><td class="num">4.09</td><td class="num">3.53</td><td class="num">100%</td><td class="num">100%</td></tr><tr><td>Endowment average</td><td class="num">3.80</td><td class="num">3.60</td><td class="num">4.05</td><td class="num">3.48</td><td class="num">100%</td><td class="num">100%</td></tr><tr><td>Endowment blend</td><td class="num">3.84</td><td class="num">3.64</td><td class="num">4.09</td><td class="num">3.52</td><td class="num">100%</td><td class="num">100%</td></tr><tr><td>Skip inflation after a down year</td><td class="num">3.91</td><td class="num">3.84</td><td class="num">4.34</td><td class="num">3.57</td><td class="num">94%</td><td class="num">97%</td></tr><tr><td>Rebate-Band Glide with floor</td><td class="num">4.38</td><td class="num">4.23</td><td class="num">4.84</td><td class="num">3.53</td><td class="num">12%</td><td class="num">77%</td></tr></tbody></table></div>
+  <p class="sm">"Cut 10%+" is the share of simulated futures in which spending falls to 90% of plan or lower at some point in the retirement, in the inflation-linked set and in the History set.</p>
+  <p>The flexible rules shown here look cheaper than anything in Table 4, but the right-hand columns show why. With a floor of 80%, the endowment rule needs ₹3.60 Cr in the inflation-linked set, against ₹4.23 Cr for our rule, and it gets there by cutting spending by 10% or more at some point in 99.9% of futures. Our rule with the same floor does so in 12% of the inflation-linked futures and 77% of the History futures. If a household is willing to see spending fall almost every time markets disappoint, the simple endowment and guardrail rules are cheaper than ours. Our rule is built for the household that wants to keep spending steady and cut rarely. We say this so that no reader takes Table 4 and Table 7 as measuring the same thing.</p>
+
+  <h3>6.4 Checks on fresh random futures</h3>
+  <div class="tw"><table class="dt"><caption>Table 8. Chance the money lasts to 90 with ₹4.90 Cr (5,000 futures each)</caption><thead><tr><th>Assumption set</th><th class="num">Seed</th><th class="num">New strategy</th><th class="num">Conventional 60/40</th></tr></thead><tbody><tr><td>Independent</td><td class="num">2024</td><td class="num">99.6%</td><td class="num">94.9%</td></tr><tr><td>Inflation-linked</td><td class="num">2024</td><td class="num">99.9%</td><td class="num">94.9%</td></tr><tr><td>Cautious</td><td class="num">2024</td><td class="num">98.3%</td><td class="num">85.4%</td></tr><tr><td>History</td><td class="num">2024</td><td class="num">100.0%</td><td class="num">99.3%</td></tr><tr><td>Independent</td><td class="num">31415</td><td class="num">99.6%</td><td class="num">95.6%</td></tr><tr><td>Inflation-linked</td><td class="num">31415</td><td class="num">99.9%</td><td class="num">95.7%</td></tr><tr><td>Cautious</td><td class="num">31415</td><td class="num">98.4%</td><td class="num">86.7%</td></tr><tr><td>History</td><td class="num">31415</td><td class="num">100.0%</td><td class="num">99.3%</td></tr><tr><td>Independent</td><td class="num">271828</td><td class="num">99.6%</td><td class="num">95.2%</td></tr><tr><td>Inflation-linked</td><td class="num">271828</td><td class="num">99.9%</td><td class="num">95.3%</td></tr><tr><td>Cautious</td><td class="num">271828</td><td class="num">98.7%</td><td class="num">86.3%</td></tr><tr><td>History</td><td class="num">271828</td><td class="num">100.0%</td><td class="num">99.6%</td></tr></tbody></table></div>
+  <p>The new strategy's lowest result is 98.3%, in the Cautious set. The conventional mix at the same corpus scored as low as 85.4%. ₹4.90 Cr is 49 times a year's spending, which is why we plan with it. It is a planning figure rounded up from ₹4.87 Cr, so that it holds in the cautious set too.</p>
+  <figure><svg viewBox="0 0 640 300" role="img" aria-label="Chance the money lasts to 90, by starting corpus, for the new strategy and a conventional 60/40 mix" class="cchart">
+<line x1="46" x2="626" y1="260.0" y2="260.0" class="gl"/><text x="40" y="264.0" text-anchor="end" class="ax">0%</text>
+<line x1="46" x2="626" y1="198.5" y2="198.5" class="gl"/><text x="40" y="202.5" text-anchor="end" class="ax">25%</text>
+<line x1="46" x2="626" y1="137.0" y2="137.0" class="gl"/><text x="40" y="141.0" text-anchor="end" class="ax">50%</text>
+<line x1="46" x2="626" y1="75.5" y2="75.5" class="gl"/><text x="40" y="79.5" text-anchor="end" class="ax">75%</text>
+<line x1="46" x2="626" y1="14.0" y2="14.0" class="gl"/><text x="40" y="18.0" text-anchor="end" class="ax">100%</text>
+<line x1="46" x2="626" y1="18.9" y2="18.9" class="tg"/><text x="626" y="14.9" text-anchor="end" class="ax tgt">98% target</text>
+<text x="128.9" y="276" text-anchor="middle" class="ax">₹4 Cr</text>
+<text x="294.6" y="276" text-anchor="middle" class="ax">₹5 Cr</text>
+<text x="460.3" y="276" text-anchor="middle" class="ax">₹6 Cr</text>
+<text x="626.0" y="276" text-anchor="middle" class="ax">₹7 Cr</text>
+<polyline points="46.0,117.8 128.9,85.7 170.3,73.2 211.7,62.6 253.1,53.9 294.6,47.0 336.0,40.8 377.4,36.1 460.3,29.1 543.1,23.9 626.0,20.4" class="ln l-cv dash"/>
+<polyline points="46.0,70.1 128.9,47.2 170.3,39.3 211.7,33.6 253.1,29.1 294.6,24.9 336.0,22.5 377.4,20.1 460.3,18.0 543.1,16.5 626.0,15.6" class="ln l-cv"/>
+<polyline points="46.0,119.7 128.9,72.2 170.3,50.4 211.7,33.9 253.1,22.5 294.6,16.4 336.0,14.4 377.4,14.1 460.3,14.0 543.1,14.0 626.0,14.0" class="ln l-rb dash"/>
+<polyline points="46.0,62.1 128.9,31.1 170.3,22.1 211.7,16.9 253.1,14.6 294.6,14.1 336.0,14.0 377.4,14.0 460.3,14.0 543.1,14.0 626.0,14.0" class="ln l-rb"/>
+</svg><div class="clegend"><span><i class="k l-rb"></i>New strategy, Linked set</span><span><i class="k l-rb dash"></i>New strategy, Cautious set</span><span><i class="k l-cv"></i>Conventional 60/40, Linked set</span><span><i class="k l-cv dash"></i>Conventional 60/40, Cautious set</span></div><figcaption>Figure 1. Chance the money lasts to 90 by starting corpus, for the new strategy and the conventional 60/40 mix, in the inflation-linked set (solid) and the cautious set (dashed). The dotted line marks the 98% target. 10,000 futures at every point.</figcaption></figure>
+
+  <h3>6.5 What the money looks like at 90</h3>
+  <p>At ₹4.90 Cr in the inflation-linked set (5,000 futures), the typical person ends with about ₹3.2 crore left at 90 in today's money. In the unluckiest 1 in 10 futures the amount is ₹1.5 crore, and in the luckiest 1 in 10 it is ₹6.2 crore. Typical lifetime tax is about ₹50 lakh. The price of a 98% target is therefore a large typical leftover. That is the basic trade-off, and some households will prefer a smaller corpus and a lower chance.</p>
+  <div class="tw"><table class="dt"><caption>Table 9. Equity share over time under the rule (₹4.9 crore, inflation-linked set, 5,000 futures)</caption><thead><tr><th>Age</th><th class="num">Low (1 in 10)</th><th class="num">Typical</th><th class="num">High (1 in 10)</th></tr></thead><tbody><tr><td>45</td><td class="num">10%</td><td class="num">10%</td><td class="num">14%</td></tr><tr><td>55</td><td class="num">8%</td><td class="num">10%</td><td class="num">13%</td></tr><tr><td>65</td><td class="num">8%</td><td class="num">12%</td><td class="num">24%</td></tr><tr><td>75</td><td class="num">16%</td><td class="num">29%</td><td class="num">33%</td></tr><tr><td>85</td><td class="num">27%</td><td class="num">30%</td><td class="num">33%</td></tr><tr><td>90</td><td class="num">27%</td><td class="num">30%</td><td class="num">34%</td></tr></tbody></table></div>
+  <p>The rule starts at about 16% equity because ₹4.90 Cr gives a funded ratio of about 1.19, a little under the 1.25 level at which the catch-up tilt begins. In a typical future it holds about 10% for the first twenty years and rises to about 30% by the late seventies, as the portfolio grows relative to the remaining spending.</p>
+
+  <h3>6.6 How much the assumptions matter</h3>
+  <div class="tw"><table class="dt"><caption>Table 10. Tax assumptions (₹ crore, new strategy, 10,000 futures)</caption><thead><tr><th>Assumption</th><th class="num">Independent</th><th class="num">Inflation-linked</th><th class="num">Cautious</th><th class="num">History</th></tr></thead><tbody><tr><td>Debt taxed when sold (debt funds); basic-exemption adjustment on</td><td class="num">4.50</td><td class="num">4.38</td><td class="num">4.87</td><td class="num">3.89</td></tr><tr><td>All debt held as FDs (interest taxed every year)</td><td class="num">4.86</td><td class="num">4.69</td><td class="num">5.38</td><td class="num">4.10</td></tr><tr><td>FD / bond ladder capped at ₹1.7 Cr (interest inside the rebate band), rest in debt funds</td><td class="num">4.65</td><td class="num">4.52</td><td class="num">5.06</td><td class="num">4.00</td></tr><tr><td>Basic-exemption adjustment against equity gains switched off</td><td class="num">4.52</td><td class="num">4.40</td><td class="num">4.89</td><td class="num">3.92</td></tr><tr><td>No tax at all (upper bound)</td><td class="num">4.27</td><td class="num">4.19</td><td class="num">4.71</td><td class="num">3.63</td></tr><tr><td>Flat 12.5% on equity, 15% on debt (typical paper assumption)</td><td class="num">4.95</td><td class="num">4.75</td><td class="num">5.30</td><td class="num">4.34</td></tr></tbody></table></div>
+  <div class="tw"><table class="dt"><caption>Table 11. Other assumptions, one at a time (₹ crore, new strategy, 5,000 futures)</caption><thead><tr><th>Change</th><th class="num">Independent</th><th class="num">Inflation-linked</th><th class="num">Cautious</th></tr></thead><tbody><tr><td>Reference (as in the tables above)</td><td class="num">4.50</td><td class="num">4.37</td><td class="num">4.87</td></tr><tr><td>No hospital or long-term-care shocks</td><td class="num">4.22</td><td class="num">4.16</td><td class="num">4.62</td></tr><tr><td>Hospital and care costs double</td><td class="num">4.95</td><td class="num">4.72</td><td class="num">5.36</td></tr><tr><td>Debt return 6%, inflation 6% (no real return on debt)</td><td class="num">5.36</td><td class="num">5.09</td><td class="num">5.28</td></tr><tr><td>Debt return 8%, inflation 6% (2% real)</td><td class="num">4.07</td><td class="num">4.02</td><td class="num">4.24</td></tr><tr><td>Inflation 5%, debt return 6% (real return unchanged)</td><td class="num">4.26</td><td class="num">4.16</td><td class="num">4.41</td></tr><tr><td>Inflation 7%, debt return 8% (real return unchanged)</td><td class="num">4.73</td><td class="num">4.59</td><td class="num">4.75</td></tr><tr><td>Equity return 1 point lower</td><td class="num">4.67</td><td class="num">4.54</td><td class="num">5.00</td></tr><tr><td>Equity risk higher (volatility 22%)</td><td class="num">4.63</td><td class="num">4.52</td><td class="num">4.99</td></tr><tr><td>Gold return 6% (instead of 9%)</td><td class="num">4.79</td><td class="num">4.61</td><td class="num">5.16</td></tr><tr><td>Plan till 95 instead of 90</td><td class="num">5.03</td><td class="num">4.87</td><td class="num">5.50</td></tr><tr><td>Tax limits not raised with inflation (frozen at today’s rupees)</td><td class="num">5.07</td><td class="num">4.87</td><td class="num">5.47</td></tr><tr><td>Basic-exemption adjustment against equity gains not allowed</td><td class="num">4.53</td><td class="num">4.39</td><td class="num">4.88</td></tr></tbody></table></div>
+  <p>The assumptions that move the answer most are the real return on debt, the indexing of tax limits, the plan horizon, and the size of the health shocks. On the real return on debt: at zero real return, the corpus rises to about ₹5.36 Cr, ₹5.09 Cr and ₹5.28 Cr in the first three sets, and at 2% it falls to about ₹4.07 Cr, ₹4.02 Cr and ₹4.24 Cr. Without indexing of tax limits, the corpus is ₹5.07 Cr in the independent set, about 13% higher. Planning to 95 instead of 90 raises it by about 12%, and doubling the health shocks by about 10%. How debt is held matters too (Table 10). All debt in fixed deposits, with interest taxed every year, raises the corpus by 8% in the independent set. A capped ladder of ₹1.7 crore in fixed deposits and securities, with the rest in funds, raises it by 3% to 4% across the four sets. A reader who wants such a ladder for peace of mind should therefore plan with about ₹5.11 Cr rather than ₹4.90 Cr.</p>
+  <p>When we move inflation and the debt return together, keeping the real return on debt at 1% (the sixth and seventh rows of Table 11), the corpus moves by about 5% in each direction in the independent set. A one point fall in the real return on debt (the fourth row) raises it by 19%. So in this model, the level of inflation matters less than whether debt keeps beating it.</p>
+
+  <h3>6.7 Other spending levels and ages</h3>
+  <div class="tw"><table class="dt"><caption>Table 12. Spending (₹ crore, new strategy, 5,000 futures)</caption><thead><tr><th>Spending</th><th class="num">Independent</th><th class="num">Inflation-linked</th><th class="num">Cautious</th><th class="num">Cautious, times annual spending</th></tr></thead><tbody><tr><td>₹6 lakh a year</td><td class="num">2.79</td><td class="num">2.70</td><td class="num">3.04</td><td class="num">51</td></tr><tr><td>₹8 lakh a year</td><td class="num">3.64</td><td class="num">3.52</td><td class="num">3.94</td><td class="num">49</td></tr><tr><td>₹10 lakh a year</td><td class="num">4.50</td><td class="num">4.37</td><td class="num">4.87</td><td class="num">49</td></tr><tr><td>₹11.5 lakh a year</td><td class="num">5.14</td><td class="num">5.00</td><td class="num">5.59</td><td class="num">49</td></tr></tbody></table></div>
+  <div class="tw"><table class="dt"><caption>Table 13. Retirement age, ₹10 lakh a year, plan to 90 (₹ crore, new strategy, 5,000 futures)</caption><thead><tr><th>Retire at</th><th class="num">Independent</th><th class="num">Inflation-linked</th><th class="num">Cautious</th></tr></thead><tbody><tr><td>40</td><td class="num">4.83</td><td class="num">4.69</td><td class="num">5.29</td></tr><tr><td>45</td><td class="num">4.50</td><td class="num">4.37</td><td class="num">4.87</td></tr><tr><td>50</td><td class="num">4.11</td><td class="num">4.00</td><td class="num">4.40</td></tr><tr><td>55</td><td class="num">3.71</td><td class="num">3.61</td><td class="num">3.94</td></tr><tr><td>60</td><td class="num">3.32</td><td class="num">3.23</td><td class="num">3.48</td></tr></tbody></table></div>
+  <p>The corpus scales almost in proportion to spending in this range, which is why we think of the answer as a multiple of annual spending. Each extra five years of working lowers the corpus needed by about ₹0.3 to 0.5 crore. These tables hold the ₹12 lakh tax band constant. Close to that limit, as at ₹11.5 lakh a year, taxable income is more likely to cross the band, and the proportional pattern may not hold.</p>
+  </section>
+
+  <section id="s7"><h2>7. Is zero real return the whole story?</h2>
+  <p>Forty-six years of ₹10 lakh is ₹4.6 crore. A reader may therefore ask whether our answer is simply the cost of living off the money with no growth at all. It is close, but it is not that. Table 14 gives the present value of the spending alone at different assumed returns above inflation.</p>
+  <div class="tw"><table class="dt"><caption>Table 14. Present value of ₹10 lakh a year for 46 years, spending only</caption><thead><tr><th>Average return above inflation</th><th class="num">Present value</th></tr></thead><tbody>
+    <tr><td>0% (no growth)</td><td class="num">₹4.60 Cr</td></tr><tr><td>1% (about what debt earns in the model)</td><td class="num">₹3.71 Cr</td></tr>
+    <tr><td>2%</td><td class="num">₹3.05 Cr</td></tr><tr><td>3%</td><td class="num">₹2.55 Cr</td></tr></tbody></table></div>
+  <p>The simulated corpus, about ₹4.37 Cr to ₹4.87 Cr in the central and cautious sets, lies close to the zero-growth figure and well above the 1% to 2% rows. The portfolio does earn more than inflation on average, but three things take the corpus back up. A 98% target requires the plan to survive the worst few futures, where returns above inflation stay close to zero for decades. The shocks (hospital bills and care) and tax add to the ₹10 lakh. And there is no income to fall back on after 45, so every shortfall must be funded by the portfolio. In effect, the corpus is the price of dependability, not of having no growth. A household that accepts a lower chance, for example 90%, needs less (Figure 1).</p>
+  <p>The comparison with 100% debt supports the same reading. In the inflation-linked set, a plan with only debt needs ₹4.51 Cr, about 3% more than the new rule, because debt earns a real return of about 1%. A small slice of equity and gold lifts the average return enough to cut the corpus, and the rule keeps that slice small so that a bad early sequence does little harm. Putting everything in debt is therefore a defensible choice, but it is not the cheapest one in any of our four sets.</p>
+  </section>
+
+  <section id="s8"><h2>8. A worked allocation and yearly routine</h2>
+  <p>This is an example using broad types only. It is not a recommendation, and it does not name any fund or product. It matches what we simulated.</p>
+  <div class="tw"><table class="dt"><caption>Table 15. Example allocation of ₹4.90 Cr</caption><thead><tr><th>Part</th><th class="num">Share</th><th class="num">Amount</th><th>What it is</th></tr></thead><tbody>
+    <tr><td>Equity</td><td class="num">16%</td><td class="num">₹0.79 Cr</td><td>One broad Indian market index holding, or a multi-asset holding whose mix matches.</td></tr>
+    <tr><td>Gold</td><td class="num">10%</td><td class="num">₹0.49 Cr</td><td>Gold in a form that can be sold in small amounts.</td></tr>
+    <tr><td>Debt, in funds</td><td class="num">74%</td><td class="num">₹3.62 Cr</td><td>Short and medium duration debt funds, taxed as ordinary income when sold. This is the basis of the headline numbers.</td></tr>
+  </tbody></table></div>
+  <p>The yearly routine takes about half an hour. Pick one date each year, such as 1 April. Add up the portfolio. Work out the funded ratio, then the equity share from Section 5. Take the year's spending from whatever is above its target, debt first after a falling year. Before the financial year ends, use the equity tax-free room by selling and buying back the same holding, and check costs and any rules that apply with a tax professional. Write down the funded ratio. If it falls under 1.0, act early by spending less, earning something, or revisiting the plan. If you prefer to keep three to seven years of spending in a fixed-deposit and government securities ladder for peace of mind, that is a reasonable choice, but it is not what we simulated for the headline numbers. It costs more in tax, as Table 10 shows, and then the corpus should be about ₹5.11 Cr. The <a href="case-study.html#yc">yearly check tool</a> on the companion page does the funded ratio and equity share for any amount.</p>
+  </section>
+
+  <section id="s9"><h2>9. Limits</h2>
+  <ul>
+    <li><b>Returns are assumptions.</b> The four sets are not forecasts. A longer run of low real debt returns, or of poor equity returns, would raise the corpus. Table 11 shows how much. Real markets can also have fatter tails than the normal distribution we draw from.</li>
+    <li><b>The inflation link is simple.</b> It uses one persistence figure and one pass-through figure that we assumed. Real policy transmission varies from cycle to cycle, and can be partial or slow. We did not estimate it from Indian deposit and bond data. A study that does so would be a good next step.</li>
+    <li><b>Correlations.</b> Equity, gold and debt are independent in the base inputs. In stress, assets can fall together. We have not modelled that.</li>
+    <li><b>Short history.</b> The Indian index history we use is 26 years of price returns, which is short for a 45-year plan.</li>
+    <li><b>Tax law changes.</b> We use the rules we could confirm in December 2026. Budgets change thresholds, and the new Income-tax Act may alter details. We assumed unused basic exemption can be set against equity gains, and checked the effect of removing that.</li>
+    <li><b>Not modelled:</b> fund costs and exit loads, brokerage, transaction taxes, tax on the sell-and-buy-back step beyond the gains tax, GST, the risk that an issuer of fixed deposits or bonds fails, changes in family, a spouse's income, annuities, inheritance, and selling or renting the home.</li>
+    <li><b>Spending stays level in real terms for 45 years.</b> Real spending often falls with age, so this is cautious. It can also rise, for example if family needs change.</li>
+    <li><b>Our own tuning.</b> We chose the rule's settings after looking at this case on many futures. We checked on other seeds, but we looked at the same case in many ways, so small gaps between steps should be read as noise.</li>
+    <li><b>Authorship and interests.</b> Findia is not a SEBI-registered investment adviser and sells no product. Some of the Indian studies we cite are by authors who run SEBI-registered advisory firms. We are not affiliated with them.</li>
+  </ul>
+  <div class="warnbox"><b>Education, not advice.</b> This is a research-style note, not investment, tax or financial advice. Please speak to a <a class="sebi-link" href="#">SEBI-registered investment adviser</a> and a tax professional before acting.</div>
+  </section>
+
+  <section id="s10"><h2>10. Conclusion</h2>
+  <p>For a 45-year-old with the profile in Table 1, a corpus of about ₹4.90 Cr, which is 49 times first-year spending, kept the money lasting to 90 in at least 98.3% of futures across every assumption set we tried, including a cautious one and one built on Indian equity history. Between ₹4.37 Cr and ₹4.50 Cr was enough in the two central sets. Four findings follow.</p>
+  <ol>
+    <li>Most of the saving comes from holding a low equity share with a little gold, not from a clever rule.</li>
+    <li>Tax adds about 3% to 7% to the corpus in total (Table 10, "No tax at all"). The tax-aware drawing rules reclaim a little under one point of that. Standard studies with a flat tax rate cannot show this effect, because the rebate makes the first ₹12 lakh of ordinary income tax free.</li>
+    <li>The yearly glide rule adds little in most sets, and a useful amount when returns follow Indian history. In the inflation-linked set it is marginally worse than a fixed low-equity mix. A reader who prefers a simpler plan can hold 10% equity, 10% gold and 80% debt, and give up very little.</li>
+    <li>Linking debt returns to inflation lowers the corpus for the new rule by 3% (from ₹4.50 Cr to ₹4.37 Cr), for all debt by 10%, and not at all for the conventional 60/40 mix. We think this is mostly because linking steadies the real return on debt, which helps the debt-heavy plans. The assumption that matters more is whether debt will keep beating inflation at all.</li>
+  </ol>
+  <p>The number is a planning figure under stated assumptions. It is not a guarantee, and the person it describes is narrow. We hope others will test it with their own data, and we have made the engine and settings open so that they can.</p>
+  </section>
+
+  <section id="app"><h2>Appendix: parameters and how to reproduce</h2>
+  <div class="tw"><table class="dt"><caption>Table A1. Settings of Rebate-Band Glide used in all results</caption><tbody>
+    <tr><th>Equity floor</th><td>10% of the portfolio</td></tr>
+    <tr><th>Equity cap in comfort</th><td>30%</td></tr>
+    <tr><th>Equity slope</th><td>30 percentage points per 1.0 of funded ratio above 1.8</td></tr>
+    <tr><th>Catch-up tilt</th><td>Starts below a funded ratio of 1.25. 100 percentage points of equity per 1.0 of shortfall, capped at 60%</td></tr>
+    <tr><th>Discount rate for the funded ratio</th><td>0.5% a year above inflation. The remaining spending is valued as an annuity-due</td></tr>
+    <tr><th>Gold</th><td>10% always</td></tr>
+    <tr><th>Rebalancing</th><td>Yearly, when any asset drifts more than 5 percentage points from target. The first year starts at the rule's mix</td></tr>
+    <tr><th>Withdrawals</th><td>From the asset most above its target first</td></tr>
+    <tr><th>Tax step</th><td>Yearly sale and buy-back of equity gains up to the exemption and any unused basic exemption</td></tr>
+    <tr><th>Debt holding</th><td>All debt in funds taxed when sold (no yearly interest taxation)</td></tr>
+    <tr><th>Spending cut floor</th><td>100% by default (no cuts). 90% and 80% in Tables 6 and 7</td></tr>
+  </tbody></table></div>
+  <p>The calculators on the site use the same engine (<code>engine.js</code>) as this paper. The Detailed and Expert calculators offer the rule, and also have a tick-box to switch on the inflation-linked debt return. To reproduce a headline number, open the <a href="case-study.html#live">Run it yourself</a> section of the case study, choose the assumption set, set the starting corpus and the seed, and run 5,000 futures. Because it uses the same seeds, the answer will match the tables to within the sampling error stated in Section 3.6.</p>
+  </section>
+
+  <section id="refs"><h2>References</h2>
+  <ul class="refs">
+    <li>Bengen, W. P. (1994). Determining withdrawal rates using historical data. <i>Journal of Financial Planning</i>, 7(4), 171 to 180.</li>
+    <li>Business Today (11 September 2025). <a href="https://www.businesstoday.in/personal-finance/tax/story/tax-computation-does-section-87a-apply-if-my-income-is-rs-12-lakh-but-total-income-exceeds-the-limit-493549-2025-09-11" target="_blank" rel="noopener">Tax computation: does Section 87A apply if my income is ₹12 lakh but total income exceeds the limit?</a></li>
+    <li>CA Ahuja (June 2026). <a href="https://www.casahuja.com/2026/06/section-87a-rebate-and-ltcg-under.html" target="_blank" rel="noopener">Section 87A rebate and LTCG under the new regime.</a></li>
+    <li>Gupta, P. (22 May 2026). <a href="https://www.rbi.org.in/Scripts/BS_ViewBulletin.aspx?Id=24174" target="_blank" rel="noopener">Inflation targeting in India: the past, the present and the future.</a> Speech, Reserve Bank of India.</li>
+    <li>Guyton, J. T., and Klinger, W. J. (2006). Decision rules and maximum initial withdrawal rates. <i>Journal of Financial Planning</i>, 19(3), 48 to 58.</li>
+    <li>Pfau, W. D., and Kitces, M. E. (2014). Reducing retirement risk with a rising equity glide path. <i>Journal of Financial Planning</i>, 27(1), 38 to 45.</li>
+    <li><a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5381648" target="_blank" rel="noopener">Saraogi, R. Dynamic withdrawal strategies for retirement on Indian data. SSRN 5381648.</a></li>
+    <li><a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6201598" target="_blank" rel="noopener">Saraogi, R. Equity allocation and retirement failure across withdrawal rates. SSRN 6201598.</a></li>
+    <li><a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7757183" target="_blank" rel="noopener">The bucket strategy has a leak. SSRN 7757183.</a></li>
+    <li>Tobin, J. (1974). What is permanent endowment income? <i>American Economic Review</i>, 64(2), 427 to 432.</li>
+  </ul>
+  <p class="sm">We could not open the SSRN pages from our working environment, so the SSRN links were built from the numbers printed on the PDFs. Please check each link once. Cite this paper as: Findia (2026), <i>Retiring at 45 on under ₹10 lakh a year</i>, working paper v1.0, 14 December 2026.</p>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ghost" id="prBtn" type="button">Print or save as PDF</button><a class="btn ghost" href="case-study.html">Open the interactive case study</a></div>
+  </section>
+  </article>
+</main>
+<script>document.getElementById('prBtn').addEventListener('click',function(){window.print()});</script>
+<footer>
+  <a href="index.html">Home</a> · <a href="how-it-works.html">How it works</a> · <a href="calculator-simple.html">Calculator</a> · <a href="my-plan.html">My plan</a> · <a href="training.html">Free training</a> · <a href="myths.html">Myths &amp; evidence</a> · <a href="case-study.html">45-year case study</a> · <a href="white-paper.html">White paper</a> · <a href="advisers.html">Advisers map</a> · <a href="glossary.html">Glossary</a> · <a href="whatsapp.html">WhatsApp tool</a> · <a href="videos.html">YouTube</a><br>
+  Findia · Educational tool only, not investment, tax or financial advice. Tax rules and scheme rates change — verify with a qualified professional.<br>
+  No login, no phone number — your inputs stay in your browser. Questions: findiafindiafindia on Gmail.
+</footer>
+<script src="assets/site.js"></script>
+<script src="assets/tips.js"></script>
+</body></html>
