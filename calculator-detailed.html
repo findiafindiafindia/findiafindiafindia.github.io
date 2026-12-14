@@ -18,7 +18,7 @@
 </header>
 <nav class="sitenav" aria-label="Main"><div class="in">
   <a class="brand" href="index.html">Findia</a>
-  <a class="nl" href="index.html">Home</a><a class="nl" href="how-it-works.html">How it works</a><a class="nl" href="myths.html">Myths</a><a class="nl" href="advisers.html">Advisers map</a>
+  <a class="nl" href="index.html">Home</a><a class="nl" href="how-it-works.html">How it works</a><a class="nl" href="myths.html">Myths</a><a class="nl" href="case-study.html">45-year case</a><a class="nl" href="advisers.html">Advisers map</a>
   <span class="grp"><small>Calculator</small><a class="nl" href="calculator-simple.html">Simple</a><a class="nl" href="calculator-detailed.html" aria-current="page">Detailed</a><a class="nl" href="calculator-expert.html">Expert</a></span>
   <a class="nl" href="my-plan.html">My plan</a><a class="nl" href="training.html">Training</a>
   <span class="grp"><a class="nl" href="whatsapp.html">WhatsApp tool</a><a class="nl" href="videos.html">YouTube</a></span>
@@ -52,7 +52,7 @@
       </div>
       <div class="hint note" style="margin:-4px 0 10px">Already retired? Set "Retire at" = your age. "Plan till" = how long you want money to last — 85–90 is common; longer is safer.</div>
       <div class="field"><label for="monthlyExp">Monthly household expense today (₹)</label><input type="number" id="monthlyExp" step="1000"><div class="words" data-for="monthlyExp" data-mult="12"></div>
-        <div class="hint"><span class="only-simple">Everything you spend each month, including insurance & medical. Don't include EMIs that end before retirement.</span><span class="only-detail">Regular lifestyle spending in today's money. Enter healthcare, EMIs, kids' goals separately below if you can.</span></div></div>
+        <div class="hint"><span class="only-simple">Everything you spend each month, including insurance & medical. Don't include EMIs that end before retirement. Have pension, rent or part-time income? Use the <a href="calculator-detailed.html">Detailed calculator</a>.</span><span class="only-detail">Regular lifestyle spending in today's money. Enter healthcare, EMIs, kids' goals separately below if you can.</span></div></div>
       <div class="sheetbox" id="sheetBox" data-level="detail"><div id="sheetStat"></div></div>
       <div class="field"><label for="savings"><span class="only-simple">All your investments today (₹)</span><span class="only-detail">Mutual funds, stocks, FDs, bonds today (₹)</span></label><input type="number" id="savings" step="100000"><div class="words" data-for="savings"></div>
         <div class="hint"><span class="only-simple">MF, stocks, FD, EPF, PPF, NPS, gold — everything meant for retirement. Exclude the house you live in.</span><span class="only-detail">Exclude EPF/PPF/NPS — enter those in box 2. Exclude your home.</span></div></div>
@@ -249,8 +249,10 @@
         <label class="choice"><input type="radio" name="strategy" value="hybrid"><div><b>Endowment blend</b><span>Half of your spending stays steady (inflation-linked), half follows the portfolio.</span></div></label>
         <label class="choice"><input type="radio" name="strategy" value="forego"><div><b>Skip inflation after a down year</b><span>If the portfolio did not grow last year, spending is held flat instead of rising with inflation.</span></div></label>
         <label class="choice"><input type="radio" name="strategy" value="ratchet"><div><b>Ratchet (raises only)</b><span>Fixed spending, but a permanent 10% raise whenever the portfolio is 50% above its start (at most every 3 years). Never cuts.</span></div></label>
+        <label class="choice"><input type="radio" name="strategy" value="rbg"><div><b>Rebate-Band Glide (new)</b><span>Fixed real spending. After you retire, the equity share is set every year by how well your portfolio covers the rest of your plan (10% to 30%, up to 60% if you fall behind). Money is taken from what is above its target, and each year’s tax-free room is used. Built for long retirements with low taxable income.</span></div></label>
       </div>
-      <div class="cond" data-strat="static guardrails vanguard endow hybrid forego ratchet">
+      <div class="cond" data-strat="rbg"><p class="hint" style="margin:6px 0 10px">With this rule the equity share after retirement is set by the rule, so your equity-share boxes apply only until you retire. Gold uses your gold box (the tested case holds 10%). See the <a href="case-study.html">45-year case study</a>.</p></div>
+      <div class="cond" data-strat="static guardrails vanguard endow hybrid forego ratchet rbg">
         <div class="field"><label for="band">Rebalance only if mix drifts by more than (%)</label><input type="number" id="band" min="0" max="30"></div>
       </div>
       <div class="cond" data-strat="bucket">
@@ -486,7 +488,7 @@
 </main>
 
 <footer>
-  <a href="index.html">Home</a> · <a href="how-it-works.html">How it works</a> · <a href="calculator-simple.html">Calculator</a> · <a href="my-plan.html">My plan</a> · <a href="training.html">Free training</a> · <a href="myths.html">Myths &amp; evidence</a> · <a href="advisers.html">Advisers map</a> · <a href="glossary.html">Glossary</a> · <a href="whatsapp.html">WhatsApp tool</a> · <a href="videos.html">YouTube</a><br>
+  <a href="index.html">Home</a> · <a href="how-it-works.html">How it works</a> · <a href="calculator-simple.html">Calculator</a> · <a href="my-plan.html">My plan</a> · <a href="training.html">Free training</a> · <a href="myths.html">Myths &amp; evidence</a> · <a href="case-study.html">45-year case study</a> · <a href="advisers.html">Advisers map</a> · <a href="glossary.html">Glossary</a> · <a href="whatsapp.html">WhatsApp tool</a> · <a href="videos.html">YouTube</a><br>
   Findia · Educational tool only, not investment, tax or financial advice. Tax rules and scheme rates change — verify with a qualified professional.<br>
   No login, no phone number — your inputs stay in your browser. Questions: findiafindiafindia on Gmail.
 </footer>
