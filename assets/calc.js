@@ -25,7 +25,7 @@ const DEFAULTS={
   npsAge:60,npsFee:0.2,npsTaxFree:60,npsExtraTax:"slab",epfGrow:"",npsGrow:"",ppfCap:150000,scssCap:3000000,scssPenalty:1,gCap:150,premBands:"60,65,70,75,80",
   startMixOn:false,mixEq:70,mixIntl:0,mixGold:0,mixDebt:30,gainIntl:"",gainGold:"",gainDebt:0,wdOrder:"prop",lifeInfl:0,lateAge2:85,latePct2:0,
   w1n:"",w1a:"",w1age:"",w2n:"",w2a:"",w2age:"",
-  stressOn:false,stressFrom:"",stressYears:2,stressEq:-30,stressInfl:""
+  linkDebt:false,stressOn:false,stressFrom:"",stressYears:2,stressEq:-30,stressInfl:""
 };
 const EXPERT_KEYS=Object.keys(DEFAULTS).slice(Object.keys(DEFAULTS).indexOf("sims"));
 const SIMPLE_KEYS=["mode","age","retAge","lifeAge","monthlyExp","savings","sip","sipStep","target","dependents","termCover","loans","healthCover"];
@@ -36,7 +36,7 @@ const PRESETS={
   opt:{inflMean:5.5,inflSD:1.5,eqMean:14,eqSD:18,debtMean:7.5,debtSD:1.5,intlMean:12,intlSD:17,goldMean:10,goldSD:15}
 };
 const DYN=["guardrails","vanguard","endow","hybrid","forego","ratchet"];
-const RADIOS=["model","strategy"], CHECKS=["couple","taxSplit","indexTax","ltcgHike","medEvents","ltcOn","startMixOn","stressOn"];
+const RADIOS=["model","strategy"], CHECKS=["couple","taxSplit","indexTax","ltcgHike","medEvents","ltcOn","startMixOn","stressOn","linkDebt"];
 const STRS=new Set(["mode","outlook","taxMode","r1inf","r2inf","a1n","a2n","a3n","a1m","a2m","a3m","i1grow","i2grow","g1n","g2n","g3n","g4n","r1n","r2n","i1n","i2n","slabLimits","slabRates","premBands","npsExtraTax","wdOrder","w1n","w2n"]);
 const STORE_KEY="findia_v6";
 
