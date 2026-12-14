@@ -57,8 +57,10 @@ function genPaths(p){
   const cl=x=>Math.max(-0.99,Math.min(0.99,x));
   const rho=cl(X(p,'rhoIntl',0.5)), rho2=Math.sqrt(1-rho*rho), rED=cl(X(p,'rhoED',0)), rED2=Math.sqrt(1-rED*rED),
         rIE=cl(X(p,'rhoIE',0)), rIE2=Math.sqrt(1-rIE*rIE), rGE=cl(X(p,'rhoGE',0)), rGE2=Math.sqrt(1-rGE*rGE);
+  const iAR=cl(X(p,'inflAR',0)), iAR2=Math.sqrt(1-iAR*iAR), dLink=X(p,'debtLink',0), dLagW=Math.max(0,Math.min(1,X(p,'debtLagW',0.5)));
   for(let s=0;s<n;s++){
     const b=s*Y;
+    let devPrev=0;   // inflation persistence and the lagged pass-through of inflation into debt yields (both off by default)
     if(p.model==='hist'){
       let f=0;
       while(f<Y){const slice=Math.floor(rng()*12)*NIFTY_COLS, st=Math.floor(rng()*NIFTY_COLS);
@@ -71,8 +73,13 @@ function genPaths(p){
       const zi=rho*z+rho2*(p.model==='mct'?tDraw():N());
       intl[b+i]=Math.max(-0.95,p.intlMean/100+p.intlSD/100*zi);
       gold[b+i]=Math.max(-0.9,p.goldMean/100+p.goldSD/100*(rGE*z+rGE2*N()));
-      debt[b+i]=Math.max(-0.5,p.debtMean/100+p.debtSD/100*(rED*z+rED2*N()));
-      infl[b+i]=Math.max(-0.05,p.inflMean/100+p.inflSD/100*(rIE*z+rIE2*N()));
+      const dz=rED*z+rED2*N(), iz=rIE*z+rIE2*N();
+      let dev=p.inflSD/100*iz;
+      if(iAR>0){ dev=iAR*devPrev+iAR2*dev; }
+      const dpass=dLink>0?dLink*(dLagW*dev+(1-dLagW)*devPrev):0;
+      debt[b+i]=Math.max(-0.5,p.debtMean/100+dpass+p.debtSD/100*dz);
+      infl[b+i]=Math.max(-0.05,p.inflMean/100+dev);
+      devPrev=dev;
     }
     let d=gompDeath(p.age,M,Math.max(1e-12,rng()),GB);
     if(p.couple){const ds=gompDeath(p.spAge,M,Math.max(1e-12,rng()),GB)-p.spAge+p.age; d=Math.max(d,ds);}
@@ -140,7 +147,7 @@ function simulate(p,P,s,ov,out,rec){
   const st=p.stressOn?{from:X(p,'stressFrom',null)!=null?p.stressFrom-p.age:retIdx,n:Math.max(1,X(p,'stressYears',2)),eq:X(p,'stressEq',-30)/100,infl:X(p,'stressInfl',null)}:null;
   const inStress=i=>st&&i>=st.from&&i<st.from+st.n;
   const inflAt=i=>(inStress(i)&&st.infl!=null)?st.infl/100:P.infl[b+i];
-  const persons=p.couple?2:1, bucket=p.strategy==='bucket', guard=p.strategy==='guardrails', dyn=['vanguard','endow','hybrid','forego','ratchet','fixedpct'].includes(p.strategy);
+  const persons=p.couple?2:1, rb=p.strategy==='rbg', bucket=p.strategy==='bucket', guard=p.strategy==='guardrails', dyn=['vanguard','endow','hybrid','forego','ratchet','fixedpct'].includes(p.strategy);
   const lateF=a=>(a>=p.lateAge?1+p.latePct/100:1)*(a>=X(p,'lateAge2',999)?1+X(p,'latePct2',0)/100:1);
   const survF=a=>(H.firstDeath!=null&&a>H.firstDeath)?p.survPct/100:1;
   const glideYears=Math.max(1,H.planIdx-retIdx);
@@ -160,7 +167,26 @@ function simulate(p,P,s,ov,out,rec){
     const under=[0,1,2,3].map(j=>Math.max(0,w[j]*T-V[j])), us=under.reduce((a,x)=>a+x,0);
     if(us>0) for(let j=0;j<4;j++) buy(j,cash*under[j]/us);
   };
-  const eqTargetAt=i=> i<retIdx ? p.eqPre : p.eqRet+(p.eqEnd-p.eqRet)*Math.min(1,(i-retIdx)/glideYears);
+  /* ---- Rebate-Band Glide (strategy 'rbg'): equity share follows how well the portfolio covers the rest of the plan ----
+     funded ratio = portfolio / present value of remaining planned spending (discounted at a cautious real rate).
+     equity % = multiplier x (1 - 1/funded ratio), kept between a minimum and a maximum. Defaults are the values chosen on the case-study page. */
+  const rbSlope=X(p,'rbSlope',30), rbPh0=X(p,'rbPh0',1.8), rbMin=X(p,'rbMin',10), rbMax=X(p,'rbMax',30), rbRL=X(p,'rbRL',0.5)/100, rbLo=X(p,'rbLo',0.9), rbHi=X(p,'rbHi',1.1),
+        rbCut=X(p,'rbCut',10)/100, rbFloor=X(p,'rbFloor',100)/100, rbTax=X(p,'rbTax',1)===1||X(p,'rbTax',1)===true, rbHar=X(p,'rbHar',1)===1||X(p,'rbHar',1)===true;
+  const rbNeed=(j)=>{ // planned real need in year j (today's money), before any flexing
+    const a=p.age+j, mi=Math.pow((1+p.healthInfl/100)/(1+p.inflMean/100),j);
+    let n=monthly*12*Math.pow(1+lifeInfl,j)*lateF(a)*survF(a)+(p.premium+p.health)*mi*survF(a);
+    for(const r of p.recur) if(a>=r.from&&a<=r.to) n+=r.infl?r.amt:r.amt/Math.pow(1+p.inflMean/100,j);
+    for(const I of p.incomes) if(a>=Math.max(I.from==null?0:I.from,retAge)&&(I.to==null||a<=I.to)) n-=I.amt;
+    return Math.max(0,n); };
+  const rbPV=new Float64Array(H.planIdx+3);   // present value of planned real spending from year j to plan end
+  if(rb) for(let j=H.planIdx;j>=0;j--) rbPV[j]=rbNeed(j)+rbPV[j+1]/(1+rbRL);
+  const rbPhi=(j,cumJ)=> (j>H.planIdx||j<0||!(rbPV[j]>0))?Infinity:(tot()+S)/cumJ/rbPV[j];
+  const rbRs=X(p,'rbRs',1.25), rbRsK=X(p,'rbRsK',100), rbRsMax=X(p,'rbRsMax',60);
+  const rbEqPct=(j,cumJ)=>{ const ph=rbPhi(j,cumJ); let e=rbMin+rbSlope*Math.max(0,(isFinite(ph)?ph:9)-rbPh0); e=Math.max(rbMin,Math.min(rbMax,e));
+    if(rbRs>0&&ph<rbRs) e=Math.max(e,Math.min(rbRsMax,rbMin+rbRsK*(rbRs-ph)));   // rescue tilt: if the plan is falling behind, take more growth to catch up
+    return e; };
+  let eqNow=0;   // current cumulative price level, kept in step by the main loop (used by the dynamic target)
+  const eqTargetAt=i=> (rb&&i>=retIdx) ? rbEqPct(i,eqNow) : i<retIdx ? p.eqPre : p.eqRet+(p.eqEnd-p.eqRet)*Math.min(1,(i-retIdx)/glideYears);
   /* Optional non-liquid assets (land, house, physical gold): p.assets=[{val,g,cost,tax,mode:'all'|'part'|'keep',minAge}]. They grow at their own rate and
      are sold ONLY when the liquid portfolio cannot pay the year's spending or tax; proceeds (after tax on the gain) are invested per the target mix.
      Unsold assets count towards what heirs receive. With no assets, none of this code runs. */
@@ -197,6 +223,7 @@ function simulate(p,P,s,ov,out,rec){
 
   for(let i=0;i<Y;i++){
     if(i>0) cum*=(1+inflAt(i));
+    eqNow=cum;
     const age=p.age+i, k=p.indexTax?cum:1, isRet=i>=retIdx;
     const R={eq:carry.eq,lt:carry.lt,slab:carry.slab}; carry={eq:0,lt:0,slab:0};
     let transfer=0, toScss=0, asale=0;
@@ -237,6 +264,10 @@ function simulate(p,P,s,ov,out,rec){
         F=Math.min(gCap,Math.max(p.gFloor/100,F));
       }
       hist.push(T);
+    }
+    if(rb&&isRet&&i>retIdx&&rbFloor<1){      // protective cut / restore, only if the plan allows flexing (floor below 100%)
+      const ph=rbPhi(i,cum);
+      if(ph<rbLo) F=Math.max(rbFloor,F*(1-rbCut)); else if(ph>rbHi&&F<1) F=Math.min(1,F*(1+rbCut));
     }
     const life=lifePlan*F;
     // ---- healthcare: premium with age-band jumps, routine costs, random big bills, long-term care
@@ -280,6 +311,7 @@ function simulate(p,P,s,ov,out,rec){
         const tw=g>0?[w[0]/g*(T0-D)/T0,w[1]/g*(T0-D)/T0,w[2]/g*(T0-D)/T0,D/T0]:[0,0,0,1];
         if(T0>0) rebalanceTo(tw,R,true);
       }
+      if(rb&&T0>0) rebalanceTo(weights(p,rbEqPct(i,cum)),R,true);   // Rebate-Band Glide starts from its own funded-ratio mix
     }
 
     // ---- withdraw or invest surplus
@@ -295,7 +327,12 @@ function simulate(p,P,s,ov,out,rec){
         break;
       }
       const before=V.slice();
-      if(isRet&&(bucket||wdDebt)) sellDebtFirst(need,R); else sellProp(need,[0,1,2,3],R);
+      if(rb&&isRet&&rbTax){          // take the money from whatever is above its target first: fewer trades, gains realised only when needed
+        const wt=weights(p,eqTargetAt(i)), T0=tot(); let left=need;
+        const ov=[0,1,2,3].map(j=>({j,x:V[j]-wt[j]*T0})).filter(o=>o.x>0).sort((a,b)=>b.x-a.x);
+        for(const o of ov){ if(left<=0) break; const a=Math.min(left,o.x); sellJ(o.j,a,R); left-=a; }
+        if(left>1e-6) sellProp(left,[0,1,2,3],R);
+      } else if(isRet&&(bucket||wdDebt)) sellDebtFirst(need,R); else sellProp(need,[0,1,2,3],R);
       sold=before.map((x,j)=>x-V[j]);
     } else if(need<0){
       investW(-need,isRet&&bucket?[0,0,0,1]:weights(p,eqTargetAt(i)));
@@ -304,7 +341,10 @@ function simulate(p,P,s,ov,out,rec){
     // ---- market returns
     let re=P.eq[b+i], ri=P.intl[b+i]; const rg=P.gold[b+i], rd=P.debt[b+i];
     if(inStress(i)){re=st.eq; ri=st.eq;}                 // forced crash scenario
+    const dBefore=V[3];
     V[0]*=1+re; V[1]*=1+ri; V[2]*=1+rg; V[3]*=1+rd;
+    if(p.debtAccr&&isRet&&rd>0&&dBefore>0){      // FD / bond interest is taxed every year; only the first 'accrCap' (today's money) of debt is held that way, the rest is deferred (taxed on sale)
+      const capN=X(p,'accrCap',Infinity)*k, g=Math.min(dBefore,capN)*rd; R.slab+=g; B[3]+=g; }
     if(!isRet||i<retIdx){ epf*=1+p.epfRate/100; ppf*=1+p.ppfRate/100; } if(i<npsIdx){ nps*=1+(p.npsEq/100*re+(1-p.npsEq/100)*rd-npsFee); }
 
     // ---- rebalance / refill
@@ -314,6 +354,13 @@ function simulate(p,P,s,ov,out,rec){
       if(re>=0&&V[3]<target){const a=sellProp(target-V[3],[0,1,2],R); buy(3,a);}
     } else rebalanceTo(weights(p,eqTargetAt(i+1)),R,false);
 
+    // ---- Rebate-Band Glide: use this year's tax-free room to reset the cost of equity (sell and buy back at once)
+    if(rb&&isRet&&rbHar&&V[0]>0){
+      const per=(p.couple&&p.taxSplit)?2:1;
+      const free=per*(X(p,'eqExempt',EQ_EXEMPT)*k+Math.max(0,X(p,'basicExempt',BASIC_EXEMPT)*k-(R.slab+R.lt)/per));
+      const room=free-R.eq, gf=1-B[0]/V[0];
+      if(room>0&&gf>1e-6){ const g=Math.min(room,gf*V[0]); R.eq+=g; B[0]+=g; }
+    }
     // ---- pay this year's tax
     const T=taxCalc(p,R,i,k);
     if(T>0){

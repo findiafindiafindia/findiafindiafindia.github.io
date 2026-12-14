@@ -546,7 +546,7 @@ function reportInputs(R){
   if(p.goals.length) rows.push(["One-time goals",p.goals.map(g=>`${g.name} ${short(g.amt)} at ${g.age}`).join("; ")]);
   if(p.recur.length) rows.push(["Recurring costs",p.recur.map(r=>`${r.name||"cost"} ${short(r.amt)}/yr ${r.from}–${r.to}`).join("; ")]);
   if(p.assets.length) rows.push(["Non-liquid assets",p.assets.map(a=>`${a.name} ${short(a.val)} (+${a.g}%/yr, ${a.mode==="keep"?"kept for heirs":a.mode==="part"?"sold in parts if needed":"sold if needed"})`).join("; ")]);
-  rows.push(["Equity share (before / at / late retirement)",`${p.eqPre}% / ${p.eqRet}% / ${p.eqEnd}%`],["Withdrawal strategy",({static:"Fixed inflation-adjusted",bucket:"Bucket (debt buffer)",guardrails:"Guardrails",vanguard:"Percentage band (+5% / −2.5%)",endow:"Endowment (3-year average)",hybrid:"Endowment blend (half steady, half portfolio)",forego:"Skip inflation after a down year",ratchet:"Ratchet (raises only)"})[p.strategy]||p.strategy],
+  rows.push(["Equity share (before / at / late retirement)",`${p.eqPre}% / ${p.eqRet}% / ${p.eqEnd}%`],["Withdrawal strategy",({static:"Fixed inflation-adjusted",bucket:"Bucket (debt buffer)",guardrails:"Guardrails",vanguard:"Percentage band (+5% / −2.5%)",endow:"Endowment (3-year average)",hybrid:"Endowment blend (half steady, half portfolio)",forego:"Skip inflation after a down year",ratchet:"Ratchet (raises only)",rbg:"Rebate-Band Glide"})[p.strategy]||p.strategy],
    ["Assumed returns: equity / debt / inflation",`${p.eqMean}% / ${p.debtMean}% / ${p.inflMean}% a year`],["Tax","India new regime FY2026-27 applied to every sale"+(p.taxMode==="none"?" (tax switched off)":"")],["Simulations / seed",`${main.n.toLocaleString("en-IN")} / ${p.seed}`]);
   if(p.dependents||p.loans||p.termCover||p.healthCover) rows.push(["Protection inputs",`${p.dependents||0} dependents · loans ${short(p.loans||0)} · term cover ${short(p.termCover||0)} · health cover ${short(p.healthCover||0)}`]);
   return rows;
@@ -874,7 +874,7 @@ function parseCsv(text){
   }
   row.push(cell); if(row.some(x=>x!==""))rows.push(row); return rows;
 }
-const ENUMS={mode:["simple","detail","expert"],npsExtraTax:["slab","exempt"],wdOrder:["prop","debt"],outlook:["below","avg","above"],taxMode:["india","flat","none"],model:["mc","mct","hist"],strategy:["static","bucket","guardrails","vanguard","endow","hybrid","forego","ratchet"],
+const ENUMS={mode:["simple","detail","expert"],npsExtraTax:["slab","exempt"],wdOrder:["prop","debt"],outlook:["below","avg","above"],taxMode:["india","flat","none"],model:["mc","mct","hist"],strategy:["static","bucket","guardrails","vanguard","endow","hybrid","forego","ratchet","rbg"],
   r1inf:["infl","fixed"],r2inf:["infl","fixed"],i1grow:["infl","0","3","5"],i2grow:["infl","0","3","5"]};
 function loadPlan(text){
   if(typeof FSheet!=="undefined"){ const old=FSheet.load(); if(old&&old.on){ old.on=false; FSheet.save(old); } }   // a saved plan file holds its own monthly number
