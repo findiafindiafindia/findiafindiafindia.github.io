@@ -57,7 +57,7 @@ function genPaths(p){
   const cl=x=>Math.max(-0.99,Math.min(0.99,x));
   const rho=cl(X(p,'rhoIntl',0.5)), rho2=Math.sqrt(1-rho*rho), rED=cl(X(p,'rhoED',0)), rED2=Math.sqrt(1-rED*rED),
         rIE=cl(X(p,'rhoIE',0)), rIE2=Math.sqrt(1-rIE*rIE), rGE=cl(X(p,'rhoGE',0)), rGE2=Math.sqrt(1-rGE*rGE);
-  const LD=p.linkDebt===true; const iAR=cl(X(p,'inflAR',LD?0.5:0)), iAR2=Math.sqrt(1-iAR*iAR), dLink=X(p,'debtLink',LD?0.9:0), dLagW=Math.max(0,Math.min(1,X(p,'debtLagW',0.5))), dSD=LD?Math.min(p.debtSD,1):p.debtSD;
+  const LD=p.linkDebt===true; const iAR=cl(X(p,'inflAR',LD?0.6:0)), iAR2=Math.sqrt(1-iAR*iAR), dLink=X(p,'debtLink',LD?0.35:0), dLagW=Math.max(0,Math.min(1,X(p,'debtLagW',LD?0:0.5))), dSD=LD?Math.min(p.debtSD,1):p.debtSD;
   for(let s=0;s<n;s++){
     const b=s*Y;
     let devPrev=0;   // inflation persistence and the lagged pass-through of inflation into debt yields (both off by default)

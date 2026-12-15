@@ -58,6 +58,27 @@ async function runParadox(){
   out.innerHTML=h;btn.disabled=false;
 }
 
+
+/* ---------- Experiment: equity that falls, stays flat or rises with age ---------- */
+async function runGlide(){
+  var btn=$('glRun'),out=$('glOut');btn.disabled=true;out.innerHTML='<p class="sm">Running… nine sets of simulations, a few seconds.</p>';
+  var cr=val('glCorpus',0.5,200,3)*1e7, rates=[2.5,4,6], paths=[['Falls with age: 80% to 30%',80,30],['Stays flat: 55%',55,55],['Rises with age: 30% to 80%',30,80]],ri,pi;
+  function stat(r){var a=Array.prototype.slice.call(r.estate).sort(function(x,y){return x-y});var x=(a.length-1)*0.1,lo=Math.floor(x),hi=Math.ceil(x);return{ok:r.success,p10:a[lo]+(a[hi]-a[lo])*(x-lo)}}
+  var tab=[];
+  for(ri=0;ri<rates.length;ri++){var row=[];for(pi=0;pi<paths.length;pi++){(function(r,a,b){row.push(later(function(){return stat(go(mk({savings:cr,monthlyExp:cr*r/100/12,eqPre:a,eqRet:a,eqEnd:b,sims:2000})))}))})(rates[ri],paths[pi][1],paths[pi][2])}tab.push(row)}
+  var okv=[],p10=[];for(ri=0;ri<tab.length;ri++){var o=[],p=[];for(pi=0;pi<tab[ri].length;pi++){var st=await tab[ri][pi];o.push(st.ok);p.push(st.p10)}okv.push(o);p10.push(p)}
+  var head='<thead><tr><th>Spending in year 1</th>'+paths.map(function(x){return'<th>'+x[0]+'</th>'}).join('')+'</tr></thead>';
+  function cr2(v){return v<=0?'₹0':v>=1e7?'₹'+(v/1e7).toFixed(1)+' Cr':'₹'+Math.round(v/1e5)+' L'}
+  function table(M,fmt){var t='<div class="tblwrap"><table class="mtab">'+head+'<tbody>';
+    for(ri=0;ri<rates.length;ri++){var best=0;M[ri].forEach(function(v,i){if(v>M[ri][best])best=i});var hl=M[ri][best]>0;
+      t+='<tr><td>'+rates[ri]+'% of corpus</td>'+M[ri].map(function(v,i){return'<td'+(hl&&i===best?' class="best"':'')+'>'+fmt(v)+'</td>'}).join('')+'</tr>'}
+    return t+'</tbody></table></div>'}
+  out.innerHTML='<h3 class="sm" style="margin:6px 0">1. Chance the money lasts to 92</h3>'+table(okv,pc)+
+   '<h3 class="sm" style="margin:14px 0 6px">2. A bad future: what is left at 92 in the unluckiest 10% of futures (today’s money)</h3>'+table(p10,cr2)+
+   '<p class="sm">The three paths start from different mixes and end at different mixes, so their average equity is the same, about 55%. The highlighted cell is the best in its row. A “₹0” means the money had run out by 92 in at least one future in ten.</p>';
+  btn.disabled=false;
+}
+
 function pctl(arr,f){var a=Array.prototype.slice.call(arr).sort(function(x,y){return x-y});var x=(a.length-1)*f,lo=Math.floor(x),hi=Math.ceil(x);return a[lo]+(a[hi]-a[lo])*(x-lo)}
 function col(r,key,idx){var Y=r.out[key].length/r.n,a=[],k,v;for(k=0;k<r.n;k++){v=r.out[key][k*Y+idx];a.push(isNaN(v)?0:v)}return a}
 function pcs(x){return Math.round(x*100)+'%'}
@@ -107,6 +128,6 @@ async function runAnnuity(){
 }
 document.addEventListener('DOMContentLoaded',function(){
   if(typeof genPaths!=='function'){var e=document.querySelectorAll('.exp');for(var i=0;i<e.length;i++)e[i].style.display='none';return}
-  $('bkRun').addEventListener('click',runBucket);$('pxRun').addEventListener('click',runParadox);$('rlRun').addEventListener('click',runRules);$('anRun').addEventListener('click',runAnnuity);if($('poRun'))$('poRun').addEventListener('click',runPayout);
+  $('bkRun').addEventListener('click',runBucket);$('pxRun').addEventListener('click',runParadox);if($('glRun'))$('glRun').addEventListener('click',runGlide);$('rlRun').addEventListener('click',runRules);$('anRun').addEventListener('click',runAnnuity);if($('poRun'))$('poRun').addEventListener('click',runPayout);
 });
 })();
