@@ -42,7 +42,8 @@ model:'mc',inflMean:6,inflSD:2,eqMean:12,eqSD:18,intlMean:11,intlSD:17,goldMean:
 taxMode:'india',indexTax:true,ltcgHike:false,flatEq:12.5,flatDebt:15,sims:5000,seed:2024,target:98,outlook:'avg',stressOn:false,assets:[],
 slabLim:null,slabRt:null,premBandsArr:null,startMix:null,modalAge:null};
 var LK={inflAR:0.5,debtLink:0.9,debtLagW:0.5,debtSD:1};
-var SCEN={Base:{},Linked:LK,Cautious:{inflAR:0.5,debtLink:0.9,debtLagW:0.5,debtSD:1,eqMean:10.5,debtMean:6.5},History:{inflAR:0.5,debtLink:0.9,debtLagW:0.5,debtSD:1,model:'hist'}};
+var EL={inflAR:0.6,debtLink:0.35,debtLagW:0,debtSD:1};
+var SCEN={Base:{},Linked:LK,Estimated:EL,Cautious:{inflAR:0.5,debtLink:0.9,debtLagW:0.5,debtSD:1,eqMean:10.5,debtMean:6.5},History:{inflAR:0.5,debtLink:0.9,debtLagW:0.5,debtSD:1,model:'hist'}};
 function mk(o){var p={},k;for(k in BASE)p[k]=BASE[k];for(k in o)p[k]=o[k];return p}
 function later(fn){return new Promise(function(res){setTimeout(function(){res(fn())},30)})}
 function startEq(p,C){
