@@ -58,9 +58,10 @@ function genPaths(p){
   const rho=cl(X(p,'rhoIntl',0.5)), rho2=Math.sqrt(1-rho*rho), rED=cl(X(p,'rhoED',0)), rED2=Math.sqrt(1-rED*rED),
         rIE=cl(X(p,'rhoIE',0)), rIE2=Math.sqrt(1-rIE*rIE), rGE=cl(X(p,'rhoGE',0)), rGE2=Math.sqrt(1-rGE*rGE);
   const LD=p.linkDebt===true; const iAR=cl(X(p,'inflAR',LD?0.6:0)), iAR2=Math.sqrt(1-iAR*iAR), dLink=X(p,'debtLink',LD?0.35:0), dLagW=Math.max(0,Math.min(1,X(p,'debtLagW',LD?0:0.5))), dSD=LD?Math.min(p.debtSD,1):p.debtSD;
+  const dAR=cl(X(p,'debtAR',0)), dAR2=Math.sqrt(1-dAR*dAR);   // persistent part of debt-yield noise (off by default)
   for(let s=0;s<n;s++){
     const b=s*Y;
-    let devPrev=0;   // inflation persistence and the lagged pass-through of inflation into debt yields (both off by default)
+    let devPrev=0, dnPrev=0;   // inflation persistence and the lagged pass-through of inflation into debt yields (both off by default)
     if(p.model==='hist'){
       let f=0;
       while(f<Y){const slice=Math.floor(rng()*12)*NIFTY_COLS, st=Math.floor(rng()*NIFTY_COLS);
@@ -73,7 +74,8 @@ function genPaths(p){
       const zi=rho*z+rho2*(p.model==='mct'?tDraw():N());
       intl[b+i]=Math.max(-0.95,p.intlMean/100+p.intlSD/100*zi);
       gold[b+i]=Math.max(-0.9,p.goldMean/100+p.goldSD/100*(rGE*z+rGE2*N()));
-      const dz=rED*z+rED2*N(), iz=rIE*z+rIE2*N();
+      let dz=rED*z+rED2*N(); const iz=rIE*z+rIE2*N();
+      if(dAR>0){ dz=dAR*dnPrev+dAR2*dz; dnPrev=dz; }
       let dev=p.inflSD/100*iz;
       if(iAR>0){ dev=iAR*devPrev+iAR2*dev; }
       const dpass=dLink>0?dLink*(dLagW*dev+(1-dLagW)*devPrev):0;
