@@ -38,6 +38,7 @@ a{color:var(--accent)}
 .modebar button[aria-pressed="true"]{background:var(--brand);color:#fff}
 .modebar button[aria-pressed="true"] span{color:#e6f5ee}
 body[data-mode="simple"] [data-level="detail"],body[data-mode="simple"] [data-level="expert"],body[data-mode="detail"] [data-level="expert"]{display:none!important}
+.spendprev{margin:8px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.spendprev .prevhead{font-weight:600;margin-bottom:4px}.spendprev .muted{color:var(--muted);font-weight:400}
 body[data-mode="detail"] .only-simple,body[data-mode="expert"] .only-simple{display:none!important}
 body[data-mode="simple"] .only-detail{display:none!important}
 body:not([data-mode="expert"]) .only-expert{display:none!important}
@@ -74,7 +75,7 @@ input:focus,select:focus{outline:2px solid var(--brand);outline-offset:0}
 .sheetoff{background:var(--info-bg);border:1px solid var(--info-line);border-radius:8px;padding:8px 10px}
 .incrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.incrow .nm{grid-column:1/-1}.incrow label{font-size:11.5px;color:var(--muted);font-weight:600;display:flex;flex-direction:column;gap:2px;min-width:0}.incrow label.gr{grid-column:1/-1}.incrow input,.incrow select{width:100%;min-width:0}
 .rowi{display:grid;grid-template-columns:1.4fr 1fr .7fr 1.1fr;gap:6px;margin-top:6px}
-.colhead{display:grid;gap:6px;font-size:11.5px;color:var(--muted);font-weight:600;margin-top:8px}
+.colhead label{margin:0;font:inherit;color:inherit;cursor:help;display:block}.colhead{display:grid;gap:6px;font-size:11.5px;color:var(--muted);font-weight:600;margin-top:8px}
 .sub{font-weight:700;font-size:13.5px;margin:14px 0 2px;padding-top:10px;border-top:1px dashed var(--line)}
 .sub:first-of-type{border-top:none;padding-top:0;margin-top:4px}
 .check{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:6px 0}
@@ -442,6 +443,7 @@ button.rcopy:hover,button.rcopy:focus-visible{color:var(--rm-sel,#b45309)}
 .pullbox{border:1px dashed var(--line,#ccc);border-radius:10px;padding:10px 14px;margin:12px 0;background:var(--card,#fff)}
 .pullbox p{margin:6px 0}
 .pullbox .ladder{margin:8px 0;width:100%}
+.pullbox .ladder td,.pullbox .ladder th{white-space:normal;vertical-align:top}.pullbox .ladder td+td{text-align:right}
 
 /* ---- 45-year case study page ---- */
 .case section.card{margin-top:14px}

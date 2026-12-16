@@ -67,7 +67,7 @@ async function runLive(){
     return {succ:r.success,n:n,w10:w[Math.floor(n*0.1)],w50:w[n>>1],w90:w[Math.floor(n*0.9)],tax:tx[n>>1]};});
   out.innerHTML='<div class="ycres"><div><span>Money lasts to 90</span><b>'+(res.succ*100).toFixed(1)+'%</b><small>of '+res.n.toLocaleString('en-IN')+' futures</small></div>'+
    '<div><span>Typical money left at 90</span><b>'+cr(res.w50)+'</b><small>in today’s rupees</small></div>'+
-   '<div><span>Unlucky 1 in 10 future</span><b>'+cr(res.w10)+'</b><small>left at 90</small></div>'+
+   '<div><span>Unlucky 1 in 10 future</span><b>'+cr(res.w10)+'</b><small>left at 90, in today’s rupees</small></div>'+
    '<div><span>Lifetime tax, typical</span><b>'+L(res.tax)+'</b><small>in today’s rupees</small></div></div>'+
    (e0!=null?'<p class="sm">Starting mix from the rule: '+e0.toFixed(0)+'% equity, 10% gold, '+(90-e0).toFixed(0)+'% debt.</p>':'')+
    '<p class="sm">Same engine and same assumptions as the tables above. Change the corpus, the assumptions set or the random seed to see how steady the answer is.</p>';
