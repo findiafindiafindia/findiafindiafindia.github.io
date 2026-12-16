@@ -512,3 +512,4 @@ svg.cchart .dash,.clegend .dash{stroke-dasharray:6 4}
 .paper table.wide1 td:first-child,.paper table.wide1 th:first-child{min-width:190px;width:36%}
 @media print{.paper table.wide1 td:first-child,.paper table.wide1 th:first-child{width:38%}}
 @media print{.paper table.wide1{font-size:9.5px!important;width:100%}.paper table.wide1 th,.paper table.wide1 td{padding:3px 4px!important}}
+.paper a{overflow-wrap:anywhere;word-break:break-word}
