@@ -115,7 +115,7 @@ function taxPerson(p,R,i,k){
   let unused=Math.max(0,X(p,'basicExempt',BASIC_EXEMPT)*k-slab);            // residents can use unused basic exemption against LTCG
   const u1=Math.min(unused,lt); lt-=u1; unused-=u1; eq-=Math.min(unused,eq);
   let tax=(total<=reb?0:slabRaw(slab,k,T))+(eq+lt)*rate;   // 87A rebate never applies to the 12.5% capital-gains tax
-  if(total>reb) tax=Math.min(tax,total-reb);             // marginal relief just above the rebate limit
+  if(total>reb){ if(X(p,'mrSlabOnly',0)) tax=Math.min(slabRaw(slab,k,T),total-reb)+(eq+lt)*rate; else tax=Math.min(tax,total-reb); }   // marginal relief just above the rebate limit (option: cap the slab tax only)
   return tax*cs;
 }
 function taxCalc(p,R,i,k){
