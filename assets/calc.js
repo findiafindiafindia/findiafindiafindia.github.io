@@ -6,7 +6,7 @@ const DEFAULTS={
   epfBal:0,epfMonthly:0,epfRate:8.25,ppfBal:0,ppfYearly:0,ppfRate:7.1,npsBal:0,npsMonthly:0,npsEq:50,npsLump:80,annRate:6.5,
   couple:false,spAge:37,spLife:88,survPct:70,taxSplit:true,legacy:0,outlook:"avg",
   premium:30000,premJump:15,health:15000,healthInfl:9,medEvents:true,evCost:300000,ev60:3,ev70:6,ev80:10,ltcOn:true,ltcCost:360000,ltcAge:80,ltcProb:8,
-  lateAge:75,latePct:0,dependents:0,termCover:0,loans:0,healthCover:0,
+  lateAge:75,latePct:0,curveType:"flat",curveSd:0,curveFrom:65,curveRate:1,curveFloor:70,e1n:"",e1a:"",e1age:"",e2n:"",e2a:"",e2age:"",e3n:"",e3a:"",e3age:"",dependents:0,termCover:0,loans:0,healthCover:0,
   g1n:"",g1a:"",g1age:"",g1inf:"",g2n:"",g2a:"",g2age:"",g2inf:"",g3n:"",g3a:"",g3age:"",g3inf:"",g4n:"",g4a:"",g4age:"",g4inf:"",
   r1n:"",r1a:"",r1from:"",r1to:"",r1inf:"infl",r2n:"",r2a:"",r2from:"",r2to:"",r2inf:"fixed",
   a1n:"",a1v:"",a1g:"",a1c:"",a1m:"all",a1age:"",a2n:"",a2v:"",a2g:"",a2c:"",a2m:"all",a2age:"",a3n:"",a3v:"",a3g:"",a3c:"",a3m:"all",a3age:"",
@@ -28,7 +28,7 @@ const DEFAULTS={
   linkDebt:false,stressOn:false,stressFrom:"",stressYears:2,stressEq:-30,stressInfl:""
 };
 const EXPERT_KEYS=Object.keys(DEFAULTS).slice(Object.keys(DEFAULTS).indexOf("sims"));
-const SIMPLE_KEYS=["mode","age","retAge","lifeAge","monthlyExp","savings","sip","sipStep","target","dependents","termCover","loans","healthCover"];
+const SIMPLE_KEYS=["mode","age","retAge","lifeAge","monthlyExp","savings","sip","sipStep","target","dependents","termCover","loans","healthCover","curveType","curveSd","curveFrom","curveRate","curveFloor","e1n","e1a","e1age","e2n","e2a","e2age","e3n","e3a","e3age"];
 const PRESETS={
   findia:{inflMean:6,inflSD:2,eqMean:12,eqSD:18,debtMean:7,debtSD:2,intlMean:11,intlSD:17,goldMean:9,goldSD:15},
   cons:{inflMean:7,inflSD:2,eqMean:10,eqSD:15,debtMean:6,debtSD:2,intlMean:10,intlSD:17,goldMean:8,goldSD:15},
@@ -37,7 +37,7 @@ const PRESETS={
 };
 const DYN=["guardrails","vanguard","endow","hybrid","forego","ratchet"];
 const RADIOS=["model","strategy"], CHECKS=["couple","taxSplit","indexTax","ltcgHike","medEvents","ltcOn","startMixOn","stressOn","linkDebt"];
-const STRS=new Set(["mode","outlook","taxMode","r1inf","r2inf","a1n","a2n","a3n","a1m","a2m","a3m","i1grow","i2grow","g1n","g2n","g3n","g4n","r1n","r2n","i1n","i2n","slabLimits","slabRates","premBands","npsExtraTax","wdOrder","w1n","w2n"]);
+const STRS=new Set(["mode","curveType","e1n","e2n","e3n","outlook","taxMode","r1inf","r2inf","a1n","a2n","a3n","a1m","a2m","a3m","i1grow","i2grow","g1n","g2n","g3n","g4n","r1n","r2n","i1n","i2n","slabLimits","slabRates","premBands","npsExtraTax","wdOrder","w1n","w2n"]);
 const STORE_KEY="findia_v6";
 
 /* ---------- form <-> values ---------- */
@@ -83,6 +83,12 @@ function toParams(v0){
     .filter(I=>I.amt>0);
   for(const j of [1,2]){const a=n(v["w"+j+"a"]), ag=n(v["w"+j+"age"]); if(a>0&&ag!=null&&Math.round(ag)>=p.age) p.goals.push({name:v["w"+j+"n"]||("Windfall "+j),amt:-a,age:Math.round(ag),infl:null});}
   p.slabLim=parseList(v.slabLimits); p.slabRt=parseList(v.slabRates); p.premBandsArr=parseList(v.premBands);
+  /* how everyday spending changes with age: a research-based curve and costs that end (children leave home, a parent's care ends) */
+  const CURVES={flat:{seg:[],floor:100},gentle:{seg:[[65,1]],floor:70},strong:{seg:[[65,2]],floor:50},phases:{seg:[[65,1],[75,2],[85,1]],floor:50}};
+  if(CURVES[v.curveType]){ const C=CURVES[v.curveType]; p.curveSeg=C.seg; p.curveRate=C.seg.length?C.seg[0][1]:0; p.curveFrom=C.seg.length?C.seg[0][0]:65; p.curveFloor=C.floor; }
+  else { p.curveRate=Math.max(0,Math.min(10,p.curveRate)); p.curveFrom=Math.round(p.curveFrom); p.curveFloor=Math.max(0,Math.min(100,p.curveFloor)); p.curveSeg=null; }
+  p.curveSd=(p.curveRate>0)?Math.max(0,Math.min(6,parseFloat(v.curveSd)||0)):0;
+  p.ends=[1,2,3].map(j=>({name:v["e"+j+"n"]||("Cost "+j),amt:n(v["e"+j+"a"]),age:Math.round(n(v["e"+j+"age"]))})).filter(e=>e.amt>0&&isFinite(e.age));
   p.startMix=v.startMixOn?[p.mixEq,p.mixIntl,p.mixGold,p.mixDebt].map(x=>x/100):null;
   p.modalAge=n(v.modalAge); p.gainIntl=n(v.gainIntl); p.gainGold=n(v.gainGold); p.epfGrow=n(v.epfGrow); p.npsGrow=n(v.npsGrow);
   p.stressFrom=n(v.stressFrom)==null?null:Math.round(n(v.stressFrom)); p.stressInfl=n(v.stressInfl);
@@ -101,6 +107,8 @@ function toParams(v0){
       if(X.rows.length){ p.sheet=X; const mm=FSheet.baseMonthly(S,p.age,p.retAge); if(mm>0) p.monthlyExp=mm;
         p.goals=p.goals.filter(g=>g.amt<0); p.recur=[]; } }   // the sheet already holds goals and recurring costs
   }
+  if(p.sheet){ p.ends=[]; p.curveRate=0; }                   // the sheet already sets spending year by year
+  for(const e of p.ends) e.sh=p.monthlyExp>0?e.amt/p.monthlyExp:0;   // each ending cost as a share of the monthly expense
   return p;
 }
 
@@ -165,6 +173,7 @@ function syncAll(){
   const mode=$("mode").value||"simple";
   document.body.dataset.mode=mode;
   syncSheet();
+  drawSpendPreview();
   $("mixBox").classList.toggle("show",$("startMixOn").checked);
   $("stressBox").classList.toggle("show",$("stressOn").checked);
   document.querySelectorAll(".words").forEach(w=>{
@@ -211,10 +220,57 @@ $("shareBtn").addEventListener("click",async()=>{
 let LAST=null; const charts={};
 const tick=()=>new Promise(r=>setTimeout(r,15));
 let RAW={};
+
+/* ---------- how everyday spending changes with age: wording and a small live chart ---------- */
+function spendPatternText(p){
+  const bits=[];
+  if(p.curveSeg&&p.curveSeg.length>1){ const sg=p.curveSeg; bits.push(`falls in three phases (in today's money): about ${sg[0][1]}% a year from age ${sg[0][0]}, ${sg[1][1]}% a year from ${sg[1][0]} and ${sg[2][1]}% a year from ${sg[2][0]}, down to ${Math.round(p.curveFloor)}% of its starting level at most`); }
+  else if(p.curveRate>0) bits.push(`falls about ${p.curveRate}% a year (in today's money) after age ${p.curveFrom}, down to ${Math.round(p.curveFloor)}% of its starting level at most`);
+  if(p.curveRate>0&&p.curveSd>0) bits.push(`the age at which each phase starts is varied by about ±${p.curveSd} years from one simulated future to the next`);
+  if(p.latePct) bits.push(`${p.latePct>0?"rises":"falls"} ${Math.abs(p.latePct)}% from age ${p.lateAge}`);
+  for(const e of (p.ends||[])) bits.push(`${short(e.amt)} a month for “${e.name}” stops at age ${e.age}`);
+  return bits.length?bits.join("; "):"";
+}
+function drawSpendPreview(){
+  const box=$("spendPrev"); if(!box) return;
+  let p; try{ p=toParams(getForm()); }catch(e){ return; }
+  const a0=Math.max(p.age,Math.min(p.retAge,p.lifeAge-1)), a1=p.lifeAge, m0=p.monthlyExp;
+  const dep=parseFloat(($("dependents")||{}).value)||0;
+  if(!(m0>0)||!(a1>a0)){ box.innerHTML=""; return; }
+  const pts=[]; for(let a=a0;a<=a1;a++) pts.push([a,m0*spendFactor(p,a)]);
+  const sdv=p.curveSd||0, bandLo=[], bandHi=[];
+  if(sdv>0) for(let a=a0;a<=a1;a++){ const u=m0*spendFactor(p,a,1), w=m0*spendFactor(p,a,-1); bandLo.push([a,Math.min(u,w)]); bandHi.push([a,Math.max(u,w)]); }
+  const REF=[["Gentle",{curveSeg:[[65,1]],curveFloor:70},"gentle"],["Stronger",{curveSeg:[[65,2]],curveFloor:50},"strong"],["Three phases",{curveSeg:[[65,1],[75,2],[85,1]],curveFloor:50},"phases"]].filter(r=>r[2]!==$("curveType").value);
+  const refPts=REF.map(r=>{ const q={...p,...r[1],curveRate:r[1].curveSeg[0][1],curveSd:0,ends:[],latePct:0,lateAge:999}; const o=[]; for(let a=a0;a<=a1;a++) o.push([a,m0*spendFactor(q,a)]); return [r[0],o]; });
+  const flat=pts.some(x=>Math.abs(x[1]-m0)>1);
+  const W=Math.max(280,Math.round(box.clientWidth-24)||600),H=Math.round(Math.min(230,Math.max(170,W*0.42))),L=54,R=12,T=12,B=28, ymax=m0*1.08, ymin=0;
+  const X=a=>L+(a-a0)/(a1-a0)*(W-L-R), Y=v=>T+(1-(v-ymin)/(ymax-ymin))*(H-T-B);
+  let d="M"+pts.map(x=>X(x[0]).toFixed(1)+","+Y(x[1]).toFixed(1)).join(" L");
+  const pth=o=>"M"+o.map(x=>X(x[0]).toFixed(1)+","+Y(x[1]).toFixed(1)).join(" L");
+  const band=sdv>0?`<path d="${pth(bandHi)} L${bandLo.slice().reverse().map(x=>X(x[0]).toFixed(1)+","+Y(x[1]).toFixed(1)).join(" L")} Z" fill="var(--brand)" opacity=".18"/>`:"";
+  const refs=refPts.map(([nm,o])=>`<path d="${pth(o)}" fill="none" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="2 3" opacity=".75"/>`).join("");
+  const area=d+` L${X(a1).toFixed(1)},${Y(0)} L${X(a0).toFixed(1)},${Y(0)} Z`;
+  let g=""; for(const f of [0,.5,1]){ const v=m0*f; g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--muted)">${short(v)}</text>`; }
+  const step=Math.max(1,Math.ceil((a1-a0)/(W<420?5:8))); for(let a=a0;a<=a1;a+=step) g+=`<text x="${X(a).toFixed(1)}" y="${H-10}" text-anchor="middle" font-size="12" fill="var(--muted)">${a}</text>`;
+  const last=pts[pts.length-1][1], mid=pts.find(x=>x[0]>=Math.min(75,a1))||pts[pts.length-1];
+  const svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly everyday spending by age, in today's money" width="${W}" height="${H}" style="max-width:100%;height:auto;display:block">${g}<path d="${area}" fill="var(--brand-soft)" opacity=".8"/>${band}${refs}<line x1="${L}" x2="${W-R}" y1="${Y(m0).toFixed(1)}" y2="${Y(m0).toFixed(1)}" stroke="var(--muted)" stroke-dasharray="5 4"/><path d="${d}" fill="none" stroke="var(--brand)" stroke-width="2.6"/></svg>`;
+  let note;
+  if(flat) note=`Everyday spending goes from <b>${short(pts[0][1])}</b> a month at ${a0} to <b>${short(mid[1])}</b> at ${mid[0]} and <b>${short(last)}</b> at ${a1}, all in today's money (dashed line = no change). Health costs are separate and are not in this line.`;
+  else note=`Flat: every year in retirement uses <b>${short(m0)}</b> a month in today's money. Pick a gentle or stronger decline, or add costs that will stop, to see how your spending may change.`;
+  const nudge=(dep>0&&!p.ends.length&&p.curveRate===0)?`<div class="hint" style="margin-top:6px">You listed ${dep} dependent${dep>1?"s":""}. If their costs will stop one day (children leaving home, a parent's care ending), add them below.</div>`:"";
+  const legend=flat?`<div class="hint" style="margin-top:4px"><b style="color:var(--brand)">━</b> your choice${sdv>0?` &nbsp; <span style="background:var(--brand);opacity:.3;padding:0 8px"> </span> range when the timing differs by ±${sdv} years`:""}${refPts.length?` &nbsp; <b>┈</b> other patterns for comparison: ${refPts.map(r=>r[0]).join(", ")}`:""}</div>`:"";
+  box.innerHTML=`<div class="prevhead">Your spending by age <span class="muted">(₹ a month, today's money)</span></div>${svg}${legend}<div class="hint" style="margin-top:4px">${note}</div>${nudge}`;
+  const ct=$("curveTiming"); if(ct) ct.classList.toggle("show",$("curveType").value!=="flat");
+  const cf=$("curveCustom"); if(cf) cf.classList.toggle("show",$("curveType").value==="custom");
+}
+window.addEventListener("resize",()=>{ clearTimeout(window.__spT); window.__spT=setTimeout(drawSpendPreview,150); });
 function validate(p){
   if(p.lifeAge<=p.age) return "'Plan till age' must be more than your age.";
   if(p.retAge>=p.lifeAge) return "Retirement age must be before 'Plan till age'.";
   if(p.monthlyExp<=0) return "Enter your monthly expense.";
+  for(const [j,e] of p.ends.entries()){ const nm=e.name||("Cost "+(j+1)); if(e.age<p.age) return `${nm}: the age it ends (${e.age}) is before your current age. Enter your age when it stops, or leave the row empty.`; if(e.age>p.lifeAge) return `${nm}: it ends after your plan age. Leave the row empty if it never ends.`; }
+  if(p.ends.reduce((a,e)=>a+e.amt,0)>p.monthlyExp*0.98) return "The costs that end add up to nearly all of your monthly expense. They are meant to be a part of it, such as a child's share. Please check the amounts.";
+  if(p.curveType==="custom"&&!(p.curveRate>=0&&p.curveRate<=10)) return "Spending decline: enter a yearly decline between 0 and 10 percent.";
   if(p.couple&&p.spLife<=p.spAge) return "Spouse's 'plan till' age must be more than spouse's age.";
   if(p.eqPre+p.goldPct>100||p.eqRet+p.goldPct>100) return "Equity % + gold % can't be more than 100.";
   const bad=(k,lo,hi)=>{const x=p[k]; return !(isFinite(x)&&x>=lo&&x<=hi);};
@@ -337,6 +393,7 @@ function buildSummary(R){
   const L=heirThreshold(p), pH=heirChance(R,L), hs=heirStats(R), ai=assetInsights(R);
   const paras=[], steps=[];
   paras.push(`You are ${p.age}, plan to retire at ${p.retAge} and spend about <b>${short(p.monthlyExp)} a month</b> in today's money${p.sheet?" (from your expense sheet)":""}. You have ${short(p.savings)} invested${pre&&p.sip>0?` and add ${short(p.sip)} a month`:""}.`);
+  { const sp=spendPatternText(p); if(sp) paras.push(`You told us that your everyday spending changes with age: it ${sp}. Everything else, including health costs, follows your other settings. If you leave this out, spending stays the same every year, which is the more cautious choice.`); }
   paras.push(`In ${n.toLocaleString("en-IN")} simulated market futures your money lasts till age ${H.planEnd} in <b>${pc(succ,0)}</b> of them (your target is ${p.target}%), so you are <b>${succ>=tgt?"on track":succ>=0.75?"close, but short of your target":"short of your target"}</b>.`);
   { const med=a=>{const b=Array.from(a).filter(x=>isFinite(x)&&x>0).sort((x,y)=>x-y);return b.length?b[Math.floor(b.length/2)]:NaN;};
     const w0=main.need0/med(main.corpusAtRet), yrs=H.planEnd-p.retAge;
@@ -447,6 +504,30 @@ function cushionText(R){
   t+=k.cover<k.retYears*1.25?` That leaves little or no cushion, so hospital bills, care costs, tax and any weak stretch of markets must be paid for by returns above inflation.`:` That is a comfortable cushion; most of the remaining risk comes from poor sequences of market returns early in retirement.`;
   return t;
 }
+
+/* ---------- "how much does the spending pattern matter for me?" ---------- */
+const PAT_SET=[["Flat: the same every year",{curveSeg:[],curveRate:0,curveFloor:100}],
+  ["Gentle decline (about 1% a year after 65)",{curveSeg:[[65,1]],curveRate:1,curveFloor:70}],
+  ["Three phases (1%, 2%, then 1% a year)",{curveSeg:[[65,1],[75,2],[85,1]],curveRate:1,curveFloor:50}],
+  ["Stronger decline (about 2% a year after 65)",{curveSeg:[[65,2]],curveRate:2,curveFloor:50}]];
+function patHtml(R){
+  const p=R.p; if(p.sheet||!(p.monthlyExp>0)) return "";
+  return `<div class="pullbox" id="patBox"><p><b>📉 How much does the spending pattern matter for you?</b></p><p>Everyday spending usually falls with age, but nobody knows by how much. See how your result changes under each pattern, using the same simulated futures.</p><button class="btn small" type="button" id="patBtn">Compare spending patterns</button><div id="patOut" aria-live="polite"></div></div>`;
+}
+async function runPat(R){
+  const btn=$("patBtn"), out=$("patOut"); if(!btn||!out) return; btn.disabled=true;
+  const p=R.p, sd=p.curveSd||0, rows=[];
+  try{
+    out.innerHTML=`<p class="note">Re-running four patterns…</p>`; await tick();
+    for(const [lab,o] of PAT_SET){ const q={...p,...o,curveFrom:65,curveSd:o.curveRate>0?(sd||2):0}; const r=runAll(q,R.P,null,false); const e=Array.from(r.estate).sort((a,b)=>a-b); rows.push([lab,r.success,pct(e,.5),o.curveRate>0&&!sd]); }
+    const base=rows[0][1], hi=Math.max(...rows.map(r=>r[1]));
+    let h=`<table class="ladder"><thead><tr><td></td><td>Chance money lasts</td><td>Typical money left at ${p.lifeAge}</td></tr></thead><tbody>${rows.map(([l,sv,md],i)=>`<tr><td>${l}</td><td>${pc(sv)}</td><td>${short(md)}</td></tr>`).join("")}</tbody></table>`;
+    h+=`<p>Going from a flat pattern to a gentle decline moves your chance from <b>${pc(base)}</b> to <b>${pc(rows[1][1])}</b>${hi-base>0.005?`; the stronger decline reaches ${pc(rows[3][1])}`:""}. ${rows[1][1]-base<0.01?"For you the pattern makes little difference.":"The pattern matters for your plan, so think about it carefully."}</p>`;
+    h+=`<p class="note">Please choose the pattern that fits your own life, not the one that gives the best number. Choosing a strong decline only because it raises the result assumes you will really spend less. As a starting point, studies of retirees (mostly in the US) find a decline of about 1% a year, so the gentle or three-phase pattern is a reasonable middle. Flat is the cautious choice. Start dates for the slowing down are varied by about ±${sd||2} years in the patterns above, and in one test case that variation changed the money needed by only about 1%, so it is the size of the decline that matters, not its exact timing. Health costs are not reduced in any row.</p>`;
+    out.innerHTML=h;
+  }catch(e){ out.innerHTML=`<p class="note">Could not compare the patterns. Please try again.</p>`; }
+  btn.disabled=false;
+}
 function pullHtml(R){
   const t=cushionText(R); if(!t) return "";
   const need=R.main.success<0.995;
@@ -500,6 +581,7 @@ function renderSummary(R){
     <p class="note" style="margin:2px 0 8px">Heirs: typical (median) estate ${crStr(S.hs.p50)}; in the less lucky 10% of futures ${S.hs.p10>0?crStr(S.hs.p10)+" or less":"nothing left"}. Measured at age ${horizon(p).planEnd}, in today's money, before any inheritance-related costs.</p>
     ${S.paras.map(x=>`<p>${x}</p>`).join("")}
     ${pullHtml(R)}
+    ${patHtml(R)}
     ${S.ai?`<p><b>Your non-liquid assets</b></p><ul class="steps">${S.ai.lines.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}
     <p><b>🛡️ Protection check</b></p><ul class="steps">${protHtml(R).map(x=>`<li>${x}</li>`).join("")}</ul>
     <p><b>Next steps</b></p><ul class="steps">${S.steps.map(x=>`<li>${x}</li>`).join("")}</ul>
@@ -516,6 +598,7 @@ function renderSummary(R){
     lsSet(HEIR_KEY,String(v)); const S2=buildSummary(R), h2=heirsHtml(R,S2);
     $("heirPct").textContent=pc(S2.pH,0); $("heirAmtTxt").textContent=crStr(S2.L); $("heirLadder").innerHTML=h2.table; $("heirAmt").value=Math.round(v).toLocaleString("en-IN"); });
   if($("pullBtn")) $("pullBtn").addEventListener("click",()=>runPull(R));
+  if($("patBtn")) $("patBtn").addEventListener("click",()=>runPat(R));
   $("repPdf").addEventListener("click",()=>printReport(R));
   $("repDoc").addEventListener("click",()=>download("findia-retirement-report.doc","application/msword",reportHtml(R,true)));
   $("repTxt").addEventListener("click",()=>download("findia-retirement-report.txt","text/plain",reportText(R)));
@@ -541,6 +624,7 @@ function reportKeyFigures(R){
 function reportInputs(R){
   const {p,raw,main}=R, rows=[["Your age / retirement age / plan until",`${p.age} / ${p.retAge} / ${p.lifeAge}`],["Monthly expense (today's money)",short(p.monthlyExp)+(p.sheet?" — from your expense sheet":"")],
    ["Investments today",short(p.savings)],["Monthly SIP (rising "+p.sipStep+"% a year)",short(p.sip)]];
+  { const sp=spendPatternText(p); if(sp) rows.push(["How spending changes with age",sp]); }
   if(p.epfBal||p.epfMonthly||p.ppfBal||p.ppfYearly||p.npsBal||p.npsMonthly) rows.push(["EPF / PPF / NPS balances today",short(p.epfBal)+" / "+short(p.ppfBal)+" / "+short(p.npsBal)]);
   if(p.couple) rows.push(["Spouse age / plan until",`${p.spAge} / ${p.spLife}`]);
   if(p.goals.length) rows.push(["One-time goals",p.goals.map(g=>`${g.name} ${short(g.amt)} at ${g.age}`).join("; ")]);

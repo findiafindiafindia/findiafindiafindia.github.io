@@ -87,7 +87,9 @@ function genPaths(p){
     if(p.couple){const ds=gompDeath(p.spAge,M,Math.max(1e-12,rng()),GB)-p.spAge+p.age; d=Math.max(d,ds);}
     death[s]=Math.min(d,H.endAge+0.999);
   }
-  return {n,Y,eq,intl,gold,debt,infl,death,medU,ltcU};
+  const phZ=new Float64Array(n), Nph=makeNormal(mulberry32((Math.floor(p.seed)||1)*104729+7));   // own stream: the timing of slower years never changes market paths
+  for(let j=0;j<n;j++) phZ[j]=Nph();
+  return {n,Y,eq,intl,gold,debt,infl,death,medU,ltcU,phZ};
 }
 
 /* ---------- Tax (FY 2026-27, new regime) ---------- */
@@ -104,6 +106,22 @@ function slabTax(x,k,T,reb0,cess){  // slab-only income incl. 87A rebate and mar
   return Math.min(slabRaw(x,k,T),x-reb)*(1+(cess==null?4:cess)/100);
 }
 /* R = realised amounts for ONE person: eq = listed equity LTCG (112A), lt = other LTCG at 12.5% (gold, intl), slab = slab-rate income */
+/* planned change in everyday (living) spending by age, as a multiple of the amount at the start of retirement.
+   It combines the later-life steps, an optional gradual decline (curveFrom / curveRate / curveFloor) and costs that end at a given age (p.ends: share of the monthly expense, age it stops). All default to no change. */
+function spendFactor(p,a,z){
+  let f=(a>=p.lateAge?1+p.latePct/100:1)*(a>=X(p,'lateAge2',999)?1+X(p,'latePct2',0)/100:1);
+  /* gradual decline: p.curveSeg = [[age the phase starts, % a year it falls], ...] (go-go, slow-go, no-go); or one phase from curveFrom / curveRate.
+     curveSd = how many years the start of each phase differs between people; z is one standard normal draw per simulated future. */
+  const segs=(p.curveSeg&&p.curveSeg.length)?p.curveSeg:(X(p,'curveRate',0)>0?[[X(p,'curveFrom',65),X(p,'curveRate',0)]]:[]);
+  if(segs.length){
+    const sd=X(p,'curveSd',0), sh=(sd>0&&z)?Math.max(-2*sd,Math.min(2*sd,Math.round(sd*z))):0;
+    let g=1;
+    for(let i=0;i<segs.length;i++){ const from=segs[i][0]+sh, to=i+1<segs.length?segs[i+1][0]+sh:Infinity, yrs=Math.max(0,Math.min(a,to)-from); if(yrs>0) g*=Math.pow(1-segs[i][1]/100,yrs); }
+    f*=Math.max(X(p,'curveFloor',50)/100,g);
+  }
+  if(p.ends&&p.ends.length){ let g=0; for(const e of p.ends) if(a>=e.age) g+=e.sh; f*=Math.max(0,1-g); }
+  return f;
+}
 function taxPerson(p,R,i,k){
   if(p.taxMode==='none') return 0;
   if(p.taxMode==='flat') return Math.max(0,R.eq+R.lt)*p.flatEq/100+Math.max(0,R.slab)*p.flatDebt/100;
@@ -150,7 +168,7 @@ function simulate(p,P,s,ov,out,rec){
   const inStress=i=>st&&i>=st.from&&i<st.from+st.n;
   const inflAt=i=>(inStress(i)&&st.infl!=null)?st.infl/100:P.infl[b+i];
   const persons=p.couple?2:1, rb=p.strategy==='rbg', bucket=p.strategy==='bucket', guard=p.strategy==='guardrails', dyn=['vanguard','endow','hybrid','forego','ratchet','fixedpct'].includes(p.strategy);
-  const lateF=a=>(a>=p.lateAge?1+p.latePct/100:1)*(a>=X(p,'lateAge2',999)?1+X(p,'latePct2',0)/100:1);
+  const zPh=(P.phZ&&X(p,'curveSd',0)>0)?P.phZ[s]:0, lateF=a=>spendFactor(p,a,zPh);
   const survF=a=>(H.firstDeath!=null&&a>H.firstDeath)?p.survPct/100:1;
   const glideYears=Math.max(1,H.planIdx-retIdx);
   const V=[0,0,0,0],B=[0,0,0,0];
@@ -463,4 +481,4 @@ function rrrLasts(corpus,expense,r,age,endAge){
 }
 function gompMedian(x,M,B){ B=B||GOMP_B; return x+B*Math.log(1+Math.log(2)*Math.exp((M-x)/B)); }
 
-if(typeof module!=='undefined') module.exports={modalAge,slabRaw,genPaths,simulate,runAll,solve,solveRetAge,slabTax,taxPerson,taxCalc,horizon,pct,eqStats,rrrLasts,successOf,weights,gompMedian,OUTLOOK_MODE};
+if(typeof module!=='undefined') module.exports={spendFactor,modalAge,slabRaw,genPaths,simulate,runAll,solve,solveRetAge,slabTax,taxPerson,taxCalc,horizon,pct,eqStats,rrrLasts,successOf,weights,gompMedian,OUTLOOK_MODE};
