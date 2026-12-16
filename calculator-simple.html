@@ -80,6 +80,31 @@
       </div>
     </section>
 
+    <!-- 1c. HOW SPENDING CHANGES WITH AGE -->
+    <section class="card" id="spendingCard">
+      <h2><span class="num">1c</span>How your spending changes as you age <span class="tag opt">Optional</span></h2>
+      <p class="why">Most people spend less on everyday things as they grow older, and some costs stop altogether, such as a child's living expenses. By default we keep your spending the same every year, which is the cautious choice. Pick a pattern to see it on the chart, then use “Compare spending patterns” under your result to see what it does to your number. The three-phase pattern follows the shape described in US studies: spending eases at first, falls faster in the slower years, then eases again. The ages at which each phase starts are our approximation.</p>
+      <div class="field"><label for="curveType">Pattern of everyday spending</label>
+        <select id="curveType"><option value="flat">Flat: the same every year (cautious)</option><option value="gentle">Gentle decline: about 1% a year after 65</option><option value="strong">Stronger decline: about 2% a year after 65</option><option value="phases">Three phases: active, slower, quiet</option><option value="custom">My own pattern</option></select>
+        <div class="hint">Studies of retirees, mostly in the US, find that spending after inflation falls about 1% a year on average after 65, and nearer 2% a year for some groups. We found no Indian study of spending by age, so treat these as guides. Health costs are modelled separately and are not reduced.</div></div>
+      <div id="curveCustom" class="cond"><div class="row3">
+        <div class="field"><label for="curveFrom">Starts at age</label><input type="number" id="curveFrom" min="40" max="100"></div>
+        <div class="field"><label for="curveRate">Falls by (% a year)</label><input type="number" id="curveRate" min="0" max="10" step="0.5"></div>
+        <div class="field"><label for="curveFloor">Never below (% of start)</label><input type="number" id="curveFloor" min="0" max="100" step="5"></div>
+      </div></div>
+      <div id="curveTiming" class="cond"><div class="field"><label for="curveSd">How sure are you about when the slowing down starts?</label>
+        <select id="curveSd"><option value="0">Exactly as shown</option><option value="2">A little: about 2 years either way</option><option value="4">More: about 4 years either way</option></select>
+        <div class="hint">Nobody slows down at the same age. If you choose a range, each simulated future uses a slightly earlier or later start, so your result reflects the uncertainty and not one fixed age. The shaded band on the chart shows that range.</div></div></div>
+      <div id="spendPrev" class="spendprev"></div>
+      <div class="sub">Costs that will stop: children leaving home, a parent's care</div>
+      <div class="hint note" style="margin:-2px 0 6px">Enter the part of your monthly expense above that will end, and your age when it stops. For example, ₹15,000 a month for a child's costs until you are 55. Enter only the part, not the whole expense.</div>
+      <div class="colhead" style="grid-template-columns:1.4fr 1.2fr .8fr"><span>What stops</span><span>₹ a month today</span><span>Your age then</span></div>
+      <div class="rowg" style="grid-template-columns:1.4fr 1.2fr .8fr"><input class="nm" type="text" id="e1n" placeholder="e.g. Child's costs"><input type="number" id="e1a" placeholder="₹ a month" aria-label="Monthly amount in today's rupees that will stop"><input type="number" id="e1age" placeholder="Age" aria-label="Your age when it stops"></div>
+      <div class="rowg" style="grid-template-columns:1.4fr 1.2fr .8fr"><input class="nm" type="text" id="e2n" placeholder="e.g. Parent's care"><input type="number" id="e2a" placeholder="₹ a month" aria-label="Monthly amount in today's rupees that will stop"><input type="number" id="e2age" placeholder="Age" aria-label="Your age when it stops"></div>
+      <div class="rowg" style="grid-template-columns:1.4fr 1.2fr .8fr"><input class="nm" type="text" id="e3n" placeholder="e.g. Second child"><input type="number" id="e3a" placeholder="₹ a month" aria-label="Monthly amount in today's rupees that will stop"><input type="number" id="e3age" placeholder="Age" aria-label="Your age when it stops"></div>
+      <div class="hint note" style="margin-top:6px">If you use the year-by-year expense sheet, it sets spending for each year itself and this box is ignored. Together with the survivor setting for couples, these changes can add up, so keep them realistic.</div>
+    </section>
+
     <!-- 2. RETIREMENT ACCOUNTS -->
     <section class="card" data-level="detail">
       <h2><span class="num">2</span>EPF, PPF &amp; NPS <span class="tag opt">Optional</span></h2>
@@ -148,6 +173,7 @@
           <div class="field"><label for="ev80">80+ (%)</label><input type="number" id="ev80" step="0.5"></div>
         </div>
         <div class="hint note">Chance applies per person. Defaults mean roughly one big bill every 10–15 years in your 70s and 80s.</div>
+        <div class="hint note">With this ticked, the corpus the calculator asks for already covers these bills. If you would rather keep a separate medical buffer, untick this box and long-term care below, and set that lump sum aside on top of the result.</div>
       </div>
       <label class="check"><input type="checkbox" id="ltcOn"><span><b>Long-term care</b> in old age — caregiver, nursing at home, assisted living</span></label>
       <div class="cond" id="ltcBox">
@@ -296,7 +322,7 @@
       <div class="row2"><div class="field"><label for="debtMean">Debt / FD</label><input type="number" id="debtMean" step="0.5"></div><div class="field"><label for="debtSD">&nbsp;</label><input type="number" id="debtSD" step="0.5"></div></div>
       <div class="row2"><div class="field"><label for="intlMean">International equity (in ₹)</label><input type="number" id="intlMean" step="0.5"></div><div class="field"><label for="intlSD">&nbsp;</label><input type="number" id="intlSD" step="0.5"></div></div>
       <div class="row2"><div class="field"><label for="goldMean">Gold</label><input type="number" id="goldMean" step="0.5"></div><div class="field"><label for="goldSD">&nbsp;</label><input type="number" id="goldSD" step="0.5"></div></div>
-      <label class="check" style="margin-top:8px"><input type="checkbox" id="linkDebt"><span><b>Debt returns follow inflation, with a delay</b> — if inflation runs high, FD and bond yields rise too, partly this year and partly next. Off = the two move independently (the older, simpler setting).</span></label>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="linkDebt"><span><b>Debt returns follow inflation, with a delay</b> — if inflation runs high, FD and bond yields rise too, but only partly and mostly the year after (estimated from Indian data). Off = the two move independently (the older, simpler setting).</span></label>
       <details class="more mt"><summary style="font-size:13.5px">Why these defaults? What the presets mean</summary>
         <div class="note" style="margin-top:6px">
         <p style="margin:0 0 6px">What matters is the <b>real return</b> — return minus inflation. One extra point of real return can take success from 70% to 90%+.</p>
@@ -469,7 +495,7 @@
           <ul>
             <li>Equity: 12.5% on long-term gains above ₹1.25 L.</li>
             <li>Gold and international funds: 12.5% with no exemption.</li>
-            <li>Debt-fund gains, SCSS interest and the NPS annuity: slab rates (₹4 L nil band). The ₹12 L 87A rebate (with marginal relief) is tested against your <i>total</i> income including capital gains, and never applies to the 12.5% capital-gains tax.</li>
+            <li>Debt-fund gains, SCSS interest and the NPS annuity: slab rates (₹4 L nil band). The ₹12 L rebate (section 156 of the Income-tax Act, 2025, earlier section 87A, with marginal relief) is tested against your <i>total</i> income including capital gains, and never applies to the 12.5% capital-gains tax.</li>
             <li>Any unused basic exemption reduces capital gains. 4% cess applies throughout.</li>
             <li>When tax is paid by selling investments, the gains on that sale are taxed the following year.</li>
             <li>The NPS lump sum above 60% is taxed at slab rates as a conservative assumption, since the tax treatment of the extra 20% is still unclear.</li>
