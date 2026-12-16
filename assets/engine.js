@@ -117,7 +117,8 @@ function spendFactor(p,a,z){
     const sd=X(p,'curveSd',0), sh=(sd>0&&z)?Math.max(-2*sd,Math.min(2*sd,Math.round(sd*z))):0;
     let g=1;
     for(let i=0;i<segs.length;i++){ const from=segs[i][0]+sh, to=i+1<segs.length?segs[i+1][0]+sh:Infinity, yrs=Math.max(0,Math.min(a,to)-from); if(yrs>0) g*=Math.pow(1-segs[i][1]/100,yrs); }
-    f*=Math.max(X(p,'curveFloor',50)/100,g);
+    const csh=X(p,'curveShare',100)/100;   // share of the spending the curve applies to (the rest, such as a health premium, is not reduced)
+    f*=(1-csh)+csh*Math.max(X(p,'curveFloor',50)/100,g);
   }
   if(p.ends&&p.ends.length){ let g=0; for(const e of p.ends) if(a>=e.age) g+=e.sh; f*=Math.max(0,1-g); }
   return f;
