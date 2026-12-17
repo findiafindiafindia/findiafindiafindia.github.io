@@ -1,3 +1,17 @@
+/* Grouped menu: click or tap opens a group; on a mouse the group also opens on hover (CSS). Escape or a click elsewhere closes it. */
+(function(){
+  var nav=document.querySelector(".sitenav"); if(!nav) return;
+  var burger=document.getElementById("navBurger"), groups=[].slice.call(nav.querySelectorAll(".mg"));
+  function closeGroups(except){ groups.forEach(function(g){ if(g!==except){ g.classList.remove("open"); var b=g.querySelector(".mb"); if(b) b.setAttribute("aria-expanded","false"); } }); }
+  function closeAll(){ closeGroups(); nav.classList.add("nohover"); nav.classList.remove("open"); if(burger) burger.setAttribute("aria-expanded","false"); }
+  groups.forEach(function(g){ var b=g.querySelector(".mb"); if(!b) return;
+    b.addEventListener("click",function(e){ e.stopPropagation(); var o=!g.classList.contains("open"); closeGroups(g); g.classList.toggle("open",o); if(o) nav.classList.remove("nohover"); else nav.classList.add("nohover"); b.setAttribute("aria-expanded",o?"true":"false"); }); });
+  if(burger) burger.addEventListener("click",function(e){ e.stopPropagation(); var o=!nav.classList.contains("open"); nav.classList.toggle("open",o); burger.setAttribute("aria-expanded",o?"true":"false"); });
+  document.addEventListener("click",function(e){ if(!nav.contains(e.target)) closeAll(); });
+  nav.addEventListener("mouseleave",function(){ nav.classList.remove("nohover"); });
+  document.addEventListener("keydown",function(e){ if(e.key==="Escape") closeAll(); });
+})();
+
 /* Shared by every page: theme toggle for the nav + visit counter + like button + share strip.
    Counter service: Abacus (free, no account, no cookies). If it is ever down, the numbers simply hide and
    the buttons still work. To switch it off completely, set COUNTER.enabled = false below. */
