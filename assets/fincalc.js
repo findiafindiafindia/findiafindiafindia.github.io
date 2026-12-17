@@ -1,0 +1,722 @@
+/* Findia calculators: the maths only. No page code here, so every formula can be tested on its own.
+   Conventions (also stated on each page):
+   - SIP, lumpsum, goal, step-up: "annual return" means the yearly growth of the money, the way fund returns are quoted.
+     Monthly growth is therefore (1 + r)^(1/12) - 1, and each instalment is invested at the start of its month.
+   - EMI: banks quote a nominal yearly rate, so the monthly rate is rate / 12.
+   - FD: interest is compounded 1, 2, 4 or 12 times a year as chosen (banks usually use 4).
+   - RD: quarterly compounding, each deposit earns from the start of its month (the usual bank method). */
+(function (root) {
+  'use strict';
+  var FC = {};
+
+  function mRate(retPct) { return Math.pow(1 + retPct / 100, 1 / 12) - 1; }
+  function deflate(x, inflPct, years) { return x / Math.pow(1 + inflPct / 100, years); }
+  FC.mRate = mRate;
+
+  /* ---------- SIP and step-up SIP (one engine) ----------
+     p: {monthly, ret, years, stepType: 'none'|'pct'|'amt', step, infl} */
+  function instalment(p, yearIdx) {
+    var s = +p.step || 0;
+    if (p.stepType === 'pct') return p.monthly * Math.pow(1 + s / 100, yearIdx);
+    if (p.stepType === 'amt') return p.monthly + s * yearIdx;
+    return p.monthly;
+  }
+  FC.sip = function (p) {
+    var i = mRate(p.ret), v = 0, inv = 0, rows = [], n = Math.round(p.years * 12);
+    for (var m = 0; m < n; m++) {
+      var pay = instalment(p, Math.floor(m / 12));
+      inv += pay; v = (v + pay) * (1 + i);
+      if ((m + 1) % 12 === 0) rows.push({ year: (m + 1) / 12, invested: inv, value: v, instalment: pay });
+    }
+    var out = { invested: inv, value: v, gain: v - inv, rows: rows, lastInstalment: instalment(p, Math.max(0, Math.ceil(n / 12) - 1)) };
+    if (p.infl != null) out.real = deflate(v, p.infl, p.years);
+    return out;
+  };
+  /* future value of an instalment of Rs 1 a month (with the same step-up rule), used to solve for the SIP needed */
+  FC.sipFactor = function (ret, years, stepType, step) {
+    var r = FC.sip({ monthly: 1, ret: ret, years: years, stepType: stepType, step: step });
+    return r.value;
+  };
+
+  /* ---------- Lumpsum ---------- p: {amount, ret, years, infl} */
+  FC.lumpsum = function (p) {
+    var rows = [], y;
+    for (y = 1; y <= p.years; y++) rows.push({ year: y, invested: p.amount, value: p.amount * Math.pow(1 + p.ret / 100, y) });
+    var v = p.amount * Math.pow(1 + p.ret / 100, p.years);
+    var out = { invested: p.amount, value: v, gain: v - p.amount, rows: rows, multiple: v / p.amount };
+    if (p.infl != null) out.real = deflate(v, p.infl, p.years);
+    return out;
+  };
+
+  /* ---------- CAGR ---------- p: {solve: 'cagr'|'final'|'years', initial, final, years, cagr}
+     returns {cagr, final, years, initial, abs, doubling, rows} or {error} */
+  FC.cagr = function (p) {
+    var I = p.initial, F = p.final, n = p.years, c = p.cagr;
+    if (p.solve === 'final') {
+      if (!(I > 0) || !(n > 0)) return { error: 'Enter a starting value and a period above zero.' };
+      if (c <= -100) return { error: 'The yearly growth must be above -100%.' };
+      F = I * Math.pow(1 + c / 100, n);
+    } else if (p.solve === 'years') {
+      if (!(I > 0) || !(F > 0)) return { error: 'Enter a starting and an ending value above zero.' };
+      if (!(c > -100) || c === 0) return { error: 'Enter a yearly growth other than zero, above -100%.' };
+      n = Math.log(F / I) / Math.log(1 + c / 100);
+      if (!(n > 0)) return { error: 'With that growth rate the value moves away from the target, so there is no period to show.' };
+    } else {
+      if (!(I > 0) || !(F > 0)) return { error: 'Enter a starting and an ending value above zero.' };
+      if (!(n > 0)) return { error: 'Enter a period above zero.' };
+      c = (Math.pow(F / I, 1 / n) - 1) * 100;
+    }
+    var g = 1 + c / 100, rows = [], y, top = Math.ceil(n);
+    for (y = 1; y <= top; y++) { var t = Math.min(y, n); rows.push({ year: y === top && n !== top ? +n.toFixed(2) : y, value: I * Math.pow(g, t) }); }
+    return { cagr: c, initial: I, final: F, years: n, abs: (F / I - 1) * 100, doubling: c > 0 ? Math.log(2) / Math.log(g) : null, rows: rows };
+  };
+
+  /* ---------- SWP ---------- p: {corpus, monthly, ret, step, years, infl}
+     Withdraw at the start of each month (the amount rises by `step` % every 12 months), then the balance grows.
+     depletedMonth = the (1-based) month in which the payout first falls short, or null if the money lasts the whole period. */
+  FC.swp = function (p) {
+    var i = mRate(p.ret), bal = p.corpus, tot = 0, n = Math.round(p.years * 12), rows = [], yrW = 0, depleted = null, m, W, w, g = 1 + (p.step || 0) / 100;
+    for (m = 0; m < n; m++) {
+      W = p.monthly * Math.pow(g, Math.floor(m / 12));
+      if (bal > 1e-9) {
+        w = Math.min(W, bal); bal -= w; tot += w; yrW += w;
+        if (w < W - 1e-9 && depleted == null) depleted = m + 1;
+        bal = bal <= 1e-9 ? 0 : bal * (1 + i);
+      } else if (depleted == null) depleted = m + 1;
+      if ((m + 1) % 12 === 0 || m === n - 1) { rows.push({ year: Math.ceil((m + 1) / 12), withdrawn: yrW, cum: tot, balance: bal }); yrW = 0; }
+    }
+    var lastIdx = Math.max(0, (depleted == null ? n : depleted - 1) - 1);
+    var out = {
+      total: tot, end: bal, rows: rows, depletedMonth: depleted,
+      firstYearPct: Math.min(p.monthly * 12, p.corpus) / p.corpus * 100,
+      lastMonthly: p.monthly * Math.pow(g, Math.floor(lastIdx / 12))
+    };
+    if (p.infl != null) { out.realEnd = deflate(bal, p.infl, p.years); out.realLast = deflate(out.lastMonthly, p.infl, lastIdx / 12); }
+    return out;
+  };
+
+  /* ---------- EMI with optional extra payment ---------- p: {principal, rate, months, extra} */
+  function emiOf(P, ratePct, n) {
+    var i = ratePct / 1200;
+    if (i === 0) return P / n;
+    var f = Math.pow(1 + i, n);
+    return P * i * f / (f - 1);
+  }
+  FC.emiOf = emiOf;
+  function schedule(P, ratePct, n, extra) {
+    var i = ratePct / 1200, emi = emiOf(P, ratePct, n), bal = P, m = 0, ti = 0, tp = 0, rows = [], yp = 0, yi = 0, cap = n + 2;
+    while (bal > 0.005 && m < cap) {
+      m++;
+      var int = bal * i, pay = emi + (extra || 0), prin = pay - int;
+      if (prin >= bal - 0.005) { prin = bal; }
+      bal -= prin; ti += int; tp += prin; yp += prin; yi += int;
+      if (m % 12 === 0 || bal <= 0.005) { rows.push({ year: Math.ceil(m / 12), principal: yp, interest: yi, balance: Math.max(0, bal) }); yp = 0; yi = 0; }
+    }
+    return { months: m, interest: ti, principal: tp, rows: rows, emi: emi };
+  }
+  FC.emi = function (p) {
+    var base = schedule(p.principal, p.rate, p.months, 0);
+    var res = { emi: base.emi, totalInterest: base.interest, totalPaid: base.principal + base.interest, months: base.months, rows: base.rows };
+    if (p.extra > 0) {
+      var ex = schedule(p.principal, p.rate, p.months, p.extra);
+      res.extra = { months: ex.months, interest: ex.interest, totalPaid: ex.principal + ex.interest, rows: ex.rows, monthsSaved: base.months - ex.months, interestSaved: base.interest - ex.interest };
+    }
+    return res;
+  };
+
+  /* ---------- FD ---------- p: {principal, rate, years, months, freq, tax, infl} */
+  FC.fd = function (p) {
+    var t = p.years + (p.months || 0) / 12, k = p.freq, r = p.rate / 100, rows = [], y, top = Math.ceil(t);
+    function val(x) { return p.principal * Math.pow(1 + r / k, k * x); }
+    for (y = 1; y <= top; y++) rows.push({ year: y, invested: p.principal, value: val(Math.min(y, t)) });
+    var M = val(t), interest = M - p.principal, tax = interest * (p.tax || 0) / 100;
+    var out = { maturity: M, interest: interest, tax: tax, afterTax: M - tax, yieldPct: (Math.pow(1 + r / k, k) - 1) * 100, rows: rows, years: t };
+    if (p.infl != null) out.real = deflate(M - tax, p.infl, t);
+    return out;
+  };
+
+  /* ---------- RD ---------- p: {monthly, rate, months, tax, infl} */
+  FC.rd = function (p) {
+    var n = p.months, q = 1 + p.rate / 400, rows = [], j, M = 0, y, top = Math.ceil(n / 12);
+    function at(months) { var s = 0, jj; for (jj = 1; jj <= months; jj++) s += p.monthly * Math.pow(q, (months - jj + 1) / 3); return s; }
+    for (y = 1; y <= top; y++) { var mm = Math.min(y * 12, n); rows.push({ year: y, invested: p.monthly * mm, value: at(mm) }); }
+    M = at(n);
+    var dep = p.monthly * n, interest = M - dep, tax = interest * (p.tax || 0) / 100;
+    var out = { maturity: M, deposited: dep, interest: interest, tax: tax, afterTax: M - tax, rows: rows };
+    if (p.infl != null) out.real = deflate(M - tax, p.infl, n / 12);
+    return out;
+  };
+
+  /* ---------- Goal planner ---------- p: {goal, years, goalInfl, ret, saved, stepPct}
+     goal = cost in today's money. Returns the SIP needed (monthly, optionally rising yearly), the lumpsum needed today,
+     the effect of starting a year later, and a year-by-year plan against the (inflating) cost. */
+  FC.goal = function (p) {
+    var n = p.years, future = p.goal * Math.pow(1 + p.goalInfl / 100, n);
+    var savedFV = (p.saved || 0) * Math.pow(1 + p.ret / 100, n);
+    var gap = Math.max(0, future - savedFV);
+    var stepType = p.stepPct > 0 ? 'pct' : 'none';
+    var fac = FC.sipFactor(p.ret, n, stepType, p.stepPct);
+    var sipNeed = gap / fac;
+    var lump = gap / Math.pow(1 + p.ret / 100, n);
+    var later = null;
+    if (n > 1) { var f2 = FC.sipFactor(p.ret, n - 1, stepType, p.stepPct), g2 = future - savedFV; later = Math.max(0, g2) / f2; }
+    var rows = [], y, plan = FC.sip({ monthly: sipNeed, ret: p.ret, years: n, stepType: stepType, step: p.stepPct });
+    for (y = 1; y <= n; y++) {
+      rows.push({ year: y, plan: (p.saved || 0) * Math.pow(1 + p.ret / 100, y) + plan.rows[y - 1].value, target: p.goal * Math.pow(1 + p.goalInfl / 100, y) });
+    }
+    return { future: future, savedFV: savedFV, gap: gap, sip: sipNeed, lumpsum: lump, sipLater: later, covered: gap === 0, rows: rows, invested: plan.invested };
+  };
+
+  /* ---------- Inflation ---------- p: {mode: 'future'|'today'|'real', amount, years, infl, ret} */
+  FC.inflation = function (p) {
+    var g = 1 + p.infl / 100, rows = [], y, out = {};
+    if (p.mode === 'real') {
+      var real = ((1 + p.ret / 100) / g - 1) * 100;
+      return { real: real, naive: p.ret - p.infl, rows: [] };
+    }
+    for (y = 0; y <= p.years; y++) rows.push({ year: y, value: p.mode === 'today' ? p.amount / Math.pow(g, y) : p.amount * Math.pow(g, y) });
+    out.value = rows[rows.length - 1].value;
+    out.rows = rows.slice(1);
+    out.factor = p.mode === 'today' ? 1 / Math.pow(g, p.years) : Math.pow(g, p.years);
+    out.halving = p.infl > 0 ? Math.log(2) / Math.log(g) : null;
+    return out;
+  };
+
+  /* ---------- number formatting (Indian digit grouping) ---------- */
+  FC.group = function (x) {
+    var neg = x < 0, s = String(Math.round(Math.abs(x)));
+    if (s.length > 3) { var last = s.slice(-3), rest = s.slice(0, -3); s = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last; }
+    return (neg ? '-' : '') + s;
+  };
+  FC.inr = function (x) { return '\u20B9' + FC.group(x); };
+  function trim(n, d) { var s = n.toFixed(d); return s.indexOf('.') > -1 ? s.replace(/\.?0+$/, '') : s; }
+  FC.short = function (x) {
+    var a = Math.abs(x), sg = x < 0 ? '-' : '';
+    if (a >= 1e7) return sg + '\u20B9' + trim(a / 1e7, 2) + ' Cr';
+    if (a >= 1e5) return sg + '\u20B9' + trim(a / 1e5, 2) + ' Lakh';
+    return sg + '\u20B9' + FC.group(a);
+  };
+  FC.words = function (x) {
+    var a = Math.abs(x);
+    if (!(a > 0)) return '';
+    if (a >= 1e7) return '\u20B9' + trim(a / 1e7, 2) + ' crore';
+    if (a >= 1e5) return '\u20B9' + trim(a / 1e5, 2) + ' lakh';
+    if (a >= 1e3) return '\u20B9' + trim(a / 1e3, 2) + ' thousand';
+    return '\u20B9' + trim(a, 2);
+  };
+  FC.ym = function (months) {
+    var y = Math.floor(months / 12), m = months % 12, a = [];
+    if (y) a.push(y + (y === 1 ? ' year' : ' years'));
+    if (m) a.push(m + (m === 1 ? ' month' : ' months'));
+    return a.join(' ') || '0 months';
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = FC; else root.FC = FC;
+})(typeof window !== 'undefined' ? window : this);
+
+/* Findia calculators: page code. One engine builds every calculator from a short definition (inputs + a run function).
+   Everything stays in the browser. The link you copy holds your numbers in its address, nothing is sent anywhere. */
+(function () {
+  'use strict';
+  var FC = window.FC, S = FC.short, I = FC.inr;
+  var D = {};
+
+  function pct(x, d) { return (d == null ? 1 : d) === 0 ? Math.round(x) + '%' : x.toFixed(d == null ? 1 : d).replace(/\.0+$/, '').replace(/(\.\d)0$/, '$1') + '%'; }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function yrs(n) { n = Math.round(n * 10) / 10; return n + (n === 1 ? ' year' : ' years'); }
+
+  /* ---------------- input helpers ---------------- */
+  function money(id, label, def, min, max, o) { o = o || {}; return { id: id, label: label, kind: 'money', def: def, min: min, max: max, unit: '\u20B9', unit2: o.unit2, smin: o.smin, smax: o.smax, sstep: o.sstep, hint: o.hint, show: o.show, words: o.words !== false }; }
+  function rate(id, label, def, o) { o = o || {}; return { id: id, label: label, kind: 'pct', def: def, min: o.min == null ? 0 : o.min, max: o.max == null ? 30 : o.max, step: 0.1, unit2: '%', smin: o.smin == null ? 0 : o.smin, smax: o.smax == null ? 20 : o.smax, sstep: o.sstep || 0.5, hint: o.hint, chips: o.chips, show: o.show, labelFn: o.labelFn }; }
+  function years(id, label, def, min, max, o) { o = o || {}; return { id: id, label: label, kind: o.int === false ? 'dec' : 'int', def: def, min: min, max: max, unit2: o.unit2 || 'years', smin: min, smax: o.smax || max, sstep: o.sstep || 1, hint: o.hint, show: o.show }; }
+  function sel(id, label, def, options, o) { o = o || {}; return { id: id, label: label, kind: 'select', def: def, options: options, hint: o.hint, show: o.show }; }
+
+  /* ---------------- sensitivity helper ---------------- */
+  function around(v) { return [Math.max(0, v - 2), v, v + 2].filter(function (x, i, a) { return a.indexOf(x) === i; }); }
+
+  /* ================= SIP ================= */
+  D.sip = {
+    inputs: [
+      money('monthly', 'Monthly investment', 10000, 100, 1e7, { unit2: 'a month', smin: 500, smax: 200000, sstep: 500 }),
+      rate('ret', 'Expected yearly return', 10, { chips: [6, 8, 10, 12], hint: 'An example, not a forecast. Real returns change every year.' }),
+      years('years', 'For how long', 15, 1, 50, { smax: 40 }),
+      rate('infl', 'Yearly inflation (to show today\'s value)', 6, { max: 20, chips: [4, 5, 6, 7], smax: 12 })
+    ],
+    run: function (v) {
+      var r = FC.sip({ monthly: v.monthly, ret: v.ret, years: v.years, stepType: 'none', infl: v.infl });
+      var sens = around(v.ret).map(function (x) { var q = FC.sip({ monthly: v.monthly, ret: x, years: v.years, stepType: 'none', infl: v.infl }); return [pct(x) + (x === v.ret ? ' (yours)' : ''), S(q.value), S(q.real)]; });
+      return {
+        cards: [
+          { l: 'Value after ' + yrs(v.years), v: S(r.value), s: (r.value / r.invested).toFixed(1).replace(/\.0$/, '') + ' times what you put in', main: 1 },
+          { l: 'You put in', v: S(r.invested), s: I(v.monthly) + ' a month for ' + yrs(v.years) },
+          { l: 'Estimated gain', v: S(r.gain), s: pct(r.gain / r.value * 100, 0) + ' of the final value' },
+          { l: 'In today\'s money', v: S(r.real), s: 'after ' + pct(v.infl) + ' yearly inflation' }
+        ],
+        chart: { type: 'stack', x: r.rows.map(function (x) { return x.year; }), series: [{ name: 'You put in', c: 'a', vals: r.rows.map(function (x) { return x.invested; }) }, { name: 'Growth', c: 'b', vals: r.rows.map(function (x) { return x.value - x.invested; }) }], desc: 'Bars by year: money you put in and growth on it.' },
+        table: { head: ['Year', 'Put in so far', 'Growth', 'Value', 'Value in today\'s money'], rows: r.rows.map(function (x) { return [x.year, x.invested, x.value - x.invested, x.value, x.value / Math.pow(1 + v.infl / 100, x.year)]; }), money: [1, 2, 3, 4] },
+        sens: { title: 'If returns are lower or higher', head: ['Yearly return', 'Value after ' + yrs(v.years), 'In today\'s money'], rows: sens }
+      };
+    }
+  };
+
+  /* ================= Step-up SIP ================= */
+  D.stepup = {
+    inputs: [
+      money('monthly', 'Monthly investment in year 1', 10000, 100, 1e7, { unit2: 'a month', smin: 500, smax: 200000, sstep: 500 }),
+      sel('stype', 'Raise it every year by', 'pct', [['pct', 'A percentage'], ['amt', 'A fixed rupee amount']]),
+      { id: 'step', kind: 'pct', def: 10, min: 0, max: 50, step: 0.5, unit2: '%', smin: 0, smax: 25, sstep: 1, label: 'Yearly increase', labelFn: function (v) { return v.stype === 'amt' ? 'Yearly increase in the monthly amount' : 'Yearly increase (percent)'; }, chips: [5, 10, 15], show: function (v) { return v.stype !== 'amt'; } },
+      money('stepAmt', 'Yearly increase in the monthly amount', 1000, 0, 1e6, { unit2: 'more each year', smin: 0, smax: 20000, sstep: 500, show: function (v) { return v.stype === 'amt'; } }),
+      rate('ret', 'Expected yearly return', 10, { chips: [6, 8, 10, 12], hint: 'An example, not a forecast.' }),
+      years('years', 'For how long', 20, 1, 50, { smax: 40 }),
+      rate('infl', 'Yearly inflation (to show today\'s value)', 6, { max: 20, chips: [4, 5, 6, 7], smax: 12 })
+    ],
+    run: function (v) {
+      var step = v.stype === 'amt' ? v.stepAmt : v.step;
+      var base = { monthly: v.monthly, ret: v.ret, years: v.years, stepType: v.stype, step: step, infl: v.infl };
+      var r = FC.sip(base), plain = FC.sip({ monthly: v.monthly, ret: v.ret, years: v.years, stepType: 'none', infl: v.infl });
+      var sens = around(v.ret).map(function (x) { var q = FC.sip({ monthly: v.monthly, ret: x, years: v.years, stepType: v.stype, step: step, infl: v.infl }); return [pct(x) + (x === v.ret ? ' (yours)' : ''), S(q.value), S(q.real)]; });
+      return {
+        msg: 'A plain SIP of ' + I(v.monthly) + ' a month for the same time would reach ' + S(plain.value) + '. Raising it every year adds <b>' + S(r.value - plain.value) + '</b> to the final value, for ' + S(r.invested - plain.invested) + ' more put in.',
+        cards: [
+          { l: 'Value after ' + yrs(v.years), v: S(r.value), s: (r.value / r.invested).toFixed(1).replace(/\.0$/, '') + ' times what you put in', main: 1 },
+          { l: 'You put in', v: S(r.invested), s: 'last year: ' + I(r.lastInstalment) + ' a month' },
+          { l: 'Estimated gain', v: S(r.gain), s: pct(r.gain / r.value * 100, 0) + ' of the final value' },
+          { l: 'In today\'s money', v: S(r.real), s: 'after ' + pct(v.infl) + ' yearly inflation' }
+        ],
+        chart: { type: 'stack', x: r.rows.map(function (x) { return x.year; }), series: [{ name: 'You put in', c: 'a', vals: r.rows.map(function (x) { return x.invested; }) }, { name: 'Growth', c: 'b', vals: r.rows.map(function (x) { return x.value - x.invested; }) }], desc: 'Bars by year: money you put in and growth on it.' },
+        table: { head: ['Year', 'Monthly amount that year', 'Put in so far', 'Value', 'Value in today\'s money'], rows: r.rows.map(function (x) { return [x.year, x.instalment, x.invested, x.value, x.value / Math.pow(1 + v.infl / 100, x.year)]; }), money: [1, 2, 3, 4] },
+        sens: { title: 'If returns are lower or higher', head: ['Yearly return', 'Value after ' + yrs(v.years), 'In today\'s money'], rows: sens }
+      };
+    }
+  };
+
+  /* ================= Lumpsum ================= */
+  D.lumpsum = {
+    inputs: [
+      money('amount', 'Amount you invest once', 500000, 1000, 1e9, { smin: 10000, smax: 5000000, sstep: 10000 }),
+      rate('ret', 'Expected yearly return', 10, { chips: [6, 8, 10, 12], hint: 'An example, not a forecast.' }),
+      years('years', 'For how long', 15, 1, 60, { smax: 40 }),
+      rate('infl', 'Yearly inflation (to show today\'s value)', 6, { max: 20, chips: [4, 5, 6, 7], smax: 12 })
+    ],
+    run: function (v) {
+      var r = FC.lumpsum({ amount: v.amount, ret: v.ret, years: v.years, infl: v.infl });
+      var sens = around(v.ret).map(function (x) { var q = FC.lumpsum({ amount: v.amount, ret: x, years: v.years, infl: v.infl }); return [pct(x) + (x === v.ret ? ' (yours)' : ''), S(q.value), S(q.real)]; });
+      return {
+        cards: [
+          { l: 'Value after ' + yrs(v.years), v: S(r.value), s: 'grows ' + r.multiple.toFixed(1).replace(/\.0$/, '') + ' times', main: 1 },
+          { l: 'You put in', v: S(r.invested), s: 'once, at the start' },
+          { l: 'Estimated gain', v: S(r.gain), s: pct(r.gain / r.value * 100, 0) + ' of the final value' },
+          { l: 'In today\'s money', v: S(r.real), s: 'after ' + pct(v.infl) + ' yearly inflation' }
+        ],
+        chart: { type: 'stack', x: r.rows.map(function (x) { return x.year; }), series: [{ name: 'You put in', c: 'a', vals: r.rows.map(function (x) { return x.invested; }) }, { name: 'Growth', c: 'b', vals: r.rows.map(function (x) { return x.value - x.invested; }) }], desc: 'Bars by year: your one-time amount and the growth on it.' },
+        table: { head: ['Year', 'Growth so far', 'Value', 'Value in today\'s money'], rows: r.rows.map(function (x) { return [x.year, x.value - x.invested, x.value, x.value / Math.pow(1 + v.infl / 100, x.year)]; }), money: [1, 2, 3] },
+        sens: { title: 'If returns are lower or higher', head: ['Yearly return', 'Value after ' + yrs(v.years), 'In today\'s money'], rows: sens }
+      };
+    }
+  };
+
+  /* ================= CAGR ================= */
+  D.cagr = {
+    inputs: [
+      sel('solve', 'I want to find', 'cagr', [['cagr', 'The yearly growth rate (CAGR)'], ['final', 'The final value'], ['years', 'How many years it takes']]),
+      money('initial', 'Starting value', 100000, 1, 1e12, { smin: 10000, smax: 5000000, sstep: 10000 }),
+      money('final', 'Ending value', 250000, 1, 1e13, { smin: 10000, smax: 10000000, sstep: 10000, show: function (v) { return v.solve !== 'final'; } }),
+      { id: 'years', label: 'Number of years', kind: 'dec', def: 5, min: 0.1, max: 100, unit2: 'years', smin: 1, smax: 40, sstep: 1, show: function (v) { return v.solve !== 'years'; } },
+      rate('cagr', 'Yearly growth (CAGR)', 12, { min: -50, max: 100, smin: -10, smax: 30, sstep: 0.5, show: function (v) { return v.solve !== 'cagr'; } })
+    ],
+    run: function (v) {
+      var r = FC.cagr({ solve: v.solve, initial: v.initial, final: v.final, years: v.years, cagr: v.cagr });
+      if (r.error) return { error: r.error };
+      var main;
+      if (v.solve === 'final') main = { l: 'Final value', v: S(r.final), s: 'after ' + yrs(r.years) + ' at ' + pct(r.cagr, 2) + ' a year', main: 1 };
+      else if (v.solve === 'years') main = { l: 'Time needed', v: yrs(r.years), s: 'to go from ' + S(r.initial) + ' to ' + S(r.final), main: 1 };
+      else main = { l: 'CAGR (compound annual growth rate)', v: pct(r.cagr, 2) + ' a year', s: 'from ' + S(r.initial) + ' to ' + S(r.final) + ' in ' + yrs(r.years), main: 1 };
+      var cards = [main, { l: 'Total growth', v: pct(r.abs, 1), s: S(r.final - r.initial) + ' in all' }];
+      if (r.doubling) cards.push({ l: 'Doubles about every', v: yrs(r.doubling), s: 'at this growth rate' });
+      cards.push({ l: 'Simple average a year', v: pct(r.abs / r.years, 1), s: r.cagr >= 0 ? 'Higher than the CAGR, because growth builds on growth.' : 'Different from the CAGR, which compounds.' });
+      return {
+        cards: cards,
+        chart: { type: 'lines', x: r.rows.map(function (x) { return x.year; }), series: [{ name: 'Value at ' + pct(r.cagr, 2) + ' a year', c: 'b', vals: r.rows.map(function (x) { return x.value; }) }], desc: 'The value year by year if it grew at the same rate each year.' },
+        table: { head: ['Year', 'Value'], rows: r.rows.map(function (x) { return [x.year, x.value]; }), money: [1] }
+      };
+    }
+  };
+
+  /* ================= SWP ================= */
+  D.swp = {
+    inputs: [
+      money('corpus', 'Amount invested (corpus)', 12000000, 10000, 1e10, { smin: 500000, smax: 50000000, sstep: 500000 }),
+      money('monthly', 'Monthly withdrawal', 50000, 100, 1e8, { unit2: 'a month', smin: 5000, smax: 500000, sstep: 5000 }),
+      rate('step', 'Raise the withdrawal every year by', 5, { max: 20, smax: 12, chips: [0, 5, 6, 8], hint: 'Many people raise it each year to keep up with prices. Use 0 to keep it fixed.' }),
+      rate('ret', 'Expected yearly return', 8, { chips: [6, 8, 10, 12], hint: 'One steady return every year, an example, not a forecast.' }),
+      years('years', 'Withdraw for', 25, 1, 60, { smax: 50 }),
+      rate('infl', 'Yearly inflation (to show today\'s value)', 6, { max: 20, chips: [4, 5, 6, 7], smax: 12 })
+    ],
+    run: function (v) {
+      if (v.monthly * 12 > v.corpus * 5) return { error: 'The withdrawal in a year is more than five times the amount invested. Check the two amounts.' };
+      var p = { corpus: v.corpus, monthly: v.monthly, ret: v.ret, step: v.step, years: v.years, infl: v.infl };
+      var r = FC.swp(p), d = r.depletedMonth, cards = [];
+      if (d) cards.push({ l: 'Your money runs out', v: 'after ' + FC.ym(d - 1), s: 'You asked for ' + yrs(v.years) + '. The payout falls short in month ' + d + '.', main: 1, tone: 'warn' });
+      else cards.push({ l: 'Left after ' + yrs(v.years), v: S(r.end), s: S(r.realEnd) + ' in today\'s money', main: 1 });
+      cards.push({ l: 'Total you withdraw', v: S(r.total), s: 'over ' + (d ? FC.ym(d - 1) : yrs(v.years)) });
+      cards.push({ l: 'First-year withdrawal', v: pct(r.firstYearPct, 1) + ' of the amount', s: I(Math.min(v.monthly * 12, v.corpus)) + ' in year 1' });
+      cards.push({ l: 'Last monthly withdrawal', v: S(r.lastMonthly), s: 'about ' + S(r.realLast) + ' in today\'s money' });
+      var x = [0], bal = [v.corpus]; r.rows.forEach(function (q) { x.push(q.year); bal.push(q.balance); });
+      var sens = around(v.ret).map(function (rt) { var q = FC.swp({ corpus: v.corpus, monthly: v.monthly, ret: rt, step: v.step, years: v.years, infl: v.infl }); return [pct(rt) + (rt === v.ret ? ' (yours)' : ''), q.depletedMonth ? 'Runs out after ' + FC.ym(q.depletedMonth - 1) : 'Lasts; ' + S(q.end) + ' left']; });
+      return {
+        cards: cards,
+        chart: { type: 'lines', x: x, series: [{ name: 'Balance at the end of each year', c: 'b', vals: bal }], marker: d ? { x: Math.max(0, Math.min(x.length - 1, Math.ceil((d - 1) / 12))), label: 'Money runs out' } : null, desc: 'The balance falling as you withdraw.' },
+        table: { head: ['Year', 'Withdrawn that year', 'Total withdrawn', 'Balance at year end'], rows: r.rows.map(function (q) { return [q.year, q.withdrawn, q.cum, q.balance]; }), money: [1, 2, 3] },
+        sens: { title: 'If returns are lower or higher', head: ['Yearly return', 'What happens'], rows: sens },
+        notes: ['This uses one steady return every year. Real markets rise and fall, and a bad run early on does more harm to a plan that is also taking money out. The <a href="calculator-simple.html">retirement plan calculator</a> plays out thousands of different market paths to show how often the money lasts.']
+      };
+    }
+  };
+
+  /* ================= EMI ================= */
+  D.emi = {
+    inputs: [
+      money('principal', 'Loan amount', 5000000, 1000, 1e10, { smin: 100000, smax: 20000000, sstep: 100000 }),
+      rate('rate', 'Yearly interest rate', 8.5, { max: 40, smax: 20, sstep: 0.1, chips: [7, 8.5, 10, 12], hint: 'Banks quote this rate as a yearly figure and charge interest every month.' }),
+      years('years', 'Loan period', 20, 0, 40, { smax: 30 }),
+      { id: 'months', label: 'Extra months', kind: 'int', def: 0, min: 0, max: 11, unit2: 'months', smin: 0, smax: 11, sstep: 1 },
+      money('extra', 'Extra you could pay each month (optional)', 0, 0, 1e8, { unit2: 'a month', smin: 0, smax: 200000, sstep: 1000, hint: 'See how much interest and time this saves. Check your lender allows part payments.' })
+    ],
+    run: function (v) {
+      var n = v.years * 12 + v.months;
+      if (n < 1) return { error: 'Enter a loan period of at least one month.' };
+      var r = FC.emi({ principal: v.principal, rate: v.rate, months: n, extra: v.extra });
+      var cards = [
+        { l: 'Monthly EMI', v: I(r.emi), s: 'for ' + FC.ym(n), main: 1 },
+        { l: 'Total interest', v: S(r.totalInterest), s: pct(r.totalInterest / v.principal * 100, 0) + ' of the loan amount' },
+        { l: 'Total you pay back', v: S(r.totalPaid), s: S(v.principal) + ' loan plus interest' }
+      ];
+      var rows = r.rows, msg = null;
+      if (r.extra) {
+        msg = 'With ' + I(v.extra) + ' extra every month you finish <b>' + FC.ym(r.extra.monthsSaved) + ' earlier</b> (in ' + FC.ym(r.extra.months) + ') and pay <b>' + S(r.extra.interestSaved) + ' less interest</b>. The table and chart below show this faster schedule.';
+        cards.push({ l: 'Interest saved', v: S(r.extra.interestSaved), s: 'Total interest becomes ' + S(r.extra.interest) });
+        rows = r.extra.rows;
+      } else cards.push({ l: 'Interest in year 1', v: S(r.rows[0].interest), s: 'Early EMIs are mostly interest' });
+      return {
+        msg: msg, cards: cards,
+        chart: { type: 'stack', x: rows.map(function (x) { return x.year; }), series: [{ name: 'Principal repaid', c: 'a', vals: rows.map(function (x) { return x.principal; }) }, { name: 'Interest paid', c: 'w', vals: rows.map(function (x) { return x.interest; }) }], desc: 'Each year\'s payments split into principal and interest.' },
+        table: { head: ['Year', 'Principal repaid', 'Interest paid', 'Balance owed at year end'], rows: rows.map(function (x) { return [x.year, x.principal, x.interest, x.balance]; }), money: [1, 2, 3] }
+      };
+    }
+  };
+
+  /* ================= FD and RD ================= */
+  D.fdrd = {
+    inputs: [
+      sel('kind', 'Type of deposit', 'fd', [['fd', 'Fixed deposit (FD): one amount'], ['rd', 'Recurring deposit (RD): every month']]),
+      money('principal', 'Amount you deposit', 100000, 1000, 1e10, { smin: 10000, smax: 5000000, sstep: 10000, show: function (v) { return v.kind !== 'rd'; } }),
+      money('monthly', 'Monthly deposit', 5000, 100, 1e8, { unit2: 'a month', smin: 500, smax: 100000, sstep: 500, show: function (v) { return v.kind === 'rd'; } }),
+      rate('rate', 'Yearly interest rate', 7, { max: 20, smax: 12, sstep: 0.1, chips: [6, 7, 8], hint: 'Check your bank\'s current rate. Rates change.' }),
+      years('years', 'Period', 5, 0, 30, { smax: 15 }),
+      { id: 'months', label: 'Extra months', kind: 'int', def: 0, min: 0, max: 11, unit2: 'months', smin: 0, smax: 11, sstep: 1 },
+      sel('freq', 'Interest added', '4', [['4', 'Every quarter (most banks)'], ['12', 'Every month'], ['2', 'Every six months'], ['1', 'Once a year']], { show: function (v) { return v.kind !== 'rd'; } }),
+      rate('tax', 'Tax on the interest (optional)', 0, { max: 45, smax: 30, sstep: 1, chips: [0, 5, 20, 30], hint: 'Your slab rate. This is a simple estimate taken from the total interest.' }),
+      rate('infl', 'Yearly inflation (to show today\'s value)', 6, { max: 20, chips: [4, 5, 6, 7], smax: 12 })
+    ],
+    run: function (v) {
+      var n = v.years * 12 + v.months;
+      if (n < 1) return { error: 'Enter a period of at least one month.' };
+      var rd = v.kind === 'rd', r, put, cards, rows;
+      if (rd) { r = FC.rd({ monthly: v.monthly, rate: v.rate, months: n, tax: v.tax, infl: v.infl }); put = r.deposited; }
+      else { r = FC.fd({ principal: v.principal, rate: v.rate, years: v.years, months: v.months, freq: +v.freq, tax: v.tax, infl: v.infl }); put = v.principal; }
+      cards = [
+        { l: 'You get at maturity', v: S(r.maturity), s: 'before tax, after ' + FC.ym(n), main: 1 },
+        { l: rd ? 'You deposit in all' : 'You deposit', v: S(put), s: rd ? I(v.monthly) + ' a month' : 'once, at the start' },
+        { l: 'Interest earned', v: S(r.interest), s: pct(r.interest / r.maturity * 100, 0) + ' of the maturity amount' }
+      ];
+      if (v.tax > 0) cards.push({ l: 'After tax (estimate)', v: S(r.afterTax), s: 'tax of about ' + S(r.tax) + ' on the interest' });
+      else if (!rd) cards.push({ l: 'Effective yearly yield', v: pct(r.yieldPct, 2), s: 'after interest is added ' + ({ 1: 'yearly', 2: 'every six months', 4: 'quarterly', 12: 'monthly' })[v.freq] });
+      cards.push({ l: 'In today\'s money', v: S(r.real), s: 'after ' + pct(v.infl) + ' yearly inflation' + (v.tax > 0 ? ' and tax' : '') });
+      rows = r.rows;
+      return {
+        cards: cards,
+        chart: { type: 'stack', x: rows.map(function (x) { return x.year; }), series: [{ name: 'You deposit', c: 'a', vals: rows.map(function (x) { return x.invested; }) }, { name: 'Interest', c: 'b', vals: rows.map(function (x) { return x.value - x.invested; }) }], desc: 'Bars by year: what you deposited and the interest on it.' },
+        table: { head: ['Year', 'Deposited so far', 'Interest', 'Value'], rows: rows.map(function (x) { return [x.year, x.invested, x.value - x.invested, x.value]; }), money: [1, 2, 3] }
+      };
+    }
+  };
+
+  /* ================= Goal planner ================= */
+  D.goal = {
+    inputs: [
+      money('goal', 'What the goal costs today', 2500000, 1000, 1e10, { smin: 100000, smax: 20000000, sstep: 100000, hint: 'For example a course, a wedding, a home deposit or a car, at today\'s prices.' }),
+      years('years', 'Years until you need it', 12, 1, 50, { smax: 30 }),
+      rate('goalInfl', 'Yearly rise in its price', 8, { max: 20, smax: 12, chips: [4, 6, 8, 10], hint: 'Some costs, such as education, tend to rise faster than general prices.' }),
+      rate('ret', 'Expected yearly return on your savings', 10, { chips: [6, 8, 10, 12], hint: 'An example, not a forecast. Use a lower figure for a goal that is close.' }),
+      money('saved', 'Already set aside for it (optional)', 0, 0, 1e10, { smin: 0, smax: 5000000, sstep: 50000 }),
+      rate('stepPct', 'Raise your monthly amount every year by (optional)', 0, { max: 30, smax: 15, sstep: 1, chips: [0, 5, 10] })
+    ],
+    run: function (v) {
+      var r = FC.goal({ goal: v.goal, years: v.years, goalInfl: v.goalInfl, ret: v.ret, saved: v.saved, stepPct: v.stepPct });
+      var cards = [], msg = null;
+      if (r.covered) {
+        msg = 'Your savings of ' + I(v.saved) + ' should grow to about <b>' + S(r.savedFV) + '</b> at this return, which covers the ' + S(r.future) + ' the goal is expected to cost. You do not need a monthly amount, as long as the return holds.';
+        cards.push({ l: 'The goal will cost', v: S(r.future), s: 'in ' + yrs(v.years) + ', at ' + pct(v.goalInfl) + ' a year', main: 1 });
+        cards.push({ l: 'Your savings grow to', v: S(r.savedFV), s: 'at ' + pct(v.ret) + ' a year' });
+      } else {
+        cards.push({ l: 'Save every month', v: I(Math.ceil(r.sip)), s: v.stepPct > 0 ? 'in year 1, rising ' + pct(v.stepPct, 0) + ' a year' : 'for ' + yrs(v.years), main: 1 });
+        cards.push({ l: 'The goal will cost', v: S(r.future), s: 'in ' + yrs(v.years) + ', at ' + pct(v.goalInfl) + ' a year' });
+        cards.push({ l: 'Or one amount today', v: S(r.lumpsum), s: 'invested once instead of monthly' });
+        if (v.saved > 0) cards.push({ l: 'Your savings grow to', v: S(r.savedFV), s: 'which covers ' + pct(r.savedFV / r.future * 100, 0) + ' of the cost' });
+        if (r.sipLater != null) cards.push({ l: 'If you start a year later', v: I(Math.ceil(r.sipLater)), s: 'a month, which is ' + I(Math.ceil(r.sipLater - r.sip)) + ' more' });
+      }
+      var sens = around(v.ret).map(function (x) { var q = FC.goal({ goal: v.goal, years: v.years, goalInfl: v.goalInfl, ret: x, saved: v.saved, stepPct: v.stepPct }); return [pct(x) + (x === v.ret ? ' (yours)' : ''), q.covered ? 'Savings cover it' : I(Math.ceil(q.sip)) + ' a month']; });
+      return {
+        msg: msg, cards: cards,
+        chart: { type: 'lines', x: r.rows.map(function (x) { return x.year; }), series: [{ name: 'Cost of the goal', c: 'w', dash: 1, vals: r.rows.map(function (x) { return x.target; }) }, { name: 'Your savings', c: 'b', vals: r.rows.map(function (x) { return x.plan; }) }], desc: 'Your savings growing to meet the rising cost of the goal.' },
+        table: { head: ['Year', 'Cost of the goal', 'Your savings'], rows: r.rows.map(function (x) { return [x.year, x.target, x.plan]; }), money: [1, 2] },
+        sens: { title: 'If returns are lower or higher', head: ['Yearly return', 'You would need'], rows: sens }
+      };
+    }
+  };
+
+  /* ================= Inflation ================= */
+  D.inflation = {
+    inputs: [
+      sel('mode', 'I want to know', 'future', [['future', 'What something will cost in future'], ['today', 'What a future amount is worth today'], ['real', 'My return after inflation']]),
+      money('amount', 'Cost today', 50000, 1, 1e12, { smin: 1000, smax: 1000000, sstep: 1000, show: function (v) { return v.mode !== 'real'; }, hint: 'For example your monthly spending.' }),
+      years('years', 'Years from now', 25, 1, 80, { smax: 50, show: function (v) { return v.mode !== 'real'; } }),
+      rate('ret', 'Your yearly return', 10, { smax: 20, chips: [6, 8, 10, 12], show: function (v) { return v.mode === 'real'; } }),
+      rate('infl', 'Yearly inflation', 6, { max: 25, smax: 12, chips: [4, 5, 6, 7, 8], hint: 'Pick the rate for the thing you are planning. Education and health costs often rise faster than general prices.' })
+    ],
+    run: function (v) {
+      var r = FC.inflation({ mode: v.mode, amount: v.amount, years: v.years, infl: v.infl, ret: v.ret });
+      if (v.mode === 'real') {
+        return { cards: [
+          { l: 'Return after inflation (real return)', v: pct(r.real, 2) + ' a year', s: 'from ' + pct(v.ret) + ' return and ' + pct(v.infl) + ' inflation', main: 1 },
+          { l: 'Simple subtraction says', v: pct(r.naive, 2), s: 'The exact figure is a little higher, because prices and returns compound together.' }
+        ] };
+      }
+      var fut = v.mode === 'future', cards;
+      if (fut) cards = [
+        { l: 'The same spending in ' + yrs(v.years), v: S(r.value), s: r.factor.toFixed(2).replace(/\.00$/, '') + ' times today\'s cost', main: 1 },
+        { l: 'Cost today', v: S(v.amount), s: 'at today\'s prices' },
+        { l: 'Prices double about every', v: r.halving ? yrs(r.halving) : 'never', s: 'at ' + pct(v.infl) + ' a year' }
+      ];
+      else cards = [
+        { l: 'Worth in today\'s money', v: S(r.value), s: 'It buys what ' + S(r.value) + ' buys today', main: 1 },
+        { l: 'The future amount', v: S(v.amount), s: 'in ' + yrs(v.years) },
+        { l: 'Buying power left', v: pct(r.factor * 100, 0), s: 'of what the same rupees buy today' }
+      ];
+      return {
+        cards: cards,
+        chart: { type: 'lines', x: r.rows.map(function (x) { return x.year; }), series: [{ name: fut ? 'Cost of the same spending' : 'Worth in today\'s money', c: fut ? 'w' : 'a', vals: r.rows.map(function (x) { return x.value; }) }], desc: fut ? 'How the cost rises year by year.' : 'How the buying power of the amount falls year by year.' },
+        table: { head: ['Year', fut ? 'Cost' : 'Worth in today\'s money'], rows: r.rows.map(function (x) { return [x.year, x.value]; }), money: [1] }
+      };
+    }
+  };
+
+  /* ================================================================== */
+  /*                         rendering engine                            */
+  /* ================================================================== */
+  var root, def, slug, state = {}, els = {}, tipEl;
+
+  function parseNum(t) { var s = String(t).replace(/[\u20B9,\s]/g, '').replace(/%$/, ''); if (s === '' || s === '-' || s === '.') return NaN; return /^-?\d*\.?\d*$/.test(s) ? parseFloat(s) : NaN; }
+  function fmtField(inp, x) { return inp.kind === 'money' ? FC.group(x) : String(x); }
+
+  function buildForm() {
+    var h = '<div class="fc-in"><h2 class="fc-h">Your numbers</h2>';
+    def.inputs.forEach(function (inp) {
+      h += '<div class="fcf" data-for="' + inp.id + '">';
+      if (inp.kind === 'select') {
+        h += '<label for="f-' + inp.id + '">' + esc(inp.label) + '</label><select id="f-' + inp.id + '">' + inp.options.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('') + '</select>';
+      } else {
+        h += '<label for="f-' + inp.id + '" id="l-' + inp.id + '">' + esc(inp.label) + '</label><div class="fcin">' + (inp.unit ? '<span class="u">' + inp.unit + '</span>' : '') +
+          '<input id="f-' + inp.id + '" type="text" inputmode="decimal" autocomplete="off" aria-describedby="h-' + inp.id + ' e-' + inp.id + '">' + (inp.unit2 ? '<span class="u2">' + esc(inp.unit2) + '</span>' : '') + '</div>';
+        if (inp.smax != null) h += '<input class="fcr" id="r-' + inp.id + '" type="range" min="' + inp.smin + '" max="' + inp.smax + '" step="' + inp.sstep + '" aria-label="' + esc(inp.label) + ' slider" tabindex="-1">';
+        if (inp.chips) h += '<div class="fcc" role="group" aria-label="Quick picks">' + inp.chips.map(function (c) { return '<button type="button" data-c="' + c + '">' + c + '%</button>'; }).join('') + '</div>';
+        h += '<div class="fch" id="h-' + inp.id + '"></div><div class="fce" id="e-' + inp.id + '" role="alert"></div>';
+      }
+      if (inp.hint && inp.kind !== 'select') h += '<div class="fch2">' + esc(inp.hint) + '</div>';
+      if (inp.hint && inp.kind === 'select') h += '<div class="fch2">' + esc(inp.hint) + '</div>';
+      h += '</div>';
+    });
+    h += '<div class="fc-act"><button type="button" class="btn ghost small" id="fc-reset">Reset to the example</button></div></div>';
+    return h;
+  }
+
+  function readAll() {
+    var vals = {}, ok = true;
+    def.inputs.forEach(function (inp) {
+      var fld = root.querySelector('[data-for="' + inp.id + '"]');
+      var vis = !inp.show || inp.show(vals_so_far(vals));
+      vals[inp.id] = state[inp.id];
+      var e = root.querySelector('#e-' + inp.id); if (e) e.textContent = '';
+      var node = root.querySelector('#f-' + inp.id); if (node) node.removeAttribute('aria-invalid');
+      fld.hidden = !vis;
+      if (inp.kind === 'select') { vals[inp.id] = state[inp.id]; return; }
+      if (!vis) return;
+      var x = state[inp.id];
+      if (typeof x !== 'number' || isNaN(x)) { setErr(inp, 'Enter a number.'); ok = false; }
+      else if (x < inp.min || x > inp.max) { setErr(inp, 'Enter a value between ' + (inp.kind === 'money' ? FC.group(inp.min) + ' and ' + FC.group(inp.max) : inp.min + ' and ' + inp.max) + '.'); ok = false; }
+      else if (inp.kind === 'int' && Math.floor(x) !== x) { setErr(inp, 'Use a whole number.'); ok = false; }
+    });
+    return ok ? vals : null;
+  }
+  function vals_so_far(v) { var o = {}; for (var k in state) o[k] = state[k]; return o; }
+  function setErr(inp, msg) { var e = root.querySelector('#e-' + inp.id); if (e) e.textContent = msg; var n = root.querySelector('#f-' + inp.id); if (n) n.setAttribute('aria-invalid', 'true'); }
+
+  function updateLabelsAndHints() {
+    def.inputs.forEach(function (inp) {
+      if (inp.labelFn) { var l = root.querySelector('#l-' + inp.id); if (l) l.textContent = inp.labelFn(state); }
+      if (inp.id === 'amount' && slug === 'inflation') { var l2 = root.querySelector('#l-amount'); if (l2) l2.textContent = state.mode === 'today' ? 'Amount in the future' : 'Cost today'; }
+      if (inp.kind === 'money' && inp.words) { var h = root.querySelector('#h-' + inp.id); var x = state[inp.id]; h.textContent = (typeof x === 'number' && !isNaN(x)) ? FC.words(x) : ''; }
+    });
+    if (slug === 'inflation') { var y = root.querySelector('[data-for="years"] label'); if (y) y.textContent = state.mode === 'today' ? 'Years from now (when you receive it)' : 'Years from now'; }
+    if (slug === 'fdrd') { var yy = root.querySelector('[data-for="years"] label'); if (yy) yy.textContent = state.kind === 'rd' ? 'Deposit for' : 'Keep it for'; }
+  }
+
+  function syncSlider(inp) {
+    var r = root.querySelector('#r-' + inp.id); if (!r) return;
+    var x = state[inp.id]; if (typeof x === 'number' && !isNaN(x)) r.value = Math.max(inp.smin, Math.min(inp.smax, x));
+  }
+
+  function setState(id, x) { state[id] = x; }
+
+  function run() {
+    updateLabelsAndHints();
+    var vals = readAll(), out = els.out;
+    updateUrl();
+    if (!vals) { out.innerHTML = '<div class="fc-empty" role="status">Fix the box marked in red and your result will appear here.</div>'; return; }
+    var res = def.run(vals);
+    if (res.error) { out.innerHTML = '<div class="fc-empty" role="status">' + esc(res.error) + '</div>'; return; }
+    var h = '';
+    if (res.msg) h += '<div class="fc-msg">' + res.msg + '</div>';
+    h += '<div class="fc-cards">' + res.cards.map(function (c, i) { return '<div class="fc-card' + (c.main ? ' main' : '') + (c.tone === 'warn' ? ' warn' : '') + '"><div class="fc-l">' + esc(c.l) + '</div><div class="fc-v">' + esc(c.v) + '</div>' + (c.s ? '<div class="fc-s">' + esc(c.s) + '</div>' : '') + '</div>'; }).join('') + '</div>';
+    if (res.chart) h += '<figure class="fc-fig"><div class="fc-leg" id="fc-leg"></div><div class="fc-svgw" id="fc-svg"></div><figcaption>' + esc(res.chart.desc || '') + ' Horizontal axis: years from today.</figcaption></figure>';
+    if (res.sens) h += '<div class="fc-sens"><h3>' + esc(res.sens.title) + '</h3><div class="fc-tw"><table><thead><tr>' + res.sens.head.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + res.sens.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>';
+    if (res.notes) h += res.notes.map(function (n) { return '<p class="fc-note">' + n + '</p>'; }).join('');
+    if (res.table) {
+      var money = res.table.money || [];
+      h += '<details class="fc-tab"><summary>Year by year table</summary><div class="fc-tw"><table><thead><tr>' + res.table.head.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        res.table.rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td>' + (money.indexOf(i) > -1 ? I(c) : esc(c)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div><button type="button" class="btn ghost small" id="fc-csv">Download as CSV</button></details>';
+    }
+    h += '<div class="fc-act2"><button type="button" class="btn ghost small" id="fc-copy">Copy a link to this result</button><span class="fc-mini">The link holds your numbers in its address. Nothing is sent to us.</span></div>';
+    out.innerHTML = h;
+    els.last = res;
+    if (res.chart) drawChart(res.chart);
+    var csv = out.querySelector('#fc-csv'); if (csv) csv.addEventListener('click', function () { downloadCsv(res.table); });
+    var cp = out.querySelector('#fc-copy'); if (cp) cp.addEventListener('click', copyLink);
+    window.dispatchEvent(new Event('fc-rendered'));
+  }
+
+  /* ---------------- chart ---------------- */
+  function tick(n) { var a = Math.abs(n); if (a >= 1e7) return '\u20B9' + +(n / 1e7).toFixed(1) + ' Cr'; if (a >= 1e5) return '\u20B9' + +(n / 1e5).toFixed(1) + ' L'; if (a >= 1e3) return '\u20B9' + +(n / 1e3).toFixed(1) + 'k'; return '\u20B9' + Math.round(n); }
+  function niceMax(m) { if (!(m > 0)) return 1; var p = Math.pow(10, Math.floor(Math.log(m) / Math.LN10)), f = m / p, nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10; return nf * p; }
+  var COL = { a: 'var(--fc-a)', b: 'var(--fc-b)', w: 'var(--fc-w)' };
+  function drawChart(sp) {
+    var host = els.out.querySelector('#fc-svg'), leg = els.out.querySelector('#fc-leg');
+    var W = 640, H = 290, ml = 62, mr = 12, mt = 12, mb = 28, pw = W - ml - mr, ph = H - mt - mb, n = sp.x.length, stack = sp.type === 'stack', i, j;
+    var max = 0;
+    for (i = 0; i < n; i++) { var t = 0; for (j = 0; j < sp.series.length; j++) { var vv = sp.series[j].vals[i]; if (stack) t += vv; else if (vv > max) max = vv; } if (stack && t > max) max = t; }
+    var top = niceMax(max), ticks = 4, svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sp.desc || 'Chart') + '" preserveAspectRatio="xMidYMid meet">';
+    function X(k) { return ml + (stack ? (k + 0.5) * pw / n : (n === 1 ? pw / 2 : k * pw / (n - 1))); }
+    function Y(val) { return mt + ph - val / top * ph; }
+    for (i = 0; i <= ticks; i++) { var yv = top * i / ticks, yy = Y(yv); svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + yy + '" y2="' + yy + '" class="fc-grid"/><text x="' + (ml - 6) + '" y="' + (yy + 4) + '" text-anchor="end" class="fc-ax">' + tick(yv) + '</text>'; }
+    var stepX = Math.max(1, Math.ceil(n / 8));
+    for (i = 0; i < n; i++) if (i % stepX === 0 || i === n - 1) { if (i === n - 1 && (n - 1) % stepX !== 0 && n - 1 - (n - 1 - ((n - 1) % stepX)) < stepX / 2 && n > 8) continue; svg += '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle" class="fc-ax">' + sp.x[i] + '</text>'; }
+    if (stack) {
+      var bw = Math.min(30, pw / n * 0.72);
+      for (i = 0; i < n; i++) { var base = 0; for (j = 0; j < sp.series.length; j++) { var val = sp.series[j].vals[i], y0 = Y(base), y1 = Y(base + val), hh = Math.max(0, y0 - y1); if (hh > 0) svg += '<rect x="' + (X(i) - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + hh + '" rx="1.5" fill="' + COL[sp.series[j].c] + '" stroke="var(--card)" stroke-width="1.5"/>'; base += val; } }
+    } else {
+      sp.series.forEach(function (s) {
+        var d = ''; for (i = 0; i < n; i++) d += (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(s.vals[i]).toFixed(1);
+        svg += '<path d="' + d + '" fill="none" stroke="' + COL[s.c] + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"' + (s.dash ? ' stroke-dasharray="7 5"' : '') + '/>';
+        svg += '<circle cx="' + X(n - 1) + '" cy="' + Y(s.vals[n - 1]) + '" r="4" fill="' + COL[s.c] + '" stroke="var(--card)" stroke-width="2"/>';
+      });
+    }
+    if (sp.marker) { var mx = X(sp.marker.x); svg += '<line x1="' + mx + '" x2="' + mx + '" y1="' + mt + '" y2="' + (mt + ph) + '" class="fc-mark"/><text x="' + Math.min(mx + 6, W - 100) + '" y="' + (mt + 14) + '" class="fc-mk">' + esc(sp.marker.label) + '</text>'; }
+    svg += '<g id="fc-hov" style="display:none"><line class="fc-cross" y1="' + mt + '" y2="' + (mt + ph) + '"/></g>';
+    svg += '<rect id="fc-hit" x="' + ml + '" y="' + mt + '" width="' + pw + '" height="' + ph + '" fill="transparent"/></svg>';
+    host.innerHTML = svg + '<div class="fc-tip" id="fc-tip" hidden></div>';
+    if (sp.series.length > 1 || stack) leg.innerHTML = sp.series.map(function (s) { return '<span><i class="sw' + (s.dash ? ' dash' : '') + '" style="' + (s.dash ? 'border-color:' : 'background:') + COL[s.c] + '"></i>' + esc(s.name) + '</span>'; }).join('');
+    else leg.innerHTML = '<span><i class="sw" style="background:' + COL[sp.series[0].c] + '"></i>' + esc(sp.series[0].name) + '</span>';
+    var hit = host.querySelector('#fc-hit'), tip = host.querySelector('#fc-tip'), hov = host.querySelector('#fc-hov'), cross = hov.querySelector('line');
+    function show(ev) {
+      var svgEl = host.querySelector('svg'), r = svgEl.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
+      var k = stack ? Math.floor((px - ml) / (pw / n)) : Math.round((px - ml) / (n === 1 ? 1 : pw / (n - 1)));
+      k = Math.max(0, Math.min(n - 1, k));
+      cross.setAttribute('x1', X(k)); cross.setAttribute('x2', X(k)); hov.style.display = stack ? 'none' : '';
+      var total = 0; sp.series.forEach(function (s) { total += s.vals[k]; });
+      tip.innerHTML = '<b>Year ' + sp.x[k] + '</b>' + sp.series.map(function (s) { return '<div><i class="sw" style="background:' + COL[s.c] + '"></i>' + esc(s.name) + ': ' + S(s.vals[k]) + '</div>'; }).join('') + (stack && sp.series.length > 1 ? '<div class="tt">Total: ' + S(total) + '</div>' : '');
+      tip.hidden = false;
+      var hr = host.getBoundingClientRect(), left = ev.clientX - hr.left + 12;
+      if (left + 190 > hr.width) left = ev.clientX - hr.left - 190;
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = Math.max(0, ev.clientY - hr.top - 30) + 'px';
+    }
+    hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
+    hit.addEventListener('pointerleave', function () { tip.hidden = true; hov.style.display = 'none'; });
+  }
+
+  /* ---------------- link, csv ---------------- */
+  function updateUrl() {
+    try {
+      var q = [];
+      def.inputs.forEach(function (inp) { var x = state[inp.id]; if (x === undefined || (typeof x === 'number' && isNaN(x))) return; if (x !== inp.def) q.push(inp.id + '=' + encodeURIComponent(x)); });
+      var url = location.pathname + (q.length ? '?' + q.join('&') : '');
+      history.replaceState(null, '', url);
+    } catch (e) { }
+  }
+  function readUrl() {
+    try {
+      var p = new URLSearchParams(location.search);
+      def.inputs.forEach(function (inp) {
+        if (!p.has(inp.id)) return; var raw = p.get(inp.id);
+        if (inp.kind === 'select') { if (inp.options.some(function (o) { return o[0] === raw; })) state[inp.id] = raw; }
+        else { var x = parseFloat(raw); if (!isNaN(x)) state[inp.id] = x; }
+      });
+    } catch (e) { }
+  }
+  function toast(msg) {
+    var t = document.querySelector('.fc-toast'); if (!t) { t = document.createElement('div'); t.className = 'fc-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+  function copyLink() {
+    var url = location.href;
+    function fallback() { try { var ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); toast('Link copied'); } catch (e) { window.prompt('Copy this link:', url); } }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { toast('Link copied'); }, fallback); else fallback();
+  }
+  function downloadCsv(t) {
+    var lines = [t.head.map(function (h) { return '"' + h.replace(/"/g, '""') + '"'; }).join(',')];
+    t.rows.forEach(function (r) { lines.push(r.map(function (c, i) { return (t.money || []).indexOf(i) > -1 ? Math.round(c) : '"' + String(c).replace(/"/g, '""') + '"'; }).join(',')); });
+    var blob = new Blob([lines.join('\r\n')], { type: 'text/csv' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'findia-' + slug + '.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(a.href); }, 500);
+  }
+
+  /* ---------------- wiring ---------------- */
+  function init() {
+    root = document.getElementById('fc-app'); if (!root) return;
+    slug = root.getAttribute('data-fc'); def = D[slug]; if (!def) return;
+    def.inputs.forEach(function (inp) { state[inp.id] = inp.def; });
+    readUrl();
+    root.innerHTML = '<div class="fc"><div class="fc-left">' + buildForm() + '</div><div class="fc-right" id="fc-out" aria-live="polite"></div></div>';
+    els.out = root.querySelector('#fc-out');
+    def.inputs.forEach(function (inp) {
+      var node = root.querySelector('#f-' + inp.id);
+      if (inp.kind === 'select') {
+        node.value = state[inp.id];
+        node.addEventListener('change', function () { state[inp.id] = node.value; run(); });
+        return;
+      }
+      node.value = (typeof state[inp.id] === 'number' && !isNaN(state[inp.id])) ? fmtField(inp, state[inp.id]) : '';
+      syncSlider(inp);
+      node.addEventListener('input', function () { var x = parseNum(node.value); state[inp.id] = x; syncSlider(inp); run(); });
+      node.addEventListener('blur', function () { var x = state[inp.id]; if (typeof x === 'number' && !isNaN(x)) node.value = fmtField(inp, x); });
+      var r = root.querySelector('#r-' + inp.id);
+      if (r) r.addEventListener('input', function () { var x = parseFloat(r.value); state[inp.id] = x; node.value = fmtField(inp, x); run(); });
+      root.querySelectorAll('[data-for="' + inp.id + '"] .fcc button').forEach(function (b) { b.addEventListener('click', function () { var x = parseFloat(b.getAttribute('data-c')); state[inp.id] = x; node.value = String(x); syncSlider(inp); run(); }); });
+    });
+    root.querySelector('#fc-reset').addEventListener('click', function () {
+      def.inputs.forEach(function (inp) { state[inp.id] = inp.def; var node = root.querySelector('#f-' + inp.id); if (inp.kind === 'select') node.value = inp.def; else { node.value = fmtField(inp, inp.def); syncSlider(inp); } });
+      run();
+    });
+    run();
+  }
+  window.FCUI = { defs: D };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

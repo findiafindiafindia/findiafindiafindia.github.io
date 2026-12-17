@@ -579,3 +579,76 @@ a.ctile:hover{border-color:var(--brand)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chips button[aria-pressed="true"]{color:#06210f}}
 .csect{margin:22px 0}.csect h2{font-size:18px;margin:0 0 8px}
 #cnone{display:none;color:var(--muted);padding:14px 0}
+
+/* ---------- finance calculators (fincalc) ---------- */
+:root{--fc-a:#2f6fd6;--fc-b:#1f7a52;--fc-w:#c4561d}
+.fcpage .hero{padding-bottom:6px}
+.fc{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:20px;align-items:start;margin:14px 0 8px}
+.fc-in{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;box-shadow:var(--shadow)}
+.fc-h{font-size:17px;margin:0 0 10px}
+.fcf{margin:0 0 15px}.fcf[hidden]{display:none}
+.fcf label{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
+.fcin{display:flex;align-items:center;gap:6px;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:0 10px}
+.fcin:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.fcin input{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font:inherit;font-size:16px;padding:11px 2px;outline:0;min-height:44px}
+.fcin .u,.fcin .u2{color:var(--muted);font-size:14px;white-space:nowrap}
+.fcf select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--input);color:var(--text);font:inherit;font-size:15px;padding:8px 10px}
+.fcr{width:100%;margin:8px 0 2px;accent-color:var(--brand)}
+.fcc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+.fcc button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:16px;padding:4px 11px;font:inherit;font-size:13px;cursor:pointer;min-height:30px}
+.fcc button:hover{border-color:var(--brand);color:var(--brand)}
+.fch{font-size:13px;color:var(--brand-2);min-height:1px;margin-top:3px}
+.fch2{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+.fce{font-size:13px;color:var(--bad);margin-top:3px;font-weight:600}
+.fcin input[aria-invalid="true"]{color:var(--bad)}
+.fcf:has(input[aria-invalid="true"]) .fcin{border-color:var(--bad)}
+.fc-act{margin-top:4px}
+.fc-right{min-width:0}
+.fc-empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:26px 18px;color:var(--muted);text-align:center}
+.fc-msg{background:var(--brand-soft);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin:0 0 12px;font-size:14.5px;line-height:1.5}
+.fc-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fc-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+.fc-card.main{grid-column:1/-1;background:var(--brand-soft);border-color:var(--brand)}
+.fc-card.main.warn{background:#fff3e6;border-color:#c4561d}
+:root[data-theme="dark"] .fc-card.main.warn{background:#3a2518}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .fc-card.main.warn{background:#3a2518}}
+.fc-l{font-size:13px;color:var(--muted)}
+.fc-v{font-size:21px;font-weight:700;line-height:1.25;margin-top:2px;overflow-wrap:anywhere}
+.fc-card.main .fc-v{font-size:30px}
+.fc-s{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+.fc-fig{margin:14px 0 6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 8px}
+.fc-fig figcaption{font-size:12.5px;color:var(--muted);margin-top:4px}
+.fc-leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;margin:0 0 6px}
+.fc-leg .sw,.fc-tip .sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.fc-leg .sw.dash{background:transparent!important;border-top:3px dashed;border-radius:0;height:0;width:18px;vertical-align:3px}
+.fc-svgw{position:relative}
+.fc-svgw svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.fc-ax{font-size:11px;fill:var(--muted)}
+.fc-grid{stroke:var(--line);stroke-width:1}
+.fc-mark{stroke:var(--fc-w);stroke-width:1.5;stroke-dasharray:4 4}
+.fc-mk{font-size:12px;fill:var(--fc-w);font-weight:600}
+.fc-cross{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.fc-tip{position:absolute;pointer-events:none;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.2);padding:7px 10px;font-size:12.5px;line-height:1.5;z-index:3;white-space:nowrap}
+.fc-tip[hidden]{display:none}
+.fc-tip .tt{border-top:1px solid var(--line);margin-top:3px;padding-top:3px;font-weight:600}
+.fc-sens{margin:14px 0 4px}.fc-sens h3{font-size:15px;margin:0 0 6px}
+.fc-tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.fc-tw table{width:100%;border-collapse:collapse;font-size:13.5px}
+.fc-tw th,.fc-tw td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.fc-tw th:first-child,.fc-tw td:first-child{text-align:left}
+.fc-tw th{color:var(--muted);font-weight:600;font-size:12.5px;position:sticky;top:0;background:var(--card)}
+.fc-sens .fc-tw{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.fc-note{font-size:13.5px;color:var(--muted);line-height:1.5;margin:10px 0}
+.fc-tab{margin:14px 0 6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.fc-tab summary{cursor:pointer;padding:12px 0;font-weight:600;font-size:14.5px}
+.fc-tab[open] summary{border-bottom:1px solid var(--line);margin-bottom:6px}
+.fc-tab .fc-tw{max-height:380px;overflow:auto}
+.fc-tab .btn{margin:10px 0 12px}
+.fc-act2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 0}
+.fc-mini{font-size:12.5px;color:var(--muted)}
+.fc-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(12px);background:#1f2a24;color:#fff;padding:9px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60}
+.fc-toast.show{opacity:1;transform:translateX(-50%)}
+.fc-prose{max-width:760px}.fc-prose h3{font-size:16px;margin:16px 0 4px}.fc-prose p,.fc-prose li{line-height:1.6}
+.fc-fit{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:6px 18px 14px;max-width:none}
+@media (max-width:900px){.fc{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:520px){.fc-cards{grid-template-columns:minmax(0,1fr)}.fc-card.main .fc-v{font-size:27px}.fc-v{font-size:20px}}
