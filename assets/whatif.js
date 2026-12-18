@@ -887,12 +887,14 @@
     h += card('Your spending then', S(r.spendThen) + ' a year', S(state.sp) + ' today, scaled back at ' + state.infl + '% a year.');
     h += card('Total taken out for spending', S(r.totalWithdrawn), 'Over ' + r.years.toFixed(1) + ' years, not adjusted for inflation.');
     h += card('Lowest your money got', S(r.minReal.v), 'In today\u2019s money, around ' + WF.fmtMonth(r.minReal.day) + '.');
-    h += card('Tax paid on sales', S(r.totalTax), state.tx > 0 ? 'At a flat ' + state.tx + '% on gains.' : 'Tax was ignored.');
+    h += card('Tax paid on sales', S(r.totalTax), state.tx > 0 ? 'At a flat ' + state.tx + '% on gains. A rough guide only.' : 'Tax was ignored.', 'A rough guide only. This uses the one flat rate you entered for every year. Tax rates, slabs and rules on fund gains were different in earlier years (for example lower rates and different holding-period rules), and they depend on the type of fund, how long you held it and your income. So the real tax would have been different, and so would the money left.');
     h += '</div>';
     var nh = '';
     r.notes.forEach(function (n) { if (n.type === 'clamped') nh += '<p class="fc-note"><b>Start date.</b> You asked for ' + WF.fmtDay(n.wanted) + ', but your funds only have prices in common from ' + WF.fmtDay(n.used) + ', so the look back starts then.</p>'; });
     last.o.series.forEach(function (s, i) { (s.cuts || []).forEach(function (c) { nh += '<p class="fc-note"><b>Prices left out.</b> ' + esc(names[i]) + ': the price service shows ' + (c.kind === 'blip' ? c.n + ' price' + (c.n > 1 ? 's' : '') + ' around ' + WF.fmtDay(c.from) : 'prices from ' + WF.fmtDay(c.from) + ' to ' + WF.fmtDay(c.to)) + ' that sit at a wildly different level from the rest (a fund price does not move five-fold in a day). They look like a data fault, so they were left out and the look back uses the rest.</p>'; }); });
     r.funds.forEach(function (f, i) { if (f.cagr > 35) nh += '<p class="fc-note"><b>Check the data.</b> ' + esc(names[i]) + ' shows a price growth of ' + f.cagr.toFixed(0) + '% a year, which no ordinary fund delivers over years. The price history probably has a fault, so do not rely on this result. Choose another fund or a different start.</p>'; });
+    if (r.funds.length > 1) { var fs = last.o.series.map(function (s2) { return WF.first(s2); }), mn = Math.min.apply(null, fs), mx = Math.max.apply(null, fs);
+      if (mx - mn > 30) { var ys = fs.indexOf(mx); nh += '<p class="fc-note"><b>Funds that began on different dates.</b> ' + esc(names[ys]) + ' is the youngest, with prices only from ' + WF.fmtDay(mx) + '. A look back needs prices for every fund, so it starts on that date, and the older fund\u2019s earlier history is not used. Funds that began earlier would give a longer look back.</p>'; } }
     if (nowDay() - r.end > 45) nh += '<p class="fc-note"><b>Prices stop early.</b> The latest price for at least one of your funds is dated ' + WF.fmtDay(r.end) + ', which is not recent. The fund may have merged or closed, so the look back ends there.</p>';
     last.o.series.forEach(function (s, i) { var js = s.jumps.filter(function (x) { return x.day >= r.start && x.day <= r.end; }); if (js.length) nh += '<p class="fc-note"><b>Check the data.</b> ' + esc(names[i]) + ' shows a one-day price change above 35% on ' + WF.fmtDay(js[0].day) + (js.length > 1 ? ' and ' + (js.length - 1) + ' other day' + (js.length > 2 ? 's' : '') : '') + '. That can be a data error or a merger. Treat the result with care.</p>'; });
     h += nh;
@@ -900,7 +902,7 @@
     h += '<figure class="fc-fig"><div class="fc-leg" id="wi-leg"></div><div class="fc-svgw" id="wi-svg"></div><figcaption>Your money over the years, shown in today\u2019s money, against what you started with in today\u2019s money. Horizontal axis: calendar years.</figcaption></figure>';
     /* funds table */
     h += '<div class="fc-sens"><h3>The funds in this look back</h3><div class="fc-tw"><table><thead><tr><th>Fund</th><th>Share</th><th>Price growth a year</th><th>Price on start day</th><th>Price on end day</th></tr></thead><tbody>' +
-      names.map(function (n, i) { var f = r.funds[i]; return '<tr><td>' + esc(n) + '</td><td>' + (w[i] * 100).toFixed(w[i] * 100 % 1 ? 1 : 0) + '%</td><td>' + pct(f.cagr) + '</td><td>' + f.start.toFixed(2) + '</td><td>' + f.end.toFixed(2) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+      names.map(function (n, i) { var f = r.funds[i]; return '<tr><td>' + esc(n) + '<div class="fc-s">Prices from ' + WF.fmtDay(WF.first(last.o.series[i])) + '</div></td><td>' + (w[i] * 100).toFixed(w[i] * 100 % 1 ? 1 : 0) + '%</td><td>' + pct(f.cagr) + '</td><td>' + f.start.toFixed(2) + '</td><td>' + f.end.toFixed(2) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     /* rolling */
     if (roll.length >= 3) {
       var lasted = roll.filter(function (x) { return !x.depleted; }).length;
@@ -920,7 +922,7 @@
     var cp = out.querySelector('#wi-copy'); if (cp) cp.addEventListener('click', copyLink);
     window.dispatchEvent(new Event('fc-rendered'));
   }
-  function card(l, v, s) { return '<div class="fc-card"><div class="fc-l">' + esc(l) + '</div><div class="fc-v">' + esc(v) + '</div>' + (s ? '<div class="fc-s">' + esc(s) + '</div>' : '') + '</div>'; }
+  function card(l, v, s, tip) { return '<div class="fc-card"' + (tip ? ' title="' + esc(tip) + '" tabindex="0" style="cursor:help"' : '') + '><div class="fc-l">' + esc(l) + '</div><div class="fc-v">' + esc(v) + '</div>' + (s ? '<div class="fc-s">' + esc(s) + '</div>' : '') + '</div>'; }
 
   /* ---------------- link, csv ---------------- */
   function updateUrl() {
