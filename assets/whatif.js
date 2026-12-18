@@ -329,7 +329,21 @@
       if (P.length) { var ch = rows[i][1] / P[P.length - 1] - 1; if (Math.abs(ch) > 0.35) jumps.push({ day: rows[i][0], pct: ch * 100 }); }
       D.push(rows[i][0]); P.push(rows[i][1]);
     }
-    return { d: D, p: P, jumps: jumps, bad: bad };
+    /* A fund's price never moves five-fold in a day. Such a step is a data fault (a misplaced decimal) or an unadjusted unit change, so prices on the wrong side are dropped:
+       a short blip that returns to the earlier level is removed on its own, and a lasting level change drops everything before it. */
+    var cuts = [], k = 1;
+    while (k < P.length) {
+      var rt = P[k] / P[k - 1];
+      if (rt >= 5 || rt <= 0.2) {
+        var back = -1, m;
+        for (m = k + 1; m < Math.min(P.length, k + 15); m++) { var q = P[m] / P[k - 1]; if (q < 3 && q > 1 / 3) { back = m; break; } }
+        if (back > 0) { cuts.push({ from: D[k], to: D[back - 1], n: back - k, kind: 'blip' }); D.splice(k, back - k); P.splice(k, back - k); }
+        else { cuts.push({ from: D[0], to: D[k - 1], n: k, kind: 'level' }); D.splice(0, k); P.splice(0, k); k = 1; }
+      } else k++;
+    }
+    jumps = [];
+    for (i = 1; i < P.length; i++) { var c2 = P[i] / P[i - 1] - 1; if (Math.abs(c2) > 0.35) jumps.push({ day: D[i], pct: c2 * 100 }); }
+    return { d: D, p: P, jumps: jumps, bad: bad, cuts: cuts };
   };
   /* last price on or before `day`; NaN if the series has not started */
   W.navOn = function (s, day) {
@@ -502,15 +516,15 @@
     });
   }
   function cacheGet(code) {
-    try { var s = localStorage.getItem('fwi1:' + code); if (!s) return null; var o = JSON.parse(s); if (Date.now() - o.t > 864e5) return null;
-      return { code: code, name: o.n, house: o.h, category: o.c, series: { d: o.d, p: o.p, jumps: o.j || [], bad: 0 } }; } catch (e) { return null; }
+    try { var s = localStorage.getItem('fwi2:' + code); if (!s) return null; var o = JSON.parse(s); if (Date.now() - o.t > 864e5) return null;
+      return { code: code, name: o.n, house: o.h, category: o.c, series: { d: o.d, p: o.p, jumps: o.j || [], bad: 0, cuts: o.x || [] } }; } catch (e) { return null; }
   }
   function cachePut(code, h) {
     try {
-      var idx = JSON.parse(localStorage.getItem('fwi1:idx') || '[]').filter(function (x) { return x !== code; }); idx.push(code);
-      while (idx.length > 8) localStorage.removeItem('fwi1:' + idx.shift());
-      localStorage.setItem('fwi1:' + code, JSON.stringify({ t: Date.now(), n: h.name, h: h.house, c: h.category, d: h.series.d, p: h.series.p, j: h.series.jumps }));
-      localStorage.setItem('fwi1:idx', JSON.stringify(idx));
+      var idx = JSON.parse(localStorage.getItem('fwi2:idx') || '[]').filter(function (x) { return x !== code; }); idx.push(code);
+      while (idx.length > 8) localStorage.removeItem('fwi2:' + idx.shift());
+      localStorage.setItem('fwi2:' + code, JSON.stringify({ t: Date.now(), n: h.name, h: h.house, c: h.category, d: h.series.d, p: h.series.p, j: h.series.jumps, x: h.series.cuts || [] }));
+      localStorage.setItem('fwi2:idx', JSON.stringify(idx));
     } catch (e) { }
   }
   function ensureHistory(code) {
@@ -535,27 +549,27 @@
   /* ---------------- fund list, activity check, start dates ---------------- */
   var LIST_URL = 'https://api.mfapi.in/mf', ACTIVE_DAYS = 30, SHOW_MAX = 50, CHECK_MAX = 150, DATES_MAX = 12;
   var CAT = { list: null, p: null, failed: false }, LT = {}, LP = {}, META = {};
-  try { LT = JSON.parse(localStorage.getItem('fwi1:lt') || '{}') || {}; META = JSON.parse(localStorage.getItem('fwi1:meta') || '{}') || {}; } catch (e) { LT = {}; META = {}; }
+  try { LT = JSON.parse(localStorage.getItem('fwi2:lt') || '{}') || {}; META = JSON.parse(localStorage.getItem('fwi2:meta') || '{}') || {}; } catch (e) { LT = {}; META = {}; }
   function saveLT() {
     try {
       var keys = Object.keys(LT).filter(function (c) { return nowDay() - LT[c][3] <= 3; }), o = {};
       keys.sort(function (a, b) { return LT[b][3] - LT[a][3]; }).slice(0, 1500).forEach(function (c) { o[c] = LT[c]; });
-      localStorage.setItem('fwi1:lt', JSON.stringify(o));
+      localStorage.setItem('fwi2:lt', JSON.stringify(o));
     } catch (e) { }
   }
   function noteMeta(code, h) {
-    try { META[code] = [WF.first(h.series), WF.last(h.series)]; var ks = Object.keys(META); if (ks.length > 600) delete META[ks[0]]; localStorage.setItem('fwi1:meta', JSON.stringify(META)); } catch (e) { }
+    try { META[code] = [WF.first(h.series), WF.last(h.series)]; var ks = Object.keys(META); if (ks.length > 600) delete META[ks[0]]; localStorage.setItem('fwi2:meta', JSON.stringify(META)); } catch (e) { }
   }
   function isDirect(n) { return /direct/i.test(n); }
   function filterPlan(l) { return state.plan === 'direct' ? l.filter(function (x) { return isDirect(x.schemeName); }) : state.plan === 'regular' ? l.filter(function (x) { return !isDirect(x.schemeName); }) : l; }
   function byName(a, b) { return a.schemeName < b.schemeName ? -1 : a.schemeName > b.schemeName ? 1 : 0; }
 
   function catCacheGet() {
-    try { var o = JSON.parse(localStorage.getItem('fwi1:cat') || 'null'); if (!o || nowDay() - o.t > 7 || typeof o.s !== 'string') return null;
+    try { var o = JSON.parse(localStorage.getItem('fwi2:cat') || 'null'); if (!o || nowDay() - o.t > 7 || typeof o.s !== 'string') return null;
       return o.s.split('\n').map(function (ln) { var i = ln.indexOf('|'); return { schemeCode: ln.slice(0, i), schemeName: ln.slice(i + 1), l: ln.slice(i + 1).toLowerCase() }; }); } catch (e) { return null; }
   }
   function catCachePut(l) {
-    try { localStorage.setItem('fwi1:cat', JSON.stringify({ t: nowDay(), s: l.map(function (x) { return x.schemeCode + '|' + x.schemeName; }).join('\n') })); } catch (e) { }
+    try { localStorage.setItem('fwi2:cat', JSON.stringify({ t: nowDay(), s: l.map(function (x) { return x.schemeCode + '|' + x.schemeName; }).join('\n') })); } catch (e) { }
   }
   function fetchCatalogue() {
     var out = [], off = 0, L = 2000, pages = 0, prevFirst = null;
@@ -729,9 +743,21 @@
     if (cnt > 1 && !(s.w > 0)) makeEqual();
     paintAll(); loadFor(k); schedule();
   }
+  /* The price service names a fund without its plan or option ("Motilal Oswal Midcap Fund"), while the AMFI list says Direct or Regular and Growth.
+     So a name that came from the list is never replaced. A name restored from a link starts as a placeholder and is filled from the list when it is ready. */
+  function listName(code) {
+    if (!CAT.list) return '';
+    if (!CAT.byCode) { CAT.byCode = {}; CAT.list.forEach(function (x) { CAT.byCode[x.schemeCode] = x.schemeName; }); }
+    return CAT.byCode[code] || '';
+  }
+  function upgradeName(k, svcName) {
+    var f = slots[k].fund; if (!f || !f.ph) return;
+    var fn = listName(f.code);
+    if (fn) { f.name = fn; f.ph = false; } else if (svcName) f.name = svcName;
+  }
   function loadFor(k) {
     var f = slots[k].fund; if (!f) return;
-    ensureHistory(f.code).then(function (h) { if (slots[k].fund && slots[k].fund.code === f.code) { if (h.name) slots[k].fund.name = h.name; paintSlot(k); schedule(); } },
+    ensureHistory(f.code).then(function (h) { if (slots[k].fund && slots[k].fund.code === f.code) { upgradeName(k, h.name); paintSlot(k); schedule(); } },
       function () { paintSlot(k); schedule(); });
   }
 
@@ -865,6 +891,8 @@
     h += '</div>';
     var nh = '';
     r.notes.forEach(function (n) { if (n.type === 'clamped') nh += '<p class="fc-note"><b>Start date.</b> You asked for ' + WF.fmtDay(n.wanted) + ', but your funds only have prices in common from ' + WF.fmtDay(n.used) + ', so the look back starts then.</p>'; });
+    last.o.series.forEach(function (s, i) { (s.cuts || []).forEach(function (c) { nh += '<p class="fc-note"><b>Prices left out.</b> ' + esc(names[i]) + ': the price service shows ' + (c.kind === 'blip' ? c.n + ' price' + (c.n > 1 ? 's' : '') + ' around ' + WF.fmtDay(c.from) : 'prices from ' + WF.fmtDay(c.from) + ' to ' + WF.fmtDay(c.to)) + ' that sit at a wildly different level from the rest (a fund price does not move five-fold in a day). They look like a data fault, so they were left out and the look back uses the rest.</p>'; }); });
+    r.funds.forEach(function (f, i) { if (f.cagr > 35) nh += '<p class="fc-note"><b>Check the data.</b> ' + esc(names[i]) + ' shows a price growth of ' + f.cagr.toFixed(0) + '% a year, which no ordinary fund delivers over years. The price history probably has a fault, so do not rely on this result. Choose another fund or a different start.</p>'; });
     if (nowDay() - r.end > 45) nh += '<p class="fc-note"><b>Prices stop early.</b> The latest price for at least one of your funds is dated ' + WF.fmtDay(r.end) + ', which is not recent. The fund may have merged or closed, so the look back ends there.</p>';
     last.o.series.forEach(function (s, i) { var js = s.jumps.filter(function (x) { return x.day >= r.start && x.day <= r.end; }); if (js.length) nh += '<p class="fc-note"><b>Check the data.</b> ' + esc(names[i]) + ' shows a one-day price change above 35% on ' + WF.fmtDay(js[0].day) + (js.length > 1 ? ' and ' + (js.length - 1) + ' other day' + (js.length > 2 ? 's' : '') : '') + '. That can be a data error or a merger. Treat the result with care.</p>'; });
     h += nh;
@@ -957,7 +985,7 @@
     var fromUrl = readUrl();
     root.innerHTML = '<div class="fc wi"><div class="fc-left">' + buildForm() + '</div><div class="fc-right" id="wi-out" aria-live="polite"></div></div>';
     out = root.querySelector('#wi-out');
-    if (fromUrl.length) { nSlots = Math.max(2, fromUrl.length); fromUrl.forEach(function (c, i) { slots[i].fund = { code: c[0], name: 'Fund ' + c[0] }; slots[i].w = isNaN(c[1]) ? Math.round(100 / fromUrl.length) : c[1]; }); }
+    if (fromUrl.length) { nSlots = Math.max(2, fromUrl.length); fromUrl.forEach(function (c, i) { slots[i].fund = { code: c[0], name: 'Fund ' + c[0], ph: true }; slots[i].w = isNaN(c[1]) ? Math.round(100 / fromUrl.length) : c[1]; }); }
     syncFields(); hints();
     bind('wi-sp', function (v) { state.sp = v; }, function () { return state.sp >= 0 ? fmtMoney(state.sp) : null; });
     bind('wi-infl', function (v) { state.infl = v; });
@@ -993,7 +1021,7 @@
     root.querySelector('[data-slot="2"] [data-act="drop3"]').addEventListener('click', function () { nSlots = 2; slots[2].fund = null; slots[2].w = 0; resetSearch(slots[2]); slots[2].q = ''; slots[2].st = ''; makeEqual(); paintAll(); schedule(); });
     paintAll();
     slots.forEach(function (s, i) { if (s.fund) loadFor(i); });
-    ensureCatalogue().then(function () { }, function () { });
+    ensureCatalogue().then(function () { slots.forEach(function (sl, i) { if (sl.fund && sl.fund.ph) { upgradeName(i, ''); paintSlot(i); } }); schedule(); }, function () { });
     run();
   }
   window.WFUI = { H: H, state: state, slots: slots };
