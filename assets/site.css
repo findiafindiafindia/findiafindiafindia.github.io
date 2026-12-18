@@ -652,3 +652,27 @@ a.ctile:hover{border-color:var(--brand)}
 .fc-fit{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:6px 18px 14px;max-width:none}
 @media (max-width:900px){.fc{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:520px){.fc-cards{grid-template-columns:minmax(0,1fr)}.fc-card.main .fc-v{font-size:27px}.fc-v{font-size:20px}}
+
+/* ---------- what if you had invested ---------- */
+.wi-sec{font-size:15px;margin:20px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+.wi-slot{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
+.wi-slot[hidden],.wi-find[hidden],.wi-chosen[hidden]{display:none}
+.wi-slot-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14px}
+.wi-slot-h .btn{margin-left:auto}
+.wi-chosen .wi-name{font-weight:600;font-size:14.5px;line-height:1.35;margin-bottom:4px;overflow-wrap:anywhere}
+.wi-chosen .btn{margin-top:8px}
+.wi-find .fcin input{min-height:44px}
+.wi-st{min-height:1px}
+.wi-list{list-style:none;margin:8px 0 0;padding:0;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;-webkit-overflow-scrolling:touch}
+.wi-list:empty{display:none}
+.wi-list li{border-bottom:1px solid var(--line)}.wi-list li:last-child{border-bottom:0}
+.wi-list button{display:block;width:100%;text-align:left;background:transparent;border:0;color:var(--text);font:inherit;font-size:14px;line-height:1.35;padding:10px 12px;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+.wi-list button:hover,.wi-list button:focus-visible{background:var(--brand-soft);outline:0}
+.wi-more{padding:9px 12px;font-size:12.5px;color:var(--muted)}
+.wi-wf{margin:10px 0 0}
+.wi-adds{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
+.wi-adds button[hidden]{display:none}
+
+.wi-jump{display:none}
+#wi-out{scroll-margin-top:70px}
+@media (max-width:900px){.wi-jump{display:inline-block}}

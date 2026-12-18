@@ -214,6 +214,61 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = FC; else root.FC = FC;
 })(typeof window !== 'undefined' ? window : this);
 
+/* Findia calculators: the SVG chart (bars or lines, hover values, legend). Used by every calculator page. */
+(function () {
+  'use strict';
+  var FC = window.FC, S = FC.short;
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  /* ---------------- chart ---------------- */
+  function tick(n) { var a = Math.abs(n); if (a >= 1e7) return '\u20B9' + +(n / 1e7).toFixed(1) + ' Cr'; if (a >= 1e5) return '\u20B9' + +(n / 1e5).toFixed(1) + ' L'; if (a >= 1e3) return '\u20B9' + +(n / 1e3).toFixed(1) + 'k'; return '\u20B9' + Math.round(n); }
+  function niceMax(m) { if (!(m > 0)) return 1; var p = Math.pow(10, Math.floor(Math.log(m) / Math.LN10)), f = m / p, nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10; return nf * p; }
+  var COL = { a: 'var(--fc-a)', b: 'var(--fc-b)', w: 'var(--fc-w)' };
+  function drawChart(sp, host, leg) {
+    var W = 640, H = 290, ml = 62, mr = 12, mt = 12, mb = 28, pw = W - ml - mr, ph = H - mt - mb, n = sp.x.length, stack = sp.type === 'stack', i, j;
+    var max = 0;
+    for (i = 0; i < n; i++) { var t = 0; for (j = 0; j < sp.series.length; j++) { var vv = sp.series[j].vals[i]; if (stack) t += vv; else if (vv > max) max = vv; } if (stack && t > max) max = t; }
+    var top = niceMax(max), ticks = 4, svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sp.desc || 'Chart') + '" preserveAspectRatio="xMidYMid meet">';
+    function X(k) { return ml + (stack ? (k + 0.5) * pw / n : (n === 1 ? pw / 2 : k * pw / (n - 1))); }
+    function Y(val) { return mt + ph - val / top * ph; }
+    for (i = 0; i <= ticks; i++) { var yv = top * i / ticks, yy = Y(yv); svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + yy + '" y2="' + yy + '" class="fc-grid"/><text x="' + (ml - 6) + '" y="' + (yy + 4) + '" text-anchor="end" class="fc-ax">' + tick(yv) + '</text>'; }
+    var stepX = Math.max(1, Math.ceil(n / 8));
+    for (i = 0; i < n; i++) if (i % stepX === 0 || i === n - 1) { if (i === n - 1 && (n - 1) % stepX !== 0 && n - 1 - (n - 1 - ((n - 1) % stepX)) < stepX / 2 && n > 8) continue; svg += '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle" class="fc-ax">' + sp.x[i] + '</text>'; }
+    if (stack) {
+      var bw = Math.min(30, pw / n * 0.72);
+      for (i = 0; i < n; i++) { var base = 0; for (j = 0; j < sp.series.length; j++) { var val = sp.series[j].vals[i], y0 = Y(base), y1 = Y(base + val), hh = Math.max(0, y0 - y1); if (hh > 0) svg += '<rect x="' + (X(i) - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + hh + '" rx="1.5" fill="' + COL[sp.series[j].c] + '" stroke="var(--card)" stroke-width="1.5"/>'; base += val; } }
+    } else {
+      sp.series.forEach(function (s) {
+        var d = ''; for (i = 0; i < n; i++) d += (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(s.vals[i]).toFixed(1);
+        svg += '<path d="' + d + '" fill="none" stroke="' + COL[s.c] + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"' + (s.dash ? ' stroke-dasharray="7 5"' : '') + '/>';
+        svg += '<circle cx="' + X(n - 1) + '" cy="' + Y(s.vals[n - 1]) + '" r="4" fill="' + COL[s.c] + '" stroke="var(--card)" stroke-width="2"/>';
+      });
+    }
+    if (sp.marker) { var mx = X(sp.marker.x); svg += '<line x1="' + mx + '" x2="' + mx + '" y1="' + mt + '" y2="' + (mt + ph) + '" class="fc-mark"/><text x="' + Math.min(mx + 6, W - 100) + '" y="' + (mt + 14) + '" class="fc-mk">' + esc(sp.marker.label) + '</text>'; }
+    svg += '<g id="fc-hov" style="display:none"><line class="fc-cross" y1="' + mt + '" y2="' + (mt + ph) + '"/></g>';
+    svg += '<rect id="fc-hit" x="' + ml + '" y="' + mt + '" width="' + pw + '" height="' + ph + '" fill="transparent"/></svg>';
+    host.innerHTML = svg + '<div class="fc-tip" id="fc-tip" hidden></div>';
+    if (sp.series.length > 1 || stack) leg.innerHTML = sp.series.map(function (s) { return '<span><i class="sw' + (s.dash ? ' dash' : '') + '" style="' + (s.dash ? 'border-color:' : 'background:') + COL[s.c] + '"></i>' + esc(s.name) + '</span>'; }).join('');
+    else leg.innerHTML = '<span><i class="sw" style="background:' + COL[sp.series[0].c] + '"></i>' + esc(sp.series[0].name) + '</span>';
+    var hit = host.querySelector('#fc-hit'), tip = host.querySelector('#fc-tip'), hov = host.querySelector('#fc-hov'), cross = hov.querySelector('line');
+    function show(ev) {
+      var svgEl = host.querySelector('svg'), r = svgEl.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
+      var k = stack ? Math.floor((px - ml) / (pw / n)) : Math.round((px - ml) / (n === 1 ? 1 : pw / (n - 1)));
+      k = Math.max(0, Math.min(n - 1, k));
+      cross.setAttribute('x1', X(k)); cross.setAttribute('x2', X(k)); hov.style.display = stack ? 'none' : '';
+      var total = 0; sp.series.forEach(function (s) { total += s.vals[k]; });
+      tip.innerHTML = '<b>' + (sp.tipPrefix == null ? 'Year ' : sp.tipPrefix) + sp.x[k] + '</b>' + sp.series.map(function (s) { return '<div><i class="sw" style="background:' + COL[s.c] + '"></i>' + esc(s.name) + ': ' + S(s.vals[k]) + '</div>'; }).join('') + (stack && sp.series.length > 1 ? '<div class="tt">Total: ' + S(total) + '</div>' : '');
+      tip.hidden = false;
+      var hr = host.getBoundingClientRect(), left = ev.clientX - hr.left + 12;
+      if (left + 190 > hr.width) left = ev.clientX - hr.left - 190;
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = Math.max(0, ev.clientY - hr.top - 30) + 'px';
+    }
+    hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
+    hit.addEventListener('pointerleave', function () { tip.hidden = true; hov.style.display = 'none'; });
+  }
+
+  FC.drawChart = drawChart;
+})();
+
 /* Findia calculators: page code. One engine builds every calculator from a short definition (inputs + a run function).
    Everything stays in the browser. The link you copy holds your numbers in its address, nothing is sent anywhere. */
 (function () {
@@ -599,58 +654,10 @@
     h += '<div class="fc-act2"><button type="button" class="btn ghost small" id="fc-copy">Copy a link to this result</button><span class="fc-mini">The link holds your numbers in its address. Nothing is sent to us.</span></div>';
     out.innerHTML = h;
     els.last = res;
-    if (res.chart) drawChart(res.chart);
+    if (res.chart) FC.drawChart(res.chart, els.out.querySelector('#fc-svg'), els.out.querySelector('#fc-leg'));
     var csv = out.querySelector('#fc-csv'); if (csv) csv.addEventListener('click', function () { downloadCsv(res.table); });
     var cp = out.querySelector('#fc-copy'); if (cp) cp.addEventListener('click', copyLink);
     window.dispatchEvent(new Event('fc-rendered'));
-  }
-
-  /* ---------------- chart ---------------- */
-  function tick(n) { var a = Math.abs(n); if (a >= 1e7) return '\u20B9' + +(n / 1e7).toFixed(1) + ' Cr'; if (a >= 1e5) return '\u20B9' + +(n / 1e5).toFixed(1) + ' L'; if (a >= 1e3) return '\u20B9' + +(n / 1e3).toFixed(1) + 'k'; return '\u20B9' + Math.round(n); }
-  function niceMax(m) { if (!(m > 0)) return 1; var p = Math.pow(10, Math.floor(Math.log(m) / Math.LN10)), f = m / p, nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10; return nf * p; }
-  var COL = { a: 'var(--fc-a)', b: 'var(--fc-b)', w: 'var(--fc-w)' };
-  function drawChart(sp) {
-    var host = els.out.querySelector('#fc-svg'), leg = els.out.querySelector('#fc-leg');
-    var W = 640, H = 290, ml = 62, mr = 12, mt = 12, mb = 28, pw = W - ml - mr, ph = H - mt - mb, n = sp.x.length, stack = sp.type === 'stack', i, j;
-    var max = 0;
-    for (i = 0; i < n; i++) { var t = 0; for (j = 0; j < sp.series.length; j++) { var vv = sp.series[j].vals[i]; if (stack) t += vv; else if (vv > max) max = vv; } if (stack && t > max) max = t; }
-    var top = niceMax(max), ticks = 4, svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sp.desc || 'Chart') + '" preserveAspectRatio="xMidYMid meet">';
-    function X(k) { return ml + (stack ? (k + 0.5) * pw / n : (n === 1 ? pw / 2 : k * pw / (n - 1))); }
-    function Y(val) { return mt + ph - val / top * ph; }
-    for (i = 0; i <= ticks; i++) { var yv = top * i / ticks, yy = Y(yv); svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + yy + '" y2="' + yy + '" class="fc-grid"/><text x="' + (ml - 6) + '" y="' + (yy + 4) + '" text-anchor="end" class="fc-ax">' + tick(yv) + '</text>'; }
-    var stepX = Math.max(1, Math.ceil(n / 8));
-    for (i = 0; i < n; i++) if (i % stepX === 0 || i === n - 1) { if (i === n - 1 && (n - 1) % stepX !== 0 && n - 1 - (n - 1 - ((n - 1) % stepX)) < stepX / 2 && n > 8) continue; svg += '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle" class="fc-ax">' + sp.x[i] + '</text>'; }
-    if (stack) {
-      var bw = Math.min(30, pw / n * 0.72);
-      for (i = 0; i < n; i++) { var base = 0; for (j = 0; j < sp.series.length; j++) { var val = sp.series[j].vals[i], y0 = Y(base), y1 = Y(base + val), hh = Math.max(0, y0 - y1); if (hh > 0) svg += '<rect x="' + (X(i) - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + hh + '" rx="1.5" fill="' + COL[sp.series[j].c] + '" stroke="var(--card)" stroke-width="1.5"/>'; base += val; } }
-    } else {
-      sp.series.forEach(function (s) {
-        var d = ''; for (i = 0; i < n; i++) d += (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(s.vals[i]).toFixed(1);
-        svg += '<path d="' + d + '" fill="none" stroke="' + COL[s.c] + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"' + (s.dash ? ' stroke-dasharray="7 5"' : '') + '/>';
-        svg += '<circle cx="' + X(n - 1) + '" cy="' + Y(s.vals[n - 1]) + '" r="4" fill="' + COL[s.c] + '" stroke="var(--card)" stroke-width="2"/>';
-      });
-    }
-    if (sp.marker) { var mx = X(sp.marker.x); svg += '<line x1="' + mx + '" x2="' + mx + '" y1="' + mt + '" y2="' + (mt + ph) + '" class="fc-mark"/><text x="' + Math.min(mx + 6, W - 100) + '" y="' + (mt + 14) + '" class="fc-mk">' + esc(sp.marker.label) + '</text>'; }
-    svg += '<g id="fc-hov" style="display:none"><line class="fc-cross" y1="' + mt + '" y2="' + (mt + ph) + '"/></g>';
-    svg += '<rect id="fc-hit" x="' + ml + '" y="' + mt + '" width="' + pw + '" height="' + ph + '" fill="transparent"/></svg>';
-    host.innerHTML = svg + '<div class="fc-tip" id="fc-tip" hidden></div>';
-    if (sp.series.length > 1 || stack) leg.innerHTML = sp.series.map(function (s) { return '<span><i class="sw' + (s.dash ? ' dash' : '') + '" style="' + (s.dash ? 'border-color:' : 'background:') + COL[s.c] + '"></i>' + esc(s.name) + '</span>'; }).join('');
-    else leg.innerHTML = '<span><i class="sw" style="background:' + COL[sp.series[0].c] + '"></i>' + esc(sp.series[0].name) + '</span>';
-    var hit = host.querySelector('#fc-hit'), tip = host.querySelector('#fc-tip'), hov = host.querySelector('#fc-hov'), cross = hov.querySelector('line');
-    function show(ev) {
-      var svgEl = host.querySelector('svg'), r = svgEl.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
-      var k = stack ? Math.floor((px - ml) / (pw / n)) : Math.round((px - ml) / (n === 1 ? 1 : pw / (n - 1)));
-      k = Math.max(0, Math.min(n - 1, k));
-      cross.setAttribute('x1', X(k)); cross.setAttribute('x2', X(k)); hov.style.display = stack ? 'none' : '';
-      var total = 0; sp.series.forEach(function (s) { total += s.vals[k]; });
-      tip.innerHTML = '<b>Year ' + sp.x[k] + '</b>' + sp.series.map(function (s) { return '<div><i class="sw" style="background:' + COL[s.c] + '"></i>' + esc(s.name) + ': ' + S(s.vals[k]) + '</div>'; }).join('') + (stack && sp.series.length > 1 ? '<div class="tt">Total: ' + S(total) + '</div>' : '');
-      tip.hidden = false;
-      var hr = host.getBoundingClientRect(), left = ev.clientX - hr.left + 12;
-      if (left + 190 > hr.width) left = ev.clientX - hr.left - 190;
-      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = Math.max(0, ev.clientY - hr.top - 30) + 'px';
-    }
-    hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
-    hit.addEventListener('pointerleave', function () { tip.hidden = true; hov.style.display = 'none'; });
   }
 
   /* ---------------- link, csv ---------------- */
