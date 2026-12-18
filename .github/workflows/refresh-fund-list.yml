@@ -1,0 +1,24 @@
+# Refreshes fund-list.json from AMFI's public NAV file every morning (Mon to Sat, about 9:15 am India time).
+# If the download fails or looks wrong, build_funds.py stops and the existing list stays as it is.
+name: Refresh fund list
+on:
+  schedule:
+    - cron: '45 3 * * 1-6'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download AMFI NAV file
+        run: curl -fsSL --retry 3 -A "Mozilla/5.0" -o NAVAll.txt https://portal.amfiindia.com/spages/NAVAll.txt
+      - name: Build the fund list
+        run: python3 tools/build_funds.py NAVAll.txt fund-list.json
+      - name: Save it if it changed
+        run: |
+          git config user.name "fund-list-bot"
+          git config user.email "fund-list-bot@users.noreply.github.com"
+          git add fund-list.json
+          git diff --cached --quiet || (git commit -m "Refresh fund list" && git push)
