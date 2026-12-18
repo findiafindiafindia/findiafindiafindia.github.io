@@ -483,7 +483,8 @@
                 years: { label: 'Years of spending set aside', unit2: 'years of spending', def: 30, chips: [25, 30, 35, 40], min: 1, max: 200 },
                 amount: { label: 'Lumpsum amount', unit: '\u20B9', def: 30000000, chips: null, min: 1000, max: 1e12 } };
   var state = { sp: 1000000, infl: 6, ago: '10', sm: 'rate', sv: { rate: 3, years: 30, amount: 30000000 }, rb: 'yes', tx: 12.5, plan: 'any' };
-  var slots = [{ q: '', list: null, total: 0, tok: 0, fund: null, w: 50, st: '' }, { q: '', list: null, total: 0, tok: 0, fund: null, w: 50, st: '' }, { q: '', list: null, total: 0, tok: 0, fund: null, w: 0, st: '' }];
+  function newSlot(w) { return { q: '', list: null, total: 0, tok: 0, fund: null, w: w, st: '', cands: [], shown: [], pos: 0, hidden: 0, unknown: 0, pre: '' }; }
+  var slots = [newSlot(50), newSlot(50), newSlot(0)];
   var nSlots = 2, last = null;
 
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -515,10 +516,10 @@
   function ensureHistory(code) {
     code = String(code);
     if (H[code]) return Promise.resolve(H[code]);
-    var c = cacheGet(code); if (c) { H[code] = c; return Promise.resolve(c); }
+    var c = cacheGet(code); if (c) { H[code] = c; noteMeta(code, c); return Promise.resolve(c); }
     if (HLOAD[code]) return HLOAD[code];
     delete HERR[code];
-    HLOAD[code] = getJson(API + encodeURIComponent(code), 45000).then(function (j) { var h = WF.parseHistory(j); h.code = code; H[code] = h; cachePut(code, h); delete HLOAD[code]; return h; })
+    HLOAD[code] = getJson(API + encodeURIComponent(code), 45000).then(function (j) { var h = WF.parseHistory(j); h.code = code; H[code] = h; cachePut(code, h); noteMeta(code, h); delete HLOAD[code]; return h; })
       .catch(function (e) { delete HLOAD[code]; HERR[code] = e; throw e; });
     return HLOAD[code];
   }
@@ -531,29 +532,199 @@
     return 'We could not reach the fund price service (mfapi.in) from your browser. Check your connection and try again. If it keeps failing, the service may be down or blocking this site.';
   }
 
+  /* ---------------- fund list, activity check, start dates ---------------- */
+  var LIST_URL = 'https://api.mfapi.in/mf', ACTIVE_DAYS = 30, SHOW_MAX = 50, CHECK_MAX = 150, DATES_MAX = 12;
+  var CAT = { list: null, p: null, failed: false }, LT = {}, LP = {}, META = {};
+  try { LT = JSON.parse(localStorage.getItem('fwi1:lt') || '{}') || {}; META = JSON.parse(localStorage.getItem('fwi1:meta') || '{}') || {}; } catch (e) { LT = {}; META = {}; }
+  function saveLT() {
+    try {
+      var keys = Object.keys(LT).filter(function (c) { return nowDay() - LT[c][3] <= 3; }), o = {};
+      keys.sort(function (a, b) { return LT[b][3] - LT[a][3]; }).slice(0, 1500).forEach(function (c) { o[c] = LT[c]; });
+      localStorage.setItem('fwi1:lt', JSON.stringify(o));
+    } catch (e) { }
+  }
+  function noteMeta(code, h) {
+    try { META[code] = [WF.first(h.series), WF.last(h.series)]; var ks = Object.keys(META); if (ks.length > 600) delete META[ks[0]]; localStorage.setItem('fwi1:meta', JSON.stringify(META)); } catch (e) { }
+  }
+  function isDirect(n) { return /direct/i.test(n); }
+  function filterPlan(l) { return state.plan === 'direct' ? l.filter(function (x) { return isDirect(x.schemeName); }) : state.plan === 'regular' ? l.filter(function (x) { return !isDirect(x.schemeName); }) : l; }
+  function byName(a, b) { return a.schemeName < b.schemeName ? -1 : a.schemeName > b.schemeName ? 1 : 0; }
+
+  function catCacheGet() {
+    try { var o = JSON.parse(localStorage.getItem('fwi1:cat') || 'null'); if (!o || nowDay() - o.t > 7 || typeof o.s !== 'string') return null;
+      return o.s.split('\n').map(function (ln) { var i = ln.indexOf('|'); return { schemeCode: ln.slice(0, i), schemeName: ln.slice(i + 1), l: ln.slice(i + 1).toLowerCase() }; }); } catch (e) { return null; }
+  }
+  function catCachePut(l) {
+    try { localStorage.setItem('fwi1:cat', JSON.stringify({ t: nowDay(), s: l.map(function (x) { return x.schemeCode + '|' + x.schemeName; }).join('\n') })); } catch (e) { }
+  }
+  function fetchCatalogue() {
+    var out = [], off = 0, L = 2000, pages = 0, prevFirst = null;
+    function next() {
+      return getJson(LIST_URL + '?limit=' + L + '&offset=' + off, 45000).then(function (j) {
+        var a = Array.isArray(j) ? j : (j && Array.isArray(j.data) ? j.data : null);
+        if (!a) throw new Error('shape');
+        if (!a.length) return out;
+        var first = a[0] && a[0].schemeCode;
+        if (prevFirst !== null && first === prevFirst) return out;      // the service ignored our offset: stop instead of looping
+        prevFirst = first;
+        a.forEach(function (x) { if (x && x.schemeCode != null && x.schemeName && WF.isGrowth(x.schemeName)) out.push({ schemeCode: String(x.schemeCode), schemeName: String(x.schemeName), l: String(x.schemeName).toLowerCase() }); });
+        off += a.length; pages++;
+        if (pages >= 40) return out;
+        return new Promise(function (r) { setTimeout(r, 120); }).then(next);
+      });
+    }
+    return next().then(function (l) { if (l.length < 30) throw new Error('shape'); return l; });
+  }
+  /* The fund list that ships with this site: growth options from AMFI's daily NAV file with a NAV in the last 30 days of that file. */
+  function fetchSnapshot() {
+    return getJson('fund-list.json', 45000).then(function (j) {
+      if (!j || !Array.isArray(j.f) || j.f.length < 30 || !Array.isArray(j.cats) || !Array.isArray(j.amcs)) throw new Error('shape');
+      CAT.snap = true; CAT.asof = j.asof; CAT.asofDay = j.asofDay; CAT.activeDays = j.activeDays || ACTIVE_DAYS;
+      return j.f.map(function (r) {
+        var c = j.cats[r[2]] || '', a = j.amcs[r[3]] || '';
+        return { schemeCode: String(r[0]), schemeName: String(r[1]), cat: c, amc: a, last: r[4], l: (r[1] + ' ' + c + ' ' + a).toLowerCase() };
+      });
+    });
+  }
+  function paintListNote() {
+    var n = root && root.querySelector('#wi-listnote'); if (!n) return;
+    if (CAT.snap) { var age = nowDay() - CAT.asofDay; n.textContent = 'Fund list: AMFI\u2019s daily NAV file of ' + CAT.asof + '. It has growth options with a NAV in the last ' + CAT.activeDays + ' days of that file.' + (age > 10 ? ' This list is ' + age + ' days old, so a fund that closed recently may still appear.' : ''); }
+    else if (CAT.list) n.textContent = 'Fund list: loaded from the price service (mfapi.in). Funds with no price in the last ' + ACTIVE_DAYS + ' days are left out.';
+    else n.textContent = '';
+  }
+  function ensureCatalogue() {
+    if (CAT.list) return Promise.resolve(CAT.list);
+    if (CAT.p) return CAT.p;
+    CAT.p = fetchSnapshot().catch(function () {
+      CAT.snap = false;
+      var c = catCacheGet(); if (c && c.length > 30) return c;
+      return fetchCatalogue().then(function (l) { catCachePut(l); return l; });
+    }).then(function (l) { CAT.list = l; CAT.p = null; paintListNote(); return l; }, function (e) { CAT.p = null; CAT.failed = true; throw e; });
+    return CAT.p;
+  }
+  function latestInfo(code) {
+    var c = LT[code]; if (c && nowDay() - c[3] <= 1) return Promise.resolve({ last: c[0], cat: c[1], house: c[2] });
+    if (LP[code]) return LP[code];
+    LP[code] = getJson(API + encodeURIComponent(code) + '/latest', 20000).then(function (j) {
+      var best = NaN; ((j && j.data) || []).forEach(function (r) { var d = WF.dmy(r.date); if (!isNaN(d) && (isNaN(best) || d > best)) best = d; });
+      if (isNaN(best)) throw new Error('no date');
+      var m = (j && j.meta) || {}, o = { last: best, cat: m.scheme_category || '', house: m.fund_house || '' };
+      LT[code] = [o.last, o.cat, o.house, nowDay()]; delete LP[code]; return o;
+    }).catch(function (e) { delete LP[code]; throw e; });
+    return LP[code];
+  }
+
+  function itemMeta(x) {
+    var m = [], mt = META[x.schemeCode];
+    if (x.amc) m.push(x.amc);
+    if (x.cat) m.push(x.cat);
+    if (x.last) m.push('Latest price ' + WF.fmtDay(x.last));
+    if (mt) m.push('Prices from ' + WF.fmtDay(mt[0]));
+    return m.join(' \u00B7 ');
+  }
+  function itemHtml(x, i) { var m = itemMeta(x); return '<li data-c="' + esc(x.schemeCode) + '"><button type="button" data-i="' + i + '"><span class="wi-n">' + esc(x.schemeName) + '</span>' + (m ? '<span class="wi-m">' + esc(m) + '</span>' : '') + '</button></li>'; }
+  function paintList(k) {
+    var s = slots[k], el = root.querySelector('[data-slot="' + k + '"]'); if (!el) return;
+    var ul = el.querySelector('.wi-list'), top = ul.scrollTop, db = el.querySelector('[data-act="dates"]');
+    ul.innerHTML = (s.list || []).map(itemHtml).join('');
+    ul.scrollTop = top;
+    el.querySelector('.wi-st').textContent = s.st || '';
+    var need = (s.list || []).slice(0, DATES_MAX).filter(function (x) { return !META[x.schemeCode]; }).length;
+    db.hidden = !(s.list && s.list.length && need);
+  }
+  function updateItem(k, code) {
+    var s = slots[k], el = root.querySelector('[data-slot="' + k + '"]'); if (!el || !s.list) return;
+    var li = el.querySelector('.wi-list li[data-c="' + code + '"]'); if (!li) return;
+    var x = s.list.filter(function (z) { return z.schemeCode === code; })[0]; if (!x) return;
+    var b = li.querySelector('button'), sp = b.querySelector('.wi-m'), m = itemMeta(x);
+    if (!sp) { sp = document.createElement('span'); sp.className = 'wi-m'; b.appendChild(sp); }
+    sp.textContent = m;
+  }
+  function loadDates(k) {
+    var s = slots[k], tok = s.tok, items = (s.list || []).slice(0, DATES_MAX).filter(function (x) { return !META[x.schemeCode]; }), done = 0, i = 0;
+    if (!items.length) return;
+    var el = root.querySelector('[data-slot="' + k + '"]'), btn = el.querySelector('[data-act="dates"]'); btn.disabled = true;
+    function say() { btn.textContent = 'Loading prices ' + done + ' of ' + items.length + '\u2026'; }
+    say();
+    function worker() {
+      if (i >= items.length) return Promise.resolve();
+      var x = items[i++];
+      return ensureHistory(x.schemeCode).then(function () { done++; say(); updateItem(k, x.schemeCode); }, function () { done++; say(); }).then(worker);
+    }
+    Promise.all([worker(), worker(), worker()]).then(function () { btn.disabled = false; btn.textContent = 'Show start dates for the first ' + DATES_MAX + ' funds'; paintList(k); });
+  }
+
+  function finishList(k, tok) {
+    var s = slots[k]; if (tok !== s.tok) return;
+    var n = s.cands.length, sh = s.shown.length, t;
+    if (!sh && s.hidden) t = 'All ' + s.hidden + ' matching funds have no price in the last ' + ACTIVE_DAYS + ' days, so none are listed.';
+    else {
+      t = (s.pos < n ? 'Showing the first ' + sh + ' of ' + n + ' funds that match. Type more of the name to narrow it down.' : sh + ' fund' + (sh === 1 ? '' : 's') + ' found.');
+      if (s.hidden) t += ' ' + s.hidden + ' with no price in the last ' + ACTIVE_DAYS + ' days ' + (s.hidden === 1 ? 'was' : 'were') + ' left out.';
+      if (s.unknown) t += ' We could not check ' + s.unknown + ' of them, so they are shown without a date.';
+    }
+    s.st = (s.pre ? s.pre + ' ' : '') + t; saveLT(); paintList(k);
+  }
+  function fillList(k, tok) {
+    var s = slots[k];
+    function step() {
+      if (tok !== s.tok) return;
+      if (s.shown.length >= SHOW_MAX || s.pos >= s.cands.length || s.pos >= CHECK_MAX) return finishList(k, tok);
+      var batch = s.cands.slice(s.pos, s.pos + 12); s.pos += batch.length;
+      Promise.all(batch.map(function (x) { return latestInfo(x.schemeCode).then(function (o) { return { x: x, o: o }; }, function () { return { x: x }; }); })).then(function (rs) {
+        if (tok !== s.tok) return;
+        rs.forEach(function (r) {
+          if (!r.o) { s.unknown++; s.shown.push({ schemeCode: r.x.schemeCode, schemeName: r.x.schemeName }); }
+          else if (nowDay() - r.o.last > ACTIVE_DAYS) s.hidden++;
+          else s.shown.push({ schemeCode: r.x.schemeCode, schemeName: r.x.schemeName, last: r.o.last, cat: r.o.cat, amc: r.o.house });
+        });
+        s.list = s.shown.slice(0, SHOW_MAX); s.total = s.cands.length;
+        s.st = 'Checking which funds are still active\u2026 (' + s.pos + ' of ' + Math.min(n(), CHECK_MAX) + ')'; paintList(k);
+        step();
+      });
+    }
+    function n() { return s.cands.length; }
+    step();
+  }
+
   /* ---------------- search ---------------- */
+  function resetSearch(s) { s.tok++; s.list = null; s.cands = []; s.shown = []; s.pos = 0; s.hidden = 0; s.unknown = 0; s.pre = ''; s.total = 0; }
+  function runLocal(k, tok, q) {
+    var s = slots[k], toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+    var l = filterPlan(CAT.list.filter(function (x) { for (var i = 0; i < toks.length; i++) if (x.l.indexOf(toks[i]) < 0) return false; return true; })).sort(byName);
+    s.cands = l;
+    if (!l.length) { s.st = 'Nothing matched. Try fewer or different words' + (state.plan !== 'any' ? ', or set the plan type to \u201CAny plan\u201D.' : '.'); paintList(k); return; }
+    if (CAT.snap) { s.shown = l.slice(0, SHOW_MAX).map(function (x) { return { schemeCode: x.schemeCode, schemeName: x.schemeName, last: x.last, cat: x.cat, amc: x.amc }; }); s.list = s.shown; s.pos = s.shown.length; s.total = l.length; finishList(k, tok); return; }
+    s.st = 'Checking which funds are still active\u2026'; paintList(k); fillList(k, tok);
+  }
+  function fallbackSearch(k, tok, q) {
+    var s = slots[k];
+    s.st = 'Searching\u2026'; paintList(k);
+    getJson(API + 'search?q=' + encodeURIComponent(q), 25000).then(function (a) {
+      if (tok !== s.tok) return;
+      if (!Array.isArray(a)) a = [];
+      var l = filterPlan(a.filter(function (x) { return x && x.schemeName && WF.isGrowth(x.schemeName); }).map(function (x) { return { schemeCode: String(x.schemeCode), schemeName: String(x.schemeName) }; })).sort(byName);
+      s.cands = l;
+      s.pre = 'The price service returned ' + a.length + ' fund' + (a.length === 1 ? '' : 's') + ' for this search.' + ([10, 20, 25, 50, 100].indexOf(a.length) > -1 ? ' It may cap its results, so add more words of the name to see others.' : '');
+      if (!l.length) { s.st = s.pre + ' None is a growth option' + (state.plan !== 'any' ? ' in the plan type you chose' : '') + '. Try other words.'; paintList(k); return; }
+      s.st = 'Checking which funds are still active\u2026'; paintList(k); fillList(k, tok);
+    }, function (e) { if (tok !== s.tok) return; s.list = null; s.st = errText(e); paintList(k); });
+  }
   function doSearch(k, immediate) {
     var s = slots[k], q = s.q.trim();
     clearTimeout(s.t);
-    if (q.length < 3) { s.list = null; s.st = q.length ? 'Type at least 3 letters.' : ''; paintSlot(k); return; }
+    if (q.length < 3) { resetSearch(s); s.st = q.length ? 'Type at least 3 letters.' : ''; paintList(k); return; }
     var go = function () {
-      var tok = ++s.tok; s.st = 'Searching\u2026'; paintSlot(k);
-      getJson(API + 'search?q=' + encodeURIComponent(q), 25000).then(function (a) {
-        if (tok !== s.tok) return;
-        if (!Array.isArray(a)) a = [];
-        var l = a.filter(function (x) { return x && x.schemeName && WF.isGrowth(x.schemeName); });
-        if (state.plan === 'direct') l = l.filter(function (x) { return /direct/i.test(x.schemeName); });
-        if (state.plan === 'regular') l = l.filter(function (x) { return !/direct/i.test(x.schemeName); });
-        l.sort(function (x, y) { return x.schemeName < y.schemeName ? -1 : x.schemeName > y.schemeName ? 1 : 0; });
-        s.total = l.length; s.list = l.slice(0, 30);
-        s.st = l.length ? '' : 'Nothing matched. Try fewer or different words' + (state.plan !== 'any' ? ', or set the plan type to "Any".' : '.');
-        paintSlot(k);
-      }, function (e) { if (tok !== s.tok) return; s.list = null; s.st = errText(e); paintSlot(k); });
+      resetSearch(s); var tok = s.tok;
+      if (CAT.list) return runLocal(k, tok, q);
+      if (CAT.failed) return fallbackSearch(k, tok, q);
+      s.st = 'Loading the list of funds, once. The first time can take a few seconds\u2026'; paintList(k);
+      ensureCatalogue().then(function () { if (tok === s.tok) runLocal(k, tok, q); }, function () { if (tok === s.tok) fallbackSearch(k, tok, q); });
     };
-    if (immediate) go(); else s.t = setTimeout(go, 400);
+    if (immediate) go(); else s.t = setTimeout(go, 350);
   }
   function choose(k, code, name) {
-    var s = slots[k]; s.fund = { code: String(code), name: name }; s.list = null; s.st = ''; s.q = '';
+    var s = slots[k]; s.tok++; s.fund = { code: String(code), name: name }; s.list = null; s.st = ''; s.q = '';
     var cnt = 0, j; for (j = 0; j < nSlots; j++) if (slots[j].fund) cnt++;
     if (cnt > 1 && !(s.w > 0)) makeEqual();
     paintAll(); loadFor(k); schedule();
@@ -570,7 +741,7 @@
       '<div class="wi-chosen" hidden></div>' +
       '<div class="wi-find"><div class="fcin"><input type="search" class="wi-q" autocomplete="off" aria-label="Search fund ' + (k + 1) + ' by name" placeholder="Search by name, for example liquid, index or flexi"></div>' +
       '<div class="fcc wi-cats" role="group" aria-label="Quick searches">' + CATS.map(function (c) { return '<button type="button" data-q="' + c + '">' + c + '</button>'; }).join('') + '</div>' +
-      '<div class="fch2 wi-st" role="status"></div><ul class="wi-list"></ul></div>' +
+      '<div class="fch2 wi-st" role="status"></div><ul class="wi-list" tabindex="-1"></ul><button type="button" class="btn ghost small wi-dates" data-act="dates" hidden>Show start dates for the first 12 funds</button><div class="fch2 wi-dnote">The price service does not publish start dates, so this loads each fund\u2019s price history (a few MB in all).</div></div>' +
       '<div class="fcf wi-wf"><label for="wi-w' + k + '">Share of the lumpsum</label><div class="fcin"><input id="wi-w' + k + '" type="text" inputmode="decimal" autocomplete="off"><span class="u2">%</span></div></div></div>';
   }
   function buildForm() {
@@ -582,7 +753,7 @@
       '<div class="fcf"><label for="wi-sm">How big is the lumpsum?</label><select id="wi-sm"><option value="rate">Set by a starting withdrawal rate</option><option value="years">Set by years of spending</option><option value="amount">A rupee amount I choose</option></select><div class="fch2" id="wi-sm-h"></div></div>' +
       '<div class="fcf"><label for="wi-sv" id="wi-sv-l">' + esc(mo.label) + '</label><div class="fcin"><span class="u" id="wi-sv-u"></span><input id="wi-sv" type="text" inputmode="decimal" autocomplete="off"><span class="u2" id="wi-sv-u2"></span></div><div class="fcc" id="wi-sv-c" role="group" aria-label="Quick picks"></div><div class="fch" id="wi-sv-h"></div><div class="fce" id="wi-sv-e" role="alert"></div></div>' +
       '<h3 class="wi-sec">Your funds</h3>' +
-      '<div class="fcf"><label for="wi-plan">Plan type to show in the search</label><select id="wi-plan"><option value="any">Any plan</option><option value="regular">Regular plans only</option><option value="direct">Direct plans only</option></select><div class="fch2">Direct plans only began in 2013. For a look back of 15 years or more, pick Regular plans. We list growth options only.</div></div>' +
+      '<div class="fcf"><label for="wi-plan">Plan type to show in the search</label><select id="wi-plan"><option value="any">Any plan</option><option value="regular">Regular plans only</option><option value="direct">Direct plans only</option></select><div class="fch2">Direct plans only began in 2013. For a look back of 15 years or more, pick Regular plans. We list growth options only.</div><div class="fch2" id="wi-listnote"></div></div>' +
       slots.map(function (_, k) { return slotHtml(k); }).join('') +
       '<div class="fce" id="wi-w-e" role="alert"></div>' +
       '<div class="wi-adds"><button type="button" class="btn ghost small" data-act="add3" hidden>Add a third fund</button> <button type="button" class="btn ghost small" data-act="equal" hidden>Make the shares equal</button></div>' +
@@ -606,10 +777,7 @@
     } else {
       ch.hidden = true; fd.hidden = false;
       var inp = fd.querySelector('.wi-q'); if (document.activeElement !== inp) inp.value = s.q;
-      fd.querySelector('.wi-st').textContent = s.st || '';
-      var ul = fd.querySelector('.wi-list');
-      ul.innerHTML = (s.list || []).map(function (x, i) { return '<li><button type="button" data-i="' + i + '">' + esc(x.schemeName) + '</button></li>'; }).join('') +
-        (s.list && s.total > s.list.length ? '<li class="wi-more">Showing the first ' + s.list.length + ' of ' + s.total + '. Type more of the name to narrow it down.</li>' : '');
+      paintList(k);
     }
     var wi = el.querySelector('#wi-w' + k); if (document.activeElement !== wi) wi.value = s.w ? String(s.w) : '';
     var chosen = slots.filter(function (z, j) { return j < nSlots && z.fund; });
@@ -802,7 +970,7 @@
     root.querySelector('#wi-sv-c').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; state.sv[state.sm] = parseFloat(b.getAttribute('data-c')); syncFields(); schedule(); });
     root.querySelector('#wi-reset').addEventListener('click', function () {
       state = { sp: 1000000, infl: 6, ago: '10', sm: 'rate', sv: { rate: 3, years: 30, amount: 30000000 }, rb: 'yes', tx: 12.5, plan: 'any' };
-      nSlots = 2; slots.forEach(function (s, i) { s.q = ''; s.list = null; s.fund = null; s.st = ''; s.w = i < 2 ? 50 : 0; });
+      nSlots = 2; slots.forEach(function (s, i) { resetSearch(s); s.q = ''; s.fund = null; s.st = ''; s.w = i < 2 ? 50 : 0; });
       syncFields(); paintAll(); schedule();
     });
     for (var k = 0; k < 3; k++) (function (k) {
@@ -810,6 +978,7 @@
       el.querySelector('.wi-q').addEventListener('input', function (e) { slots[k].q = e.target.value; doSearch(k, false); });
       el.querySelector('.wi-q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doSearch(k, true); } });
       el.querySelector('.wi-cats').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; slots[k].q = b.getAttribute('data-q'); el.querySelector('.wi-q').value = slots[k].q; doSearch(k, true); });
+      el.querySelector('[data-act="dates"]').addEventListener('click', function () { loadDates(k); });
       el.querySelector('.wi-list').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var x = slots[k].list[+b.getAttribute('data-i')]; if (x) choose(k, x.schemeCode, x.schemeName); });
       el.querySelector('.wi-chosen').addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return; var a = b.getAttribute('data-act');
@@ -821,9 +990,10 @@
     })(k);
     root.querySelector('[data-act="add3"]').addEventListener('click', function () { nSlots = 3; makeEqual(); paintAll(); schedule(); });
     root.querySelector('[data-act="equal"]').addEventListener('click', function () { makeEqual(); schedule(); });
-    root.querySelector('[data-slot="2"] [data-act="drop3"]').addEventListener('click', function () { nSlots = 2; slots[2].fund = null; slots[2].w = 0; slots[2].list = null; slots[2].q = ''; slots[2].st = ''; makeEqual(); paintAll(); schedule(); });
+    root.querySelector('[data-slot="2"] [data-act="drop3"]').addEventListener('click', function () { nSlots = 2; slots[2].fund = null; slots[2].w = 0; resetSearch(slots[2]); slots[2].q = ''; slots[2].st = ''; makeEqual(); paintAll(); schedule(); });
     paintAll();
     slots.forEach(function (s, i) { if (s.fund) loadFor(i); });
+    ensureCatalogue().then(function () { }, function () { });
     run();
   }
   window.WFUI = { H: H, state: state, slots: slots };

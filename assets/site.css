@@ -663,7 +663,14 @@ a.ctile:hover{border-color:var(--brand)}
 .wi-chosen .btn{margin-top:8px}
 .wi-find .fcin input{min-height:44px}
 .wi-st{min-height:1px}
-.wi-list{list-style:none;margin:8px 0 0;padding:0;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;-webkit-overflow-scrolling:touch}
+.wi-list{list-style:none;margin:8px 0 0;padding:0;max-height:300px;overflow-y:scroll;overflow-x:hidden;border:1px solid var(--line);border-radius:10px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+ background:linear-gradient(var(--card) 30%,transparent) 0 0/100% 34px no-repeat local,linear-gradient(transparent,var(--card) 70%) 0 100%/100% 34px no-repeat local,
+ radial-gradient(farthest-side at 50% 0,rgba(0,0,0,.28),transparent) 0 0/100% 9px no-repeat scroll,radial-gradient(farthest-side at 50% 100%,rgba(0,0,0,.28),transparent) 0 100%/100% 9px no-repeat scroll}
+/* A scrollbar that stays on screen. The thin overlay bars on Chromebooks and phones fade out a moment after you scroll, so the list looked as if it had nothing more in it. */
+.wi-list::-webkit-scrollbar{width:13px}
+.wi-list::-webkit-scrollbar-track{background:var(--line);border-radius:0 9px 9px 0}
+.wi-list::-webkit-scrollbar-thumb{background:var(--muted);border-radius:8px;border:3px solid var(--line);min-height:44px}
+@supports (-moz-appearance:none){.wi-list{scrollbar-width:auto;scrollbar-color:var(--muted) var(--line)}}
 .wi-list:empty{display:none}
 .wi-list li{border-bottom:1px solid var(--line)}.wi-list li:last-child{border-bottom:0}
 .wi-list button{display:block;width:100%;text-align:left;background:transparent;border:0;color:var(--text);font:inherit;font-size:14px;line-height:1.35;padding:10px 12px;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
@@ -676,3 +683,8 @@ a.ctile:hover{border-color:var(--brand)}
 .wi-jump{display:none}
 #wi-out{scroll-margin-top:70px}
 @media (max-width:900px){.wi-jump{display:inline-block}}
+
+.wi-n{display:block}
+.wi-m{display:block;font-size:12px;line-height:1.35;color:var(--muted);margin-top:2px}
+.wi-dates{margin-top:8px}.wi-dates[hidden]{display:none}
+.wi-dnote{margin-top:4px}
