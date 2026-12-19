@@ -220,17 +220,25 @@
   var FC = window.FC, S = FC.short;
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   /* ---------------- chart ---------------- */
-  function tick(n) { var a = Math.abs(n); if (a >= 1e7) return '\u20B9' + +(n / 1e7).toFixed(1) + ' Cr'; if (a >= 1e5) return '\u20B9' + +(n / 1e5).toFixed(1) + ' L'; if (a >= 1e3) return '\u20B9' + +(n / 1e3).toFixed(1) + 'k'; return '\u20B9' + Math.round(n); }
+  function tick(n) { var a = Math.abs(n), g = n < 0 ? '-' : ''; if (a >= 1e7) return g + '\u20B9' + +(a / 1e7).toFixed(1) + ' Cr'; if (a >= 1e5) return g + '\u20B9' + +(a / 1e5).toFixed(1) + ' L'; if (a >= 1e3) return g + '\u20B9' + +(a / 1e3).toFixed(1) + 'k'; return g + '\u20B9' + Math.round(a); }
   function niceMax(m) { if (!(m > 0)) return 1; var p = Math.pow(10, Math.floor(Math.log(m) / Math.LN10)), f = m / p, nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10; return nf * p; }
   var COL = { a: 'var(--fc-a)', b: 'var(--fc-b)', w: 'var(--fc-w)' };
   function drawChart(sp, host, leg) {
     var W = 640, H = 290, ml = 62, mr = 12, mt = 12, mb = 28, pw = W - ml - mr, ph = H - mt - mb, n = sp.x.length, stack = sp.type === 'stack', i, j;
     var max = 0;
     for (i = 0; i < n; i++) { var t = 0; for (j = 0; j < sp.series.length; j++) { var vv = sp.series[j].vals[i]; if (stack) t += vv; else if (vv > max) max = vv; } if (stack && t > max) max = t; }
-    var top = niceMax(max), ticks = 4, svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sp.desc || 'Chart') + '" preserveAspectRatio="xMidYMid meet">';
+    var min = 0;
+    if (!stack) for (i = 0; i < n; i++) for (j = 0; j < sp.series.length; j++) if (sp.series[j].vals[i] < min) min = sp.series[j].vals[i];
+    var top = niceMax(max), lo = 0, ticks = 4;
+    if (min < 0) {                                   /* an axis that goes below zero: round steps that include zero */
+      var step = niceMax((max - min) / 4);
+      lo = -Math.ceil(-min / step) * step; top = Math.max(step, Math.ceil(max / step) * step); ticks = Math.round((top - lo) / step);
+    }
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sp.desc || 'Chart') + '" preserveAspectRatio="xMidYMid meet">';
     function X(k) { return ml + (stack ? (k + 0.5) * pw / n : (n === 1 ? pw / 2 : k * pw / (n - 1))); }
-    function Y(val) { return mt + ph - val / top * ph; }
-    for (i = 0; i <= ticks; i++) { var yv = top * i / ticks, yy = Y(yv); svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + yy + '" y2="' + yy + '" class="fc-grid"/><text x="' + (ml - 6) + '" y="' + (yy + 4) + '" text-anchor="end" class="fc-ax">' + tick(yv) + '</text>'; }
+    function Y(val) { return mt + ph - (val - lo) / (top - lo) * ph; }
+    for (i = 0; i <= ticks; i++) { var yv = lo + (top - lo) * i / ticks, yy = Y(yv); svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + yy + '" y2="' + yy + '" class="fc-grid"/><text x="' + (ml - 6) + '" y="' + (yy + 4) + '" text-anchor="end" class="fc-ax">' + tick(yv) + '</text>'; }
+    if (lo < 0) svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" class="fc-grid" style="stroke-width:1.6;opacity:1"/>';
     var stepX = Math.max(1, Math.ceil(n / 8));
     for (i = 0; i < n; i++) if (i % stepX === 0 || i === n - 1) { if (i === n - 1 && (n - 1) % stepX !== 0 && n - 1 - (n - 1 - ((n - 1) % stepX)) < stepX / 2 && n > 8) continue; svg += '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle" class="fc-ax">' + sp.x[i] + '</text>'; }
     if (stack) {
@@ -267,6 +275,163 @@
   }
 
   FC.drawChart = drawChart;
+})();
+
+/* Findia: own-or-rent maths. Compares owning a home (a ready flat, a ready independent house, or a plot you build on) with renting a similar home
+   and investing the difference. Month by month. Everything stays in the browser.
+
+   How the comparison is kept fair
+   - Both sides start with the same cash: what the owner puts in (down payment, one-time costs, processing fee). The renter invests all of it.
+   - Each month the same total is available for housing: whichever side costs less that month puts the difference into investments.
+   - At the end the home is sold (after selling costs and tax on the gain) and the loan is cleared; investments are sold (after tax on the gain);
+     a rent deposit comes back. The two totals are compared, and shown again in today's money.
+
+   Money is in rupees. Rates are yearly percentages. Month 0 is the day you start. */
+(function () {
+  'use strict';
+  var H = {};
+
+  function mrate(yearlyPct) { return Math.pow(1 + yearlyPct / 100, 1 / 12) - 1; }
+  function pmt(P, yearlyPct, months) {
+    if (P <= 0 || months <= 0) return 0;
+    var i = yearlyPct / 1200;
+    return i === 0 ? P / months : P * i / (1 - Math.pow(1 + i, -months));
+  }
+
+  /* What has to be paid, and when. For a ready flat or house `price` is the whole price; for a plot it is the cost of the plot and `bldg` is the construction cost. */
+  H.costs = function (o) {
+    var build = o.type === 'build';
+    var land = build ? o.price : o.price * o.landShare / 100;
+    var bldg = build ? o.bldg : o.price * (1 - o.landShare / 100);
+    var duty = o.price * o.duty / 100;            /* stamp duty and registration: on the plot, or on the whole price */
+    var broker = o.price * o.broker / 100;        /* brokerage, legal and other one-time costs of the purchase */
+    var cons = build ? o.bldg : 0;                /* construction, paid over the building months */
+    var upfront = o.price + duty + broker;        /* paid on day one */
+    var total = upfront + cons + o.interiors;     /* interiors are paid when the home is ready */
+    return { land: land, bldg: bldg, duty: duty, broker: broker, cons: cons, upfront: upfront, interiors: o.interiors, total: total };
+  };
+
+  H.run = function (o) {
+    var T = Math.round(o.years), N = T * 12, m, i;
+    var build = o.type === 'build';
+    var tc = build ? Math.max(0, Math.round(o.buildMonths)) : 0;        /* the month the home is ready and you move in */
+    if (tc >= N) return { error: 'The building time is as long as the whole period. Choose a longer period or a shorter building time.' };
+    var c = H.costs(o);
+    if (o.loan > c.total + 1e-6) return { error: 'The loan is more than the total cost of the project, which is ' + Math.round(c.total).toLocaleString('en-IN') + ' rupees. Enter a loan up to the total cost, or 0 for no loan.' };
+    var lam = c.total > 0 ? o.loan / c.total : 0;                       /* the share of every payment that the bank funds */
+    var fee = o.loan * o.fee / 100;
+    var ownTotal = c.total - o.loan, W0 = ownTotal + fee;               /* the cash the owner puts in; the renter invests the same amount */
+    var consPM = tc > 0 ? c.cons / tc : 0;
+
+    /* ---- the loan: drawn with each payment, interest only until the home is ready, then equal instalments ---- */
+    var emi = pmt(o.loan, o.rate, Math.round(o.tenure * 12)), r12 = o.rate / 1200;
+    var intM = [], prinM = [], balEnd = [], bal = tc === 0 ? o.loan : 0;
+    for (m = 0; m < N; m++) {
+      if (m < tc) {
+        var dr = lam * (c.upfront + (m + 1) * consPM);
+        intM.push(dr * r12); prinM.push(0); balEnd.push(dr);
+      } else {
+        if (m === tc) bal = o.loan;
+        var k = m - tc, it = 0, pr = 0;
+        if (k < Math.round(o.tenure * 12) && bal > 1e-9) { it = bal * r12; pr = Math.min(bal, emi - it); bal -= pr; }
+        intM.push(it); prinM.push(pr); balEnd.push(bal);
+      }
+    }
+
+    /* ---- tax relief on loan interest, by loan year after the home is ready (optional) ---- */
+    var benefitM = [];
+    for (m = 0; m < N; m++) benefitM.push(0);
+    if (o.relief === 'yes' && o.loan > 0) {
+      for (var y0 = tc; y0 < N; y0 += 12) {
+        var e0 = Math.min(N, y0 + 12), ints = 0;
+        for (m = y0; m < e0; m++) ints += intM[m];
+        var ben = Math.min(ints, o.reliefCap) * o.slab / 100;
+        for (m = y0; m < e0; m++) benefitM[m] = ben / (e0 - y0);
+      }
+    }
+
+    var gInv = mrate(o.inv), gLand = o.landG / 100, gBld = o.bldG / 100;
+    var potO = W0, potR = W0, basisO = W0, basisR = W0;                  /* investments, and what was put in (for tax on the gain) */
+    var improve = 0, depO = 0, depR = 0, rentPaid = 0, ownCash = 0, interestAll = 0, benefitAll = 0;
+    var spent = { emi: 0, pre: 0, maint: 0, other: 0, reno: 0 };
+    var rows = [];
+
+    function homeAt(M) {                                                 /* the home if it were sold after M months */
+      var land = c.land * Math.pow(1 + gLand, M / 12);
+      var done = build ? Math.min(M, tc) * consPM : c.bldg;              /* construction paid so far, at cost */
+      var bld = M >= tc ? c.bldg * Math.pow(1 + gBld, (M - tc) / 12) : done;
+      var value = land + bld;
+      var basis = o.price + c.duty + c.broker + (build ? done : 0) + improve;
+      var net = value * (1 - o.sellCost / 100);
+      var tax = Math.max(0, net - basis) * o.cgt / 100;
+      return { value: value, net: net - tax, tax: tax, sell: value * o.sellCost / 100, land: land, bld: bld };
+    }
+    function after(pot, basis) { return pot - Math.max(0, pot - basis) * o.invTax / 100; }
+    function take(pot, basis, amt) { var f = pot > 0 ? Math.min(1, amt / pot) : 0; return basis - basis * f; }
+
+    for (m = 0; m < N; m++) {
+      var yr = Math.floor(m / 12);
+      /* payments and investing happen at the start of the month; the month's return is added at its end */
+      /* the owner's own share of the capital payments comes out of the starting cash */
+      var cap = 0;
+      if (m === 0) cap += (1 - lam) * c.upfront + fee;
+      if (m < tc) cap += (1 - lam) * consPM;
+      if (m === tc) cap += (1 - lam) * c.interiors;
+      if (cap) { basisO = take(potO, basisO, cap); potO -= cap; }
+
+      var rent = o.rent * Math.pow(1 + o.rentG / 100, yr), depNeed = o.depMonths * rent;
+      var Rflow = rent + (depNeed - depR); depR = depNeed; rentPaid += rent;
+
+      var mi = Math.pow(1 + o.mInfl / 100, yr), Oflow = 0;
+      if (m < tc) {                                                      /* still building: rent, plus interest on what the bank has paid out */
+        Oflow = rent + (depNeed - depO) + intM[m]; depO = depNeed; spent.pre += intM[m];
+      } else {
+        if (m === tc && tc > 0) { Oflow -= depO; depO = 0; }             /* the deposit on the rented home comes back when you move in */
+        var emiNow = intM[m] + prinM[m], maint = o.maint * mi, other = o.other / 12 * mi, reno = 0;
+        if (o.renoEvery > 0 && m > tc && (m - tc) % Math.round(o.renoEvery * 12) === 0) { reno = o.renoPct / 100 * c.bldg * Math.pow(1 + o.mInfl / 100, m / 12); improve += reno; }
+        Oflow += emiNow + maint + other + reno - benefitM[m];
+        spent.emi += emiNow; spent.maint += maint; spent.other += other; spent.reno += reno; benefitAll += benefitM[m];
+      }
+      interestAll += intM[m]; ownCash += Oflow;
+
+      /* the same total budget on both sides: the cheaper side invests the difference */
+      var Bt = Math.max(Oflow, Rflow), invO = Bt - Oflow, invR = Bt - Rflow;
+      if (invO > 0) { potO += invO; basisO += invO; } else if (invO < 0) { basisO = take(potO, basisO, -invO); potO += invO; }
+      if (invR > 0) { potR += invR; basisR += invR; } else if (invR < 0) { basisR = take(potR, basisR, -invR); potR += invR; }
+      potO *= 1 + gInv; potR *= 1 + gInv;
+
+      if ((m + 1) % 12 === 0) {
+        var M = m + 1, h = homeAt(M), loanLeft = balEnd[m];
+        var ownNet = h.net - loanLeft + after(potO, basisO) + depO;
+        var rentNet = after(potR, basisR) + depR;
+        rows.push({ year: M / 12, homeValue: h.value, loan: loanLeft, rent: rent, ownNet: ownNet, rentNet: rentNet, diff: ownNet - rentNet, homeNet: h.net, tax: h.tax, sell: h.sell, potO: potO, potR: potR });
+      }
+    }
+    var last = rows[rows.length - 1], infl = Math.pow(1 + o.infl / 100, T);
+    var lead = last.diff >= 0, idx = rows.length - 1;
+    while (idx > 0 && (rows[idx - 1].diff >= 0) === lead) idx--;        /* where the final leader took the lead for good */
+    return {
+      error: null, rows: rows, T: T, tc: tc, costs: c, lam: lam, W0: W0, ownMoney: ownTotal, fee: fee, emi: emi,
+      ownNet: last.ownNet, rentNet: last.rentNet, diff: last.diff, ownReal: last.ownNet / infl, rentReal: last.rentNet / infl, diffReal: last.diff / infl,
+      leader: lead ? 'own' : 'rent', leadFrom: rows[idx].year, leadAlways: idx === 0,
+      homeValue: last.homeValue, homeNet: last.homeNet, saleTax: last.tax, saleCost: last.sell, loanLeft: last.loan,
+      rentPaid: rentPaid, ownCash: ownCash, spent: spent, interestAll: interestAll, benefitAll: benefitAll, potO: last.potO, potR: last.potR, infl: infl
+    };
+  };
+
+  /* The value of one input at which owning and renting end level (bisection). */
+  H.solve = function (o, key, lo, hi) {
+    function f(x) { var q = {}, k; for (k in o) q[k] = o[k]; q[key] = x; var r = H.run(q); return r.error ? NaN : r.diff; }
+    var a = lo, b = hi, fa = f(a), fb = f(b), n;
+    if (isNaN(fa) || isNaN(fb)) return null;
+    if ((fa > 0) === (fb > 0)) return { none: true, owningAhead: fa > 0 };
+    for (n = 0; n < 45; n++) { var mid = (a + b) / 2, fm = f(mid); if ((fm > 0) === (fa > 0)) { a = mid; fa = fm; } else { b = mid; fb = fm; } }
+    return { x: (a + b) / 2 };
+  };
+
+  H.pmt = pmt;
+  if (typeof window !== 'undefined') window.HOME = H;
+  if (typeof module !== 'undefined' && module.exports) module.exports = H;
 })();
 
 /* Findia calculators: page code. One engine builds every calculator from a short definition (inputs + a run function).
@@ -568,30 +733,156 @@
 
   /* ================================================================== */
   /*                         rendering engine                            */
+  /* ================= Buy, build or rent ================= */
+  var HM = function () { return window.HOME; };
+  function homeOpts(v) { return { type: v.type, years: v.years, infl: v.infl, price: v.price, landShare: v.landShare, bldg: v.bldg, buildMonths: v.buildMonths, duty: v.duty, broker: v.broker, interiors: v.interiors,
+    loan: v.loan, rate: v.rate, tenure: v.tenure, fee: v.fee, relief: v.relief, reliefCap: v.reliefCap, slab: v.slab, maint: v.maint, other: v.other, mInfl: v.mInfl, renoEvery: v.renoEvery, renoPct: v.renoPct,
+    landG: v.landG, bldG: v.bldG, sellCost: v.sellCost, cgt: v.cgt, rent: v.rent, rentG: v.rentG, depMonths: v.depMonths, inv: v.inv, invTax: v.invTax }; }
+  function ahead(x) { return (x >= 0 ? 'Owning ahead by ' : 'Renting ahead by ') + S(Math.abs(x)); }
+  function aheadShort(x) { return (x >= 0 ? 'Own +' : 'Rent +') + S(Math.abs(x)); }
+  function isBuild(v) { return v.type === 'build'; }
+  D.home = {
+    groups: [
+      { title: '1. What you are comparing', sub: 'Type of home, and for how long', open: true, ids: ['type', 'years', 'infl'] },
+      { title: '2. The home and what it costs', sub: 'Price, land and building, one-time costs', open: true, ids: ['price', 'landShare', 'bldg', 'buildMonths', 'duty', 'broker', 'interiors'] },
+      { title: '3. How you pay', sub: 'Loan, interest, tax relief', ids: ['loan', 'rate', 'tenure', 'fee', 'relief', 'slab', 'reliefCap'] },
+      { title: '4. Running costs of owning', sub: 'Maintenance, property tax, repairs', ids: ['maint', 'other', 'mInfl', 'renoEvery', 'renoPct'] },
+      { title: '5. How values change', sub: 'Land, building, selling', ids: ['landG', 'bldG', 'sellCost', 'cgt'] },
+      { title: '6. If you rent instead', sub: 'Rent, rent rise, deposit', ids: ['rent', 'rentG', 'depMonths'] },
+      { title: '7. Investing the difference', sub: 'What the money earns if it is not in a home', ids: ['inv', 'invTax'] }
+    ],
+    inputs: [
+      sel('type', 'What would you own?', 'flat', [['flat', 'A ready flat'], ['house', 'A ready independent house'], ['build', 'A plot, with a house built on it']], { hint: 'Pick one. Some boxes change to match.' }),
+      years('years', 'Compare over', 20, 3, 40, { smax: 40, hint: 'How long you expect to stay. At the end the home is sold in the comparison, so choose the years you really expect to hold it.' }),
+      rate('infl', 'Yearly inflation (for today\'s money)', 6, { max: 20, smax: 12, chips: [4, 5, 6, 7], hint: 'Only used to show the final figures in today\'s money.' }),
+
+      { id: 'price', kind: 'money', def: 10000000, min: 100000, max: 10000000000, unit: '\u20B9', smin: 1000000, smax: 50000000, sstep: 100000, words: true, label: 'Price of the home',
+        labelFn: function (v) { return isBuild(v) ? 'Cost of the plot' : (v.type === 'house' ? 'Price of the house (with its land)' : 'Price of the flat'); },
+        hint: 'The agreed price, before stamp duty and other costs.', hintFn: function (v) { return isBuild(v) ? 'The land only. The cost of the house comes next.' : 'The agreed price, before stamp duty and other costs.'; } },
+      { id: 'landShare', kind: 'pct', def: 60, min: 0, max: 100, step: 1, unit2: '%', smin: 0, smax: 100, sstep: 5, label: 'Share of the price that is land', show: function (v) { return !isBuild(v); },
+        hint: 'Land tends to gain value and a building loses value with age, so the split matters. For a flat it is your undivided share of the land, often half or more of the price in a city. A valuer or the sale papers can tell you.' },
+      money('bldg', 'Cost of building the house', 5000000, 100000, 10000000000, { smin: 1000000, smax: 30000000, sstep: 100000, show: isBuild, hint: 'What the construction will cost, paid evenly over the building time. Include the architect\'s fee.' }),
+      { id: 'buildMonths', kind: 'int', def: 18, min: 1, max: 60, unit2: 'months', smin: 6, smax: 36, sstep: 1, label: 'Time to build', show: isBuild,
+        hint: 'Until the house is ready you keep paying rent, plus interest (only interest) on the part of the loan paid out so far.' },
+      rate('duty', 'Stamp duty and registration', 6, { max: 15, smax: 10, sstep: 0.5, hint: 'A share of the price. It depends on the state and sometimes on who buys, so check yours.' }),
+      rate('broker', 'Brokerage, legal and other one-time costs', 1, { max: 10, smax: 5, sstep: 0.25, hint: 'As a share of the price. Use 0 if there are none.' }),
+      money('interiors', 'Interiors and furnishing', 500000, 0, 1000000000, { smin: 0, smax: 3000000, sstep: 50000, hint: 'Spent once when you move in and counted as not coming back when you sell. Use 0 to leave it out.' }),
+
+      { id: 'loan', kind: 'money', def: 7000000, min: 0, max: 10000000000, unit: '\u20B9', smin: 0, smax: 50000000, sstep: 100000, words: true, label: 'Home loan amount',
+        hint: 'Enter 0 for an all-cash purchase.', hintFn: function (v) { var o = homeOpts(v); if (!(o.price > 0)) return ''; var c = HM().costs(o); var own = c.total - (o.loan || 0);
+          return 'Total cost of the project: ' + I(Math.round(c.total)) + '. Your own cash: ' + (isNaN(own) ? '' : I(Math.round(own))) + ' (plus any loan fee). ' + (o.loan > c.total ? 'The loan cannot be more than the total cost.' : (c.total > 0 && o.loan / c.total > 0.9 ? 'Banks usually lend less than this share of the cost, so check what you can get.' : 'Enter 0 for an all-cash purchase.')); } },
+      rate('rate', 'Loan interest rate', 8.5, { max: 25, smax: 14, sstep: 0.1, hint: 'Yearly. Real loans have floating rates that change; we use one rate for the whole loan.', show: function (v) { return v.loan > 0; } }),
+      years('tenure', 'Loan period', 20, 1, 40, { smax: 30, hint: 'Instalments start when the home is ready. If the loan is longer than the comparison, what is still owed is cleared at the end.', show: function (v) { return v.loan > 0; } }),
+      rate('fee', 'Loan processing fee', 0.5, { max: 5, smax: 3, sstep: 0.1, hint: 'As a share of the loan, paid on day one from your own cash.', show: function (v) { return v.loan > 0; } }),
+      sel('relief', 'Tax relief on the loan interest', 'no', [['no', 'No relief'], ['yes', 'Yes, claim the relief']], { hint: 'Relief on interest for a home you live in is available only under the old tax regime, up to a yearly limit, and the rules change. Choose No if you are unsure.', show: function (v) { return v.loan > 0; } }),
+      rate('slab', 'Your tax rate', 30, { max: 45, smax: 45, sstep: 1, hint: 'The rate at which the relief saves you tax.', show: function (v) { return v.loan > 0 && v.relief === 'yes'; } }),
+      money('reliefCap', 'Yearly limit on interest that can be claimed', 200000, 0, 100000000, { smin: 0, smax: 500000, sstep: 25000, hint: 'The limit for a home you live in has been \u20B92,00,000 a year. Check the current limit.', show: function (v) { return v.loan > 0 && v.relief === 'yes'; } }),
+
+      { id: 'maint', kind: 'money', def: 4000, min: 0, max: 10000000, unit: '\u20B9', unit2: 'a month', smin: 0, smax: 30000, sstep: 500, words: true, label: 'Maintenance a month, in today\'s money',
+        labelFn: function (v) { return v.type === 'flat' ? 'Society maintenance a month, in today\'s money' : 'Upkeep a month, in today\'s money'; },
+        hint: 'A flat: society charges, water, security, sinking fund. A house: cleaning, small repairs, garden, water and power.' },
+      money('other', 'Property tax, insurance and other yearly costs', 12000, 0, 100000000, { unit2: 'a year', smin: 0, smax: 200000, sstep: 1000, hint: 'In today\'s money. Municipal property tax, home insurance and similar.' }),
+      rate('mInfl', 'Yearly rise in these costs', 6, { max: 20, smax: 12, chips: [4, 5, 6, 7], hint: 'Maintenance and repair costs usually rise about as fast as prices in general.' }),
+      { id: 'renoEvery', kind: 'int', def: 10, min: 0, max: 50, unit2: 'years', smin: 0, smax: 30, sstep: 1, label: 'Big repairs every', hint: 'A full refresh (paint, plumbing, waterproofing, roof) after this many years, again and again. 0 means never.' },
+      rate('renoPct', 'Cost of each big repair', 8, { max: 100, smax: 30, sstep: 1, hint: 'As a share of the building\'s cost in today\'s money. It rises with the yearly rise in costs above.', show: function (v) { return v.renoEvery > 0; } }),
+
+      rate('landG', 'Land: yearly rise in value', 8, { min: -10, max: 30, smin: -5, smax: 20, sstep: 0.5, chips: [4, 6, 8, 10], hint: 'An example, not a forecast. Land in different places has grown very differently, and some has not grown at all.' }),
+      rate('bldG', 'Building: yearly change in value', -1, { min: -10, max: 15, smin: -6, smax: 8, sstep: 0.5, hint: 'Buildings wear with age, so this is often below zero. -1 means the building loses 1% of its value a year.' }),
+      rate('sellCost', 'Cost of selling', 2, { max: 10, smax: 6, sstep: 0.25, hint: 'Brokerage and other costs when you sell, as a share of the sale value.' }),
+      rate('cgt', 'Tax on the profit when you sell', 12.5, { max: 45, smax: 45, sstep: 0.5, hint: 'At present most homes held more than two years are taxed at 12.5% on the gain. Rules change and there are exemptions, so check with a tax professional. Enter 0 to leave tax out.' }),
+
+      money('rent', 'Rent for a similar home, a month', 22000, 0, 100000000, { unit2: 'a month', smin: 0, smax: 200000, sstep: 1000, hint: 'What you would pay today to rent a home like this one.',
+        }),
+      rate('rentG', 'Yearly rise in rent', 5, { max: 20, smax: 12, chips: [3, 5, 7, 10], hint: 'Rents in many cities rise about 3% to 8% a year, but your lease and area decide.' }),
+      { id: 'depMonths', kind: 'int', def: 3, min: 0, max: 24, unit2: 'months of rent', smin: 0, smax: 12, sstep: 1, label: 'Refundable deposit', hint: 'Paid on day one and topped up when rent rises. It earns nothing and comes back at the end.' },
+
+      rate('inv', 'Return on the money you invest instead', 8, { max: 30, smax: 15, sstep: 0.5, chips: [6, 8, 10, 12], hint: 'A yearly figure after fund costs and before tax. An example, not a forecast. We do not name or recommend any fund; speak to a SEBI-registered investment adviser.' }),
+      rate('invTax', 'Tax on the gain from the investments', 12.5, { max: 45, smax: 45, sstep: 0.5, hint: 'Paid at the end on the gain. Enter 0 to leave tax out.' })
+    ],
+    run: function (v) {
+      var HC = HM(), o = homeOpts(v), r = HC.run(o);
+      if (r.error) return { error: r.error };
+      var T = r.T, last = r.rows[r.rows.length - 1], c = r.costs, lead = r.leader === 'own';
+      var cards = [
+        { l: 'After ' + yrs(T) + (lead ? ', owning comes out ahead by' : ', renting and investing comes out ahead by'), v: S(Math.abs(r.diff)), main: 1,
+          s: 'In today\'s money that is ' + S(Math.abs(r.diffReal)) + '. ' + (r.leadAlways ? 'It is ahead in every year of the comparison.' : 'It is ahead from year ' + r.leadFrom + ' onward.') },
+        { l: 'If you own: what you end with', v: S(r.ownNet), s: 'Home sold for ' + S(r.homeNet + r.loanLeft) + ' after selling costs and tax' + (r.loanLeft > 0 ? ', less the ' + S(r.loanLeft) + ' still owed' : '') + (r.potO > 1 ? ', plus ' + S(r.potO) + ' of savings invested' : '') + '.' },
+        { l: 'If you rent and invest: what you end with', v: S(r.rentNet), s: 'Your starting cash and every month\'s saving, grown at ' + pct(v.inv) + ' a year and after tax, plus the deposit back.' },
+        { l: 'Cash you put in on day one', v: S(r.W0), s: 'Down payment, one-time costs' + (r.fee > 0 ? ' and loan fee' : '') + '. The renter invests this same amount.' }
+      ];
+      if (v.loan > 0) cards.push({ l: 'Monthly loan instalment', v: S(r.emi), s: 'For ' + yrs(v.tenure) + '. Total interest over the comparison: ' + S(r.interestAll) + '.' });
+      cards.push({ l: 'Home\'s value at the end', v: S(r.homeValue), s: 'Before selling costs and tax. ' + S(last.homeValue / r.infl) + ' in today\'s money.' });
+      cards.push({ l: 'Rent paid over the period', v: S(r.rentPaid), s: 'Against ' + S(r.ownCash) + ' of loan instalments, upkeep, repairs and property costs if you own' + (r.benefitAll > 0 ? ' (after ' + S(r.benefitAll) + ' of tax relief)' : '') + '.' });
+
+      var notes = [];
+      var landBE = HC.solve(o, 'landG', -10, 40);
+      if (landBE && landBE.x != null) notes.push('<b>What land would need to do.</b> With your other numbers, owning only matches renting if the land gains about <b>' + pct(landBE.x) + '</b> a year (you entered ' + pct(v.landG) + ').');
+      else if (landBE && landBE.none) notes.push('<b>What land would need to do.</b> ' + (landBE.owningAhead ? 'Owning comes out ahead even if land gains nothing, with your other numbers.' : 'Even with land gaining 40% a year, renting would still come out ahead with your other numbers.'));
+      var rentBE = HC.solve(o, 'rent', 0, Math.max(1000000, v.rent * 20));
+      if (rentBE && rentBE.x != null) notes.push('<b>What rent would need to be.</b> Renting only matches owning if rent today were about <b>' + I(Math.round(rentBE.x / 100) * 100) + ' a month</b> (you entered ' + I(v.rent) + ').');
+      var yieldPct = v.rent * 12 / (isBuild(v) ? (v.price + v.bldg) : v.price) * 100;
+      notes.push('<b>Rent against price.</b> Your rent is ' + pct(yieldPct, 1) + ' of the home\'s price a year' + (isBuild(v) ? ' (counting the plot and the building)' : '') + '. Gross rents in Indian cities are often quoted at around 2% to 3% of the price. A low rent makes renting look better.');
+      if (isBuild(v)) notes.push('<b>While it is being built.</b> For ' + yrs(r.tc / 12) + ' you pay rent and interest on the loan paid out so far, and the home is not yet yours to live in or rent out. Builders and approvals often run late, which costs more.');
+      notes.push('<b>Both sides use the same monthly budget.</b> Whenever one side costs less in a month, the difference is invested. Many people do not invest the difference in practice, and a home works as forced saving. Count that if it is true for you.');
+      if (v.loan > 0 && v.tenure > T) notes.push('The loan runs longer than the ' + yrs(T) + ' compared, so ' + S(r.loanLeft) + ' still owed is cleared from the sale in the totals above.');
+      notes.push('<b>What this cannot count.</b> Security of tenure, pride, freedom to change the home, no landlord, children\'s school, or the stress of a loan. These are real. The numbers only cover the money.');
+      notes.push('Left out: income tax benefits for rent (such as house rent allowance), the benefit of the exemption on selling and buying again, a change in interest rates, and what the home could earn if you let part of it out. A tax professional can look at your case.');
+
+      /* how the answer moves with land growth and the return on investments */
+      var lg = [v.landG - 4, v.landG, v.landG + 4], iv = [Math.max(0, v.inv - 2), v.inv, v.inv + 2].filter(function (x, i, a) { return a.indexOf(x) === i; });
+      var grid = lg.map(function (g) {
+        return [pct(g) + (g === v.landG ? ' (yours)' : '')].concat(iv.map(function (x) { var q = homeOpts(v); q.landG = g; q.inv = x; var rr = HC.run(q); return rr.error ? '' : aheadShort(rr.diff); }));
+      });
+      var yrsRows = [];
+      r.rows.forEach(function (x) { if (x.year === 3 || x.year === 5 || x.year === 7 || x.year === 10 || x.year === 15 || x.year === 20 || x.year === 25 || x.year === 30 || x.year === 40 || x.year === T) { if (!yrsRows.some(function (y) { return y[0] === x.year; })) yrsRows.push([x.year, x.ownNet, x.rentNet, x.diff]); } });
+      var sens = [
+        { title: 'If land grows more or less, and your investments earn more or less ("Rent +" means renting ends ahead by that much)', head: ['Land rise \\ Return'].concat(iv.map(function (x) { return pct(x) + (x === v.inv ? ' (yours)' : ''); })), rows: grid },
+        { title: 'If you sell and move after a shorter time', head: ['After', 'If you own', 'If you rent and invest', 'Result'], rows: yrsRows.map(function (y) { return [yrs(y[0]), S(y[1]), S(y[2]), ahead(y[3])]; }) }
+      ];
+      return {
+        msg: 'The numbers on the left are examples, not forecasts. Change them to match your own, and open the other sections to adjust costs, rent and returns.',
+        cards: cards,
+        chart: { type: 'lines', x: r.rows.map(function (x) { return x.year; }), series: [
+          { name: 'If you own (home sold that year)', c: 'a', vals: r.rows.map(function (x) { return x.ownNet; }) },
+          { name: 'If you rent and invest', c: 'b', vals: r.rows.map(function (x) { return x.rentNet; }) },
+          { name: 'Value of the home', c: 'w', dash: 1, vals: r.rows.map(function (x) { return x.homeValue; }) }
+        ], desc: 'What you would have each year, owning against renting and investing. The dashed line is the home\'s value, before any loan, costs or tax.' },
+        table: { head: ['Year', 'Home value', 'Loan left', 'Rent a month', 'If you own', 'If you rent and invest', 'Difference (own minus rent)'],
+          rows: r.rows.map(function (x) { return [x.year, x.homeValue, x.loan, x.rent, x.ownNet, x.rentNet, x.diff]; }), money: [1, 2, 3, 4, 5, 6] },
+        sens: sens, notes: notes
+      };
+    }
+  };
+
   /* ================================================================== */
   var root, def, slug, state = {}, els = {}, tipEl;
 
   function parseNum(t) { var s = String(t).replace(/[\u20B9,\s]/g, '').replace(/%$/, ''); if (s === '' || s === '-' || s === '.') return NaN; return /^-?\d*\.?\d*$/.test(s) ? parseFloat(s) : NaN; }
   function fmtField(inp, x) { return inp.kind === 'money' ? FC.group(x) : String(x); }
 
+  function fieldHtml(inp) {
+    var h = '<div class="fcf" data-for="' + inp.id + '">';
+    if (inp.kind === 'select') {
+      h += '<label for="f-' + inp.id + '" id="l-' + inp.id + '">' + esc(inp.label) + '</label><select id="f-' + inp.id + '">' + inp.options.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('') + '</select>';
+    } else {
+      h += '<label for="f-' + inp.id + '" id="l-' + inp.id + '">' + esc(inp.label) + '</label><div class="fcin">' + (inp.unit ? '<span class="u">' + inp.unit + '</span>' : '') +
+        '<input id="f-' + inp.id + '" type="text" inputmode="decimal" autocomplete="off" aria-describedby="h-' + inp.id + ' e-' + inp.id + '">' + (inp.unit2 ? '<span class="u2">' + esc(inp.unit2) + '</span>' : '') + '</div>';
+      if (inp.smax != null) h += '<input class="fcr" id="r-' + inp.id + '" type="range" min="' + inp.smin + '" max="' + inp.smax + '" step="' + inp.sstep + '" aria-label="' + esc(inp.label) + ' slider" tabindex="-1">';
+      if (inp.chips) h += '<div class="fcc" role="group" aria-label="Quick picks">' + inp.chips.map(function (c) { return '<button type="button" data-c="' + c + '">' + c + '%</button>'; }).join('') + '</div>';
+      h += '<div class="fch" id="h-' + inp.id + '"></div><div class="fce" id="e-' + inp.id + '" role="alert"></div>';
+    }
+    if (inp.hint) h += '<div class="fch2" id="t-' + inp.id + '">' + esc(inp.hint) + '</div>';
+    return h + '</div>';
+  }
   function buildForm() {
     var h = '<div class="fc-in"><h2 class="fc-h">Your numbers</h2>';
-    def.inputs.forEach(function (inp) {
-      h += '<div class="fcf" data-for="' + inp.id + '">';
-      if (inp.kind === 'select') {
-        h += '<label for="f-' + inp.id + '">' + esc(inp.label) + '</label><select id="f-' + inp.id + '">' + inp.options.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('') + '</select>';
-      } else {
-        h += '<label for="f-' + inp.id + '" id="l-' + inp.id + '">' + esc(inp.label) + '</label><div class="fcin">' + (inp.unit ? '<span class="u">' + inp.unit + '</span>' : '') +
-          '<input id="f-' + inp.id + '" type="text" inputmode="decimal" autocomplete="off" aria-describedby="h-' + inp.id + ' e-' + inp.id + '">' + (inp.unit2 ? '<span class="u2">' + esc(inp.unit2) + '</span>' : '') + '</div>';
-        if (inp.smax != null) h += '<input class="fcr" id="r-' + inp.id + '" type="range" min="' + inp.smin + '" max="' + inp.smax + '" step="' + inp.sstep + '" aria-label="' + esc(inp.label) + ' slider" tabindex="-1">';
-        if (inp.chips) h += '<div class="fcc" role="group" aria-label="Quick picks">' + inp.chips.map(function (c) { return '<button type="button" data-c="' + c + '">' + c + '%</button>'; }).join('') + '</div>';
-        h += '<div class="fch" id="h-' + inp.id + '"></div><div class="fce" id="e-' + inp.id + '" role="alert"></div>';
-      }
-      if (inp.hint && inp.kind !== 'select') h += '<div class="fch2">' + esc(inp.hint) + '</div>';
-      if (inp.hint && inp.kind === 'select') h += '<div class="fch2">' + esc(inp.hint) + '</div>';
-      h += '</div>';
-    });
-    h += '<div class="fc-act"><button type="button" class="btn ghost small" id="fc-reset">Reset to the example</button></div></div>';
+    if (def.groups) {
+      var byId = {}; def.inputs.forEach(function (i) { byId[i.id] = i; });
+      def.groups.forEach(function (g) {
+        h += '<details class="fc-grp"' + (g.open ? ' open' : '') + '><summary><b>' + esc(g.title) + '</b>' + (g.sub ? '<span>' + esc(g.sub) + '</span>' : '') + '</summary>' + g.ids.map(function (id) { return fieldHtml(byId[id]); }).join('') + '</details>';
+      });
+    } else def.inputs.forEach(function (inp) { h += fieldHtml(inp); });
+    h += '<div class="fc-act"><button type="button" class="btn ghost small" id="fc-reset">Reset to the example</button>' + (def.groups ? ' <a class="btn green small fc-jump" href="#fc-out">See your result</a>' : '') + '</div></div>';
     return h;
   }
 
@@ -614,11 +905,12 @@
     return ok ? vals : null;
   }
   function vals_so_far(v) { var o = {}; for (var k in state) o[k] = state[k]; return o; }
-  function setErr(inp, msg) { var e = root.querySelector('#e-' + inp.id); if (e) e.textContent = msg; var n = root.querySelector('#f-' + inp.id); if (n) n.setAttribute('aria-invalid', 'true'); }
+  function setErr(inp, msg) { var e = root.querySelector('#e-' + inp.id); if (e) e.textContent = msg; var n = root.querySelector('#f-' + inp.id); if (n) { n.setAttribute('aria-invalid', 'true'); var g = n.closest('details.fc-grp'); if (g) g.open = true; } }
 
   function updateLabelsAndHints() {
     def.inputs.forEach(function (inp) {
       if (inp.labelFn) { var l = root.querySelector('#l-' + inp.id); if (l) l.textContent = inp.labelFn(state); }
+      if (inp.hintFn) { var t = root.querySelector('#t-' + inp.id); if (t) t.textContent = inp.hintFn(state); }
       if (inp.id === 'amount' && slug === 'inflation') { var l2 = root.querySelector('#l-amount'); if (l2) l2.textContent = state.mode === 'today' ? 'Amount in the future' : 'Cost today'; }
       if (inp.kind === 'money' && inp.words) { var h = root.querySelector('#h-' + inp.id); var x = state[inp.id]; h.textContent = (typeof x === 'number' && !isNaN(x)) ? FC.words(x) : ''; }
     });
@@ -644,7 +936,7 @@
     if (res.msg) h += '<div class="fc-msg">' + res.msg + '</div>';
     h += '<div class="fc-cards">' + res.cards.map(function (c, i) { return '<div class="fc-card' + (c.main ? ' main' : '') + (c.tone === 'warn' ? ' warn' : '') + '"><div class="fc-l">' + esc(c.l) + '</div><div class="fc-v">' + esc(c.v) + '</div>' + (c.s ? '<div class="fc-s">' + esc(c.s) + '</div>' : '') + '</div>'; }).join('') + '</div>';
     if (res.chart) h += '<figure class="fc-fig"><div class="fc-leg" id="fc-leg"></div><div class="fc-svgw" id="fc-svg"></div><figcaption>' + esc(res.chart.desc || '') + ' Horizontal axis: years from today.</figcaption></figure>';
-    if (res.sens) h += '<div class="fc-sens"><h3>' + esc(res.sens.title) + '</h3><div class="fc-tw"><table><thead><tr>' + res.sens.head.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + res.sens.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>';
+    (res.sens ? (Array.isArray(res.sens) ? res.sens : [res.sens]) : []).forEach(function (sn) { h += '<div class="fc-sens"><h3>' + esc(sn.title) + '</h3><div class="fc-tw"><table><thead><tr>' + sn.head.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + sn.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>'; });
     if (res.notes) h += res.notes.map(function (n) { return '<p class="fc-note">' + n + '</p>'; }).join('');
     if (res.table) {
       var money = res.table.money || [];

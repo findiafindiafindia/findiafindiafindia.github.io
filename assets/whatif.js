@@ -220,17 +220,25 @@
   var FC = window.FC, S = FC.short;
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   /* ---------------- chart ---------------- */
-  function tick(n) { var a = Math.abs(n); if (a >= 1e7) return '\u20B9' + +(n / 1e7).toFixed(1) + ' Cr'; if (a >= 1e5) return '\u20B9' + +(n / 1e5).toFixed(1) + ' L'; if (a >= 1e3) return '\u20B9' + +(n / 1e3).toFixed(1) + 'k'; return '\u20B9' + Math.round(n); }
+  function tick(n) { var a = Math.abs(n), g = n < 0 ? '-' : ''; if (a >= 1e7) return g + '\u20B9' + +(a / 1e7).toFixed(1) + ' Cr'; if (a >= 1e5) return g + '\u20B9' + +(a / 1e5).toFixed(1) + ' L'; if (a >= 1e3) return g + '\u20B9' + +(a / 1e3).toFixed(1) + 'k'; return g + '\u20B9' + Math.round(a); }
   function niceMax(m) { if (!(m > 0)) return 1; var p = Math.pow(10, Math.floor(Math.log(m) / Math.LN10)), f = m / p, nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10; return nf * p; }
   var COL = { a: 'var(--fc-a)', b: 'var(--fc-b)', w: 'var(--fc-w)' };
   function drawChart(sp, host, leg) {
     var W = 640, H = 290, ml = 62, mr = 12, mt = 12, mb = 28, pw = W - ml - mr, ph = H - mt - mb, n = sp.x.length, stack = sp.type === 'stack', i, j;
     var max = 0;
     for (i = 0; i < n; i++) { var t = 0; for (j = 0; j < sp.series.length; j++) { var vv = sp.series[j].vals[i]; if (stack) t += vv; else if (vv > max) max = vv; } if (stack && t > max) max = t; }
-    var top = niceMax(max), ticks = 4, svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sp.desc || 'Chart') + '" preserveAspectRatio="xMidYMid meet">';
+    var min = 0;
+    if (!stack) for (i = 0; i < n; i++) for (j = 0; j < sp.series.length; j++) if (sp.series[j].vals[i] < min) min = sp.series[j].vals[i];
+    var top = niceMax(max), lo = 0, ticks = 4;
+    if (min < 0) {                                   /* an axis that goes below zero: round steps that include zero */
+      var step = niceMax((max - min) / 4);
+      lo = -Math.ceil(-min / step) * step; top = Math.max(step, Math.ceil(max / step) * step); ticks = Math.round((top - lo) / step);
+    }
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sp.desc || 'Chart') + '" preserveAspectRatio="xMidYMid meet">';
     function X(k) { return ml + (stack ? (k + 0.5) * pw / n : (n === 1 ? pw / 2 : k * pw / (n - 1))); }
-    function Y(val) { return mt + ph - val / top * ph; }
-    for (i = 0; i <= ticks; i++) { var yv = top * i / ticks, yy = Y(yv); svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + yy + '" y2="' + yy + '" class="fc-grid"/><text x="' + (ml - 6) + '" y="' + (yy + 4) + '" text-anchor="end" class="fc-ax">' + tick(yv) + '</text>'; }
+    function Y(val) { return mt + ph - (val - lo) / (top - lo) * ph; }
+    for (i = 0; i <= ticks; i++) { var yv = lo + (top - lo) * i / ticks, yy = Y(yv); svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + yy + '" y2="' + yy + '" class="fc-grid"/><text x="' + (ml - 6) + '" y="' + (yy + 4) + '" text-anchor="end" class="fc-ax">' + tick(yv) + '</text>'; }
+    if (lo < 0) svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" class="fc-grid" style="stroke-width:1.6;opacity:1"/>';
     var stepX = Math.max(1, Math.ceil(n / 8));
     for (i = 0; i < n; i++) if (i % stepX === 0 || i === n - 1) { if (i === n - 1 && (n - 1) % stepX !== 0 && n - 1 - (n - 1 - ((n - 1) % stepX)) < stepX / 2 && n > 8) continue; svg += '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle" class="fc-ax">' + sp.x[i] + '</text>'; }
     if (stack) {
