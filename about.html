@@ -6,7 +6,7 @@
 <title>About Findia and the person behind it | Findia</title>
 <meta name="description" content="Findia is a free retirement and personal-finance toolkit for India, made by a retired product manager. Join the WhatsApp channel, or get in touch about fractional product help for a fintech or personal-finance startup.">
 <meta property="og:title" content="About Findia and the person behind it | Findia"><meta property="og:description" content="Findia is a free retirement and personal-finance toolkit for India, made by a retired product manager. Join the WhatsApp channel, or get in touch about fractional product help for a fintech or personal-finance startup."><meta property="og:type" content="website">
-<link rel="stylesheet" href="assets/site.css?v=8430fd3d">
+<link rel="stylesheet" href="assets/site.css?v=d27c0872">
 
 </head>
 <body>
@@ -32,6 +32,7 @@
   <section class="card"><h2>Who I am</h2>
     <p>I am a retired product manager. I spent 22 years in engineering and product work, most recently as a senior director in product strategy, building and marketing speakers and headphones. I have a few patents and papers from that time.</p>
     <p>None of it was in finance. I am not a financial adviser, and nothing on this site is advice. I started this because I wanted straight answers about my own retirement, and because most calculators I came across used one fixed rule for everybody. These ones work from your own numbers.</p>
+    <p>I share my full background and LinkedIn profile with founders and hiring teams who write to me about a role. I keep this page short on purpose.</p>
     <h3 style="margin-top:14px">How it is made</h3>
     <p>I designed the tools, wrote the original code and chose the assumptions. AI tools helped with writing, testing and the white paper, and the white paper has a box near the top that says exactly how. The method, the data and the limits are written down so that you can check them, and I would like to hear where you think they are wrong.</p>
     <p>No fund, product or adviser pays to appear on this site, and nothing here recommends one. If that ever changes, this page will say so.</p>
@@ -39,6 +40,29 @@
   <section class="card" style="margin-top:14px"><h2>Join the WhatsApp channel</h2>
     <p>New calculators, new videos and changes to the white paper, posted when they happen. It is a one-way channel: I post and you read. You do not need to give this website anything to follow it.</p>
     <p style="margin-top:12px"><a class="btn green" href="https://whatsapp.com/channel/0029Vb2ZMlqIN9ivM06Grk2g" target="_blank" rel="noopener">Join the WhatsApp channel</a></p>
+  </section>
+  <section class="card" style="margin-top:14px" id="vfCard" data-url="https://script.google.com/macros/s/AKfycbyCvfAYmOyjEzMDQmXtTdvfzglm7GRZREIu-9eZi5U9BU7oYhYZc9ku7F-9XA6t4rT7/exec"><h2>See my background</h2>
+    <p>I do not publish my name or employer on this site. If you are a founder, a hiring manager or a recruiter and want to know who I am, you can check yourself with a work email. I send a six digit code to that address. Enter it here and my professional profile appears.</p>
+    <div id="vfOn">
+    <form class="tform" id="vfForm" onsubmit="return false">
+      <label for="vfName">Your name</label><input type="text" id="vfName" autocomplete="name">
+      <label for="vfCo">Company</label><input type="text" id="vfCo" autocomplete="organization">
+      <label for="vfRole">Your role</label><input type="text" id="vfRole" autocomplete="organization-title">
+      <label for="vfWeb">Company website</label><input type="text" id="vfWeb" placeholder="e.g. www.example.com" autocomplete="url">
+      <label for="vfWho">I am a</label><select id="vfWho"><option>Founder</option><option>Hiring manager or HR</option><option>Recruiter</option><option>Product or business leader</option></select>
+      <label for="vfEmail">Work email</label><input type="email" id="vfEmail" autocomplete="email" placeholder="you@yourcompany.com">
+      <div style="position:absolute;left:-9999px" aria-hidden="true"><label for="vfHp">Leave this empty</label><input type="text" id="vfHp" tabindex="-1" autocomplete="off"></div>
+      <div class="xpbar"><button class="btn green" type="button" id="vfSend">Email me a code</button></div>
+    </form>
+    <div id="vfStep2" hidden>
+      <label for="vfCode">Six digit code from the email</label><input type="text" id="vfCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="max-width:180px">
+      <div class="xpbar"><button class="btn green" type="button" id="vfCheck">Show my profile</button></div>
+    </div>
+    <p class="sm" id="vfMsg" style="margin-top:8px" role="status"></p>
+    <div id="vfOut" hidden><p><b>Thank you. Here is my profile.</b></p><p><a class="btn green" id="vfLink" target="_blank" rel="noopener">Open my LinkedIn profile</a></p></div>
+    <p class="sm" id="vfNote">A code is sent only to the address you type, and it works once for ten minutes. Only company email addresses are accepted, and the address must be on the same domain as the company website you give (for example you@acme.com and www.acme.com). Gmail, Yahoo, Outlook and other personal or throw-away addresses are refused. <b>This one form is different from the calculators:</b> your name, company, website and email are sent to a private Google Sheet that only I can open, so that I know who looked. They are not shared or sold, and I use them only to decide whether to reply.</p>
+    </div>
+    <p id="vfOff" class="sm" hidden>This check is not switched on yet. Please use the form below, and I will share my profile when I reply.</p>
   </section>
   <section class="card" style="margin-top:14px"><h2>Building something in personal finance?</h2>
     <p>If you are building a personal-finance or fintech product and want a product person to think it through with you, I am open to a small number of fractional roles. I am retired, so I am looking for a challenging problem more than a large fee. Tell me what you are building and where you are stuck.</p>
@@ -48,17 +72,21 @@
     <li>Positioning, pricing and launch for consumer products.</li>
     <li>Working with engineering teams, from the first specification to shipping.</li>
     <li>Products that combine hardware and software, from 22 years of doing it.</li></ul>
-    <p class="sm" style="margin-top:10px">This is product help. I do not give investment advice, I am not a SEBI-registered investment adviser, and I will not promote any fund or financial product on this site in exchange for anything.</p>
+    <p class="sm" style="margin-top:10px">This form is for founders, product leaders and hiring teams. This is product help. I do not give investment advice, I am not a SEBI-registered investment adviser, and I will not promote any fund or financial product on this site in exchange for anything.</p>
     <form class="tform" id="abForm" onsubmit="return false" style="margin-top:12px">
+      <label for="abWho">I am a</label><select id="abWho"><option>Founder</option><option>Hiring manager or HR</option><option>Product or business leader</option><option>Other</option></select>
       <label for="abName">Your name</label><input type="text" id="abName" autocomplete="name">
+      <label for="abRole">Your role</label><input type="text" id="abRole" placeholder="e.g. Co-founder and CEO" autocomplete="organization-title">
       <label for="abCo">Company or product</label><input type="text" id="abCo" autocomplete="organization">
+      <label for="abWeb">Company website or LinkedIn page</label><input type="text" id="abWeb" placeholder="e.g. www.example.com" autocomplete="url">
       <label for="abStage">Stage</label><select id="abStage"><option>Just an idea</option><option>Building the first version</option><option>Launched, early users</option><option>Growing</option></select>
       <label for="abAbout">What you are building, and where you are stuck</label><textarea id="abAbout" rows="5"></textarea>
-      <label for="abReach">Your phone or best way to reach you (optional)</label><input type="text" id="abReach">
+      <label for="abAsk">What you need from me, and how much time (hours a week, for how long)</label><textarea id="abAsk" rows="3"></textarea>
+      <label for="abReach">Your phone (optional)</label><input type="text" id="abReach">
     </form>
     <div class="xpbar"><button class="btn green" type="button" id="abMail">✉ Open in my email app</button><button class="btn ghost" type="button" id="abGmail">Open in Gmail</button><button class="btn ghost" type="button" id="abCopy">Copy the message</button>
     <p class="sm" id="abMsg" style="margin-top:8px"></p>
-    <p class="sm">The buttons open an email with your words filled in. Nothing is stored on this website. Prefer to write yourself? Email <b>findiafindiafindia</b> on Gmail.</p></div>
+    <p class="sm">The buttons open an email with your words filled in. Nothing is stored on this website. Please write from your work email. I look up who writes before I reply, and I reply to serious enquiries.</p></div>
   </section>
   <section class="sect"><div class="warnbox"><b>Companies and teams.</b> I also offer <a href="training.html">free personal-finance training sessions</a> for company teams. Education only, with no products and no sales pitch.</div></section>
 </main>
@@ -69,6 +97,6 @@
 </footer>
 <script src="assets/site.js?v=99da7003"></script>
 <script src="assets/tips.js?v=3683004c"></script>
-<script src="assets/about.js?v=fc1984e6"></script>
+<script src="assets/about.js?v=509a78a6"></script>
 </body>
 </html>
