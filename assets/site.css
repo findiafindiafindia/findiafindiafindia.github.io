@@ -722,3 +722,15 @@ a.btn.fc-jump{display:none}
 :root[data-theme="dark"] .afwarn,:root[data-theme="dark"] .afbad{color:#f0b84a}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .afwarn,:root:not([data-theme="light"]) .afbad{color:#f0b84a}}
 @media (max-width:700px){.afrow2{grid-template-columns:1fr auto}.afrow2 .aflab{grid-column:1/3}.afrow2 input[type=text],.afrow2 select{grid-column:1/2}.afhint{grid-column:1/3}.afwarn{grid-column:1/3}}
+
+/* menu sections (v2): small headings inside the longer dropdowns, two columns for Calculators on wide screens */
+.sitenav .mp .mh{margin:6px 12px 2px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sitenav .mp .ms+.ms{border-top:1px solid var(--line);margin-top:4px;padding-top:2px}
+@media (min-width:901px){
+  .sitenav .mp.two{min-width:600px;display:none;grid-template-columns:1fr 1fr;gap:0 8px}
+  .sitenav .mg.open .mp.two{display:grid}
+  .sitenav:not(.nohover) .mg:hover .mp.two{display:grid}
+  .sitenav .mp.two .ms+.ms{border-top:0;margin-top:0;padding-top:0}
+  .sitenav .mp.two .ms:nth-child(3){border-top:1px solid var(--line);margin-top:4px;padding-top:2px}
+}
+@media (hover:hover) and (min-width:801px) and (max-width:900px){.sitenav .mp.two{min-width:290px}}

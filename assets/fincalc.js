@@ -434,6 +434,200 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = H;
 })();
 
+/* Findia: "Can we afford this loan?" The maths only, no page code. Everything is in today's money: income and costs are assumed to rise together.
+   Used by the calculator page and by the tests. */
+(function (root) {
+  'use strict';
+  var SHARE_TIGHT = 0.40, LEFT_TIGHT = 0.10, COVER_TIGHT = 3, COVER_GOOD = 6;
+
+  function emi(P, rMonthly, n) { if (!(n > 0) || !(P > 0)) return 0; if (rMonthly === 0) return P / n; return P * rMonthly / (1 - Math.pow(1 + rMonthly, -n)); }
+  function r12(pct) { return pct / 1200; }
+
+  /* the balance after k payments, and the interest paid in total */
+  function schedule(P, rM, n, extra) {
+    var e = emi(P, rM, n), bal = P, interest = 0, k = 0, ex = extra || 0, last = 0;
+    while (bal > 0.005 && k < n + 1 && k < 1200) {
+      var i = bal * rM, pay = Math.min(bal + i, e + ex);
+      interest += i; bal = bal + i - pay; k++; last = pay;
+    }
+    return { emi: e, months: k, interest: interest, total: interest + P, lastPay: last };
+  }
+
+  /* future value of a monthly saving, the gain taxed at the end */
+  function fvSeries(list, rAnnPct, taxPct) {        /* list[i] is put in at the end of month i+1 */
+    var g = Math.pow(1 + rAnnPct / 100, 1 / 12) - 1, bal = 0, contrib = 0, i;
+    for (i = 0; i < list.length; i++) { bal = bal * (1 + g) + list[i]; contrib += list[i]; }
+    var gain = Math.max(0, bal - contrib);
+    return bal - gain * (taxPct / 100);
+  }
+  function fvMonthly(c, rAnnPct, months, taxPct) {
+    var list = [], i; for (i = 0; i < months; i++) list.push(c);
+    return fvSeries(list, rAnnPct, taxPct);
+  }
+
+  /* prepay the loan with the extra, or keep paying the instalment only and invest the extra */
+  function prepayVsInvest(P, ratePct, nMonths, extra, invPct, taxPct) {
+    var rM = r12(ratePct), base = schedule(P, rM, nMonths, 0), pre = schedule(P, rM, nMonths, extra);
+    var e = base.emi, k = pre.months;
+    var list = [], m;                                   // once the loan is gone, the instalment and the extra are invested, and so is what is left of the last month
+    for (m = 1; m <= nMonths; m++) list.push(m < k ? 0 : m === k ? Math.max(0, e + extra - pre.lastPay) : e + extra);
+    var finalPrepay = fvSeries(list, invPct, taxPct);
+    var finalInvest = fvMonthly(extra, invPct, nMonths, taxPct);
+    return { monthsSaved: nMonths - k, interestSaved: base.interest - pre.interest, finalPrepay: finalPrepay, finalInvest: finalInvest, diff: finalInvest - finalPrepay, e: e, k: k };
+  }
+  function breakEven(P, ratePct, nMonths, extra) {      /* the after-tax yearly return at which both choices end equal */
+    var lo = 0, hi = 60, i;
+    for (i = 0; i < 60; i++) { var mid = (lo + hi) / 2, d = prepayVsInvest(P, ratePct, nMonths, extra, mid, 0).diff; if (d > 0) hi = mid; else lo = mid; }
+    return (lo + hi) / 2;
+  }
+
+  function tenuresFor(t) {
+    var step = t <= 8 ? 1 : 5, maxT = t <= 8 ? 10 : 40, out = [], x;
+    for (x = t - 2 * step; x <= t + 2 * step; x += step) if (x >= 1 && x <= maxT) out.push(x);
+    x = t + 2 * step + step; while (out.length < 5 && x <= maxT) { out.push(x); x += step; }
+    x = out[0] - step; while (out.length < 5 && x >= 1) { out.unshift(x); x -= step; }
+    if (out.indexOf(t) < 0) out.push(t);
+    return out.sort(function (a, b) { return a - b; });
+  }
+
+  function verdict(left, income, share, cover, hasLoan) {
+    var reasons = [], level = 'ok';
+    if (left < 0) { level = 'no'; reasons.push('you would be short by ' + Math.round(-left) + ' a month after your planned savings'); }
+    else {
+      if (left < LEFT_TIGHT * income) { level = 'tight'; reasons.push('what is left each month is under ' + Math.round(LEFT_TIGHT * 100) + '% of your take-home'); }
+      if (share > SHARE_TIGHT) { level = 'tight'; reasons.push('all instalments together are above ' + Math.round(SHARE_TIGHT * 100) + '% of your take-home'); }
+    }
+    if (cover != null && cover < COVER_TIGHT) { if (level === 'ok') level = 'tight'; reasons.push('your emergency fund would cover under ' + COVER_TIGHT + ' months'); }
+    return { level: level, reasons: reasons };
+  }
+
+  function analyze(v) {
+    var I = v.income + (v.bonus || 0) / 12;
+    if (!(I > 0)) return { error: 'Enter your monthly take-home income.' };
+    var loans = [], j;
+    for (j = 1; j <= 3; j++) { var e = v['l' + j + 'e'] || 0, m = v['l' + j + 'm'] || 0; if (e > 0 && m > 0) loans.push({ emi: e, months: m }); }
+    var existing = loans.reduce(function (s, l) { return s + l.emi; }, 0);
+    var loanAmt = Math.max(0, v.price - v.down), rM = r12(v.rate), n = Math.round(v.tenure * 12);
+    var newEmi = emi(loanAmt, rM, n), fee = loanAmt * (v.fee || 0) / 100, running = v.running || 0;
+    var fixed = v.living + v.savings;
+    var emergency = (v.emergency || 0) - (v.dpFrom === 'emergency' ? Math.min(v.emergency || 0, v.down + fee) : 0);
+    var left1 = I - fixed - existing - newEmi - running, leftNo1 = I - fixed - existing;
+    var share = (existing + newEmi) / I, shareNo = existing / I;
+    var essential = v.living + existing + newEmi + running, cover = essential > 0 ? Math.max(0, emergency) / essential : null;
+    var vd = verdict(left1, I, share, cover, loanAmt > 0);
+
+    // month by month, so loans that end free money up
+    var H = Math.min(480, Math.max(60, n, loans.reduce(function (m, l) { return Math.max(m, l.months); }, 0)));
+    var years = Math.ceil(H / 12), tl = [], mth;
+    for (var y = 0; y < years; y++) {
+      var sumW = 0, sumN = 0, cnt = 0;
+      for (mth = y * 12 + 1; mth <= Math.min(H, y * 12 + 12); mth++) {
+        var ex = 0; loans.forEach(function (l) { if (mth <= l.months) ex += l.emi; });
+        var nw = mth <= n ? newEmi : 0;
+        sumN += I - fixed - ex; sumW += I - fixed - ex - nw - running; cnt++;
+      }
+      tl.push({ year: y + 1, left: sumW / cnt, leftNo: sumN / cnt });
+    }
+    var endings = loans.map(function (l) { var ex = 0; return { months: l.months, emi: l.emi }; }).sort(function (a, b) { return a.months - b.months; });
+
+    var rows = tenuresFor(Math.round(v.tenure)).map(function (t) {
+      var s = schedule(loanAmt, rM, t * 12, 0), l1 = I - fixed - existing - s.emi - running, sh = (existing + s.emi) / I;
+      var ess = v.living + existing + s.emi + running, cv = ess > 0 ? Math.max(0, emergency) / ess : null;
+      var vv = verdict(l1, I, sh, cv, loanAmt > 0);
+      return { tenure: t, emi: s.emi, interest: s.interest, total: s.total, share: sh, left: l1, level: vv.level, chosen: t === Math.round(v.tenure) };
+    });
+
+    var pre = null;
+    if ((v.extra || 0) > 0 && loanAmt > 0) {
+      var pv = prepayVsInvest(loanAmt, v.rate, n, v.extra, v.invRet, v.invTax);
+      pv.breakEven = breakEven(loanAmt, v.rate, n, v.extra); pre = pv;
+    }
+    return { income: I, loanAmt: loanAmt, newEmi: newEmi, fee: fee, running: running, existing: existing, left1: left1, leftNo1: leftNo1, share: share, shareNo: shareNo,
+             cover: cover, emergency: emergency, verdict: vd, timeline: tl, endings: endings, rows: rows, prepay: pre, schedule: schedule(loanAmt, rM, n, 0), cash: v.down + fee, n: n };
+  }
+
+  var API = { emi: emi, schedule: schedule, fvMonthly: fvMonthly, prepayVsInvest: prepayVsInvest, breakEven: breakEven, tenuresFor: tenuresFor, verdict: verdict, analyze: analyze, T: { SHARE_TIGHT: SHARE_TIGHT, LEFT_TIGHT: LEFT_TIGHT, COVER_TIGHT: COVER_TIGHT, COVER_GOOD: COVER_GOOD } };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.AFFORD = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* Findia: family cash-flow planner. Year-by-year income, costs, children, loans and savings, up to the year you stop earning.
+   Plain maths only. Used by family-cash-flow-planner.html. */
+(function () {
+  'use strict';
+  function g(v, k, d) { var x = v[k]; return (x == null || isNaN(x)) ? d : +x; }
+
+  function simulate(v) {
+    var age = Math.round(g(v, 'age', 30)), retAge = Math.round(g(v, 'retAge', 55)), years = retAge - age;
+    if (!(years >= 1)) return { error: 'The age you stop earning must be after your age today.' };
+    var infl = g(v, 'infl', 6) / 100, ret = g(v, 'ret', 8) / 100, kidInfl = g(v, 'kidInfl', 8) / 100;
+    var pAge = g(v, 'pAge', 0), pStop = g(v, 'pStop', 60), hasP = g(v, 'pInc', 0) > 0;
+    var brkOn = v.brkWho === 'you' || v.brkWho === 'partner', brkAge = g(v, 'brkAge', age + 3), brkYears = g(v, 'brkYears', 0);
+    var brkPct = g(v, 'brkPct', 0) / 100, rejoin = g(v, 'rejoinPct', 100) / 100;
+    var kids = Math.min(3, Math.max(0, Math.round(g(v, 'kids', 0)))), births = [];
+    for (var i = 1; i <= kids; i++) births.push(g(v, 'kid' + i + 'Age', age + 3 * i));
+    var bal = g(v, 'invNow', 0), rows = [], t, j, runsOut = null, shortYears = 0;
+    for (t = 0; t < years; t++) {
+      var a = age + t, pa = pAge + t, cI = Math.pow(1 + infl, t);
+      function factor(who) {
+        if (!brkOn || v.brkWho !== who || brkYears <= 0) return 1;
+        if (a < brkAge) return 1;
+        return a < brkAge + brkYears ? brkPct : rejoin;
+      }
+      var you = g(v, 'inc', 0) * 12 * Math.pow(1 + g(v, 'incG', 0) / 100, t) * factor('you');
+      var part = hasP && pa < pStop ? g(v, 'pInc', 0) * 12 * Math.pow(1 + g(v, 'pIncG', 0) / 100, t) * factor('partner') : 0;
+      var oth = a < g(v, 'othStop', 0) ? g(v, 'oth', 0) * 12 * Math.pow(1 + g(v, 'othG', 0) / 100, t) : 0;
+      var inflow = (g(v, 'inflow', 0) > 0 && a === Math.round(g(v, 'inflowAge', 0))) ? g(v, 'inflow', 0) * cI : 0;
+      var living = (g(v, 'living', 0) * 12 + g(v, 'extraYear', 0)) * cI;
+      var kidCost = 0;
+      for (j = 0; j < births.length; j++) {
+        var ca = a - Math.round(births[j]);
+        if (ca >= 0) kidCost += (ca < 6 ? g(v, 'cost0', 0) : ca < 18 ? g(v, 'cost6', 0) : ca < 22 ? g(v, 'cost18', 0) : 0) * 12 * Math.pow(1 + kidInfl, t);
+      }
+      var emi = 0; for (j = 1; j <= 2; j++) { var m = Math.max(0, Math.min(12, g(v, 'loan' + j + 'm', 0) - 12 * t)); emi += m * g(v, 'loan' + j + 'e', 0); }
+      var big = 0; for (j = 1; j <= 2; j++) if (g(v, 'big' + j, 0) > 0 && a === Math.round(g(v, 'big' + j + 'Age', 0))) big += g(v, 'big' + j, 0) * cI;
+      var incomeT = you + part + oth, outgo = living + kidCost + emi + big, surplus = incomeT + inflow - outgo;
+      var open = bal;
+      bal = open * (open > 0 ? 1 + ret : 1) + surplus * (surplus > 0 ? 1 + ret / 2 : 1);
+      if (bal < 0) { shortYears++; if (runsOut == null) runsOut = a; }
+      var dY = Math.pow(1 + infl, t + 1);
+      rows.push({ year: t + 1, age: a, income: incomeT + inflow, outgo: outgo, surplus: surplus, balance: bal,
+        realIncome: (incomeT + inflow) / cI, realOutgo: outgo / cI, realSurplus: surplus / cI, realBalance: bal / dY, living: living, kids: kidCost, emi: emi, big: big });
+    }
+    var last = rows[rows.length - 1], tight = rows[0], sumS = 0;
+    rows.forEach(function (r) { if (r.realSurplus < tight.realSurplus) tight = r; sumS += r.realSurplus; });
+    var m0 = (rows[0].living + rows[0].emi) / 12;
+    return { rows: rows, years: years, end: last.balance, endReal: last.realBalance, avgSave: sumS / years / 12, shortYears: shortYears, runsOut: runsOut,
+      tight: tight, cover: m0 > 0 ? g(v, 'emergency', 0) / m0 : 0, kids: kids };
+  }
+
+  function scenarios(v) {
+    function mod(o) { var c = {}, k; for (k in v) c[k] = v[k]; for (k in o) c[k] = o[k]; return c; }
+    var list = [['Your figures as entered', {}],
+      ['Pay grows 2 points a year slower', { incG: Math.max(-5, g(v, 'incG', 0) - 2), pIncG: Math.max(-5, g(v, 'pIncG', 0) - 2) }],
+      ['Spending 10% higher', { living: g(v, 'living', 0) * 1.1, extraYear: g(v, 'extraYear', 0) * 1.1, cost0: g(v, 'cost0', 0) * 1.1, cost6: g(v, 'cost6', 0) * 1.1, cost18: g(v, 'cost18', 0) * 1.1 }],
+      ['Investment returns 2 points lower', { ret: Math.max(0, g(v, 'ret', 0) - 2) }],
+      ['A year with none of your pay, starting in 3 years', { brkWho: 'you', brkAge: g(v, 'age', 30) + 3, brkYears: 1, brkPct: 0, rejoinPct: 100 }]];
+    if (v.brkWho === 'you' || v.brkWho === 'partner') list.push(['No career break', { brkWho: 'none' }]);
+    return list.map(function (x) { var s = simulate(mod(x[1])); return { name: x[0], end: s.end, endReal: s.endReal, shortYears: s.shortYears, runsOut: s.runsOut, error: s.error }; });
+  }
+
+  /* the retirement calculator wants one starting saving and a yearly rise, so find the rise that gives about the same pot */
+  function bridge(v, s) {
+    var yrs = s.years, ret = g(v, 'ret', 8) / 100, first = Math.max(0, s.rows[0].surplus) / 12;
+    var pot0 = g(v, 'invNow', 0) * Math.pow(1 + ret, yrs);
+    var target = Math.max(0, s.end - pot0);
+    function fv(step) { var tot = 0, i; for (i = 0; i < yrs; i++) tot += first * 12 * Math.pow(1 + step, i) * (1 + ret / 2) * Math.pow(1 + ret, yrs - 1 - i); return tot; }
+    var lo = 0, hi = 0.5, mid, i;
+    if (fv(hi) < target) return { sip: Math.round(first), step: 50 };
+    for (i = 0; i < 60; i++) { mid = (lo + hi) / 2; if (fv(mid) < target) lo = mid; else hi = mid; }
+    return { sip: Math.round(first), step: Math.round(mid * 1000) / 10 };
+  }
+
+  var API = { simulate: simulate, scenarios: scenarios, bridge: bridge };
+  if (typeof window !== 'undefined') window.CASHFLOW = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})();
+
 /* Findia calculators: page code. One engine builds every calculator from a short definition (inputs + a run function).
    Everything stays in the browser. The link you copy holds your numbers in its address, nothing is sent anywhere. */
 (function () {
@@ -624,6 +818,159 @@
       };
     }
   };
+
+
+  /* ================= Can we afford this loan ================= */
+  function AF() { return window.AFFORD || require('./afford_core.js'); }
+  D.afford = {
+    groups: [
+      { title: '1. Money coming in', sub: 'Take-home pay for the household', open: true, ids: ['income', 'bonus'] },
+      { title: '2. Money going out each month', sub: 'Living costs and what you want to keep saving', open: true, ids: ['living', 'savings'] },
+      { title: '3. Loans you already have', sub: 'Up to three, with the months left on each', ids: ['l1e', 'l1m', 'l2e', 'l2m', 'l3e', 'l3m'] },
+      { title: '4. The new loan', sub: 'Price, down payment, rate and period', open: true, ids: ['price', 'down', 'rate', 'tenure', 'fee', 'running'] },
+      { title: '5. Your safety net', sub: 'Emergency fund and where the down payment comes from', ids: ['emergency', 'dpFrom'] },
+      { title: '6. Optional: pay extra, or invest instead', sub: 'Compare prepaying the loan with investing the same money', ids: ['extra', 'invRet', 'invTax'] }
+    ],
+    inputs: [
+      money('income', 'Take-home income of the household', 150000, 1000, 1e8, { unit2: 'a month', smin: 20000, smax: 500000, sstep: 5000, hint: 'What reaches your bank accounts each month after tax, from all earners in the household.' }),
+      money('bonus', 'Yearly bonus or other yearly income (optional)', 0, 0, 1e9, { unit2: 'a year', smin: 0, smax: 2000000, sstep: 10000, hint: 'Spread evenly over the year. Leave at 0 if it is not certain.' }),
+      money('living', 'Living costs each month, without any loan EMIs', 70000, 0, 1e8, { unit2: 'a month', smin: 10000, smax: 400000, sstep: 2500, hint: 'Rent, food, bills, school fees, insurance premiums, travel and everything else you spend. Leave out loan EMIs, they go in the next groups.' }),
+      money('savings', 'Savings you want to keep making each month', 30000, 0, 1e8, { unit2: 'a month', smin: 0, smax: 300000, sstep: 2500, hint: 'Investments and other saving you do not want to stop. If you could pause some, enter only what you would keep.' }),
+      money('l1e', 'Existing loan 1: monthly EMI', 0, 0, 1e7, { unit2: 'a month', smin: 0, smax: 150000, sstep: 1000, hint: 'Personal loan, car loan, credit card instalments and so on. Leave at 0 if you have none.' }),
+      { id: 'l1m', label: 'Existing loan 1: months left', kind: 'int', def: 0, min: 0, max: 480, unit2: 'months', smin: 0, smax: 120, sstep: 1, show: function (v) { return v.l1e > 0; } },
+      money('l2e', 'Existing loan 2: monthly EMI', 0, 0, 1e7, { unit2: 'a month', smin: 0, smax: 150000, sstep: 1000, show: function (v) { return v.l1e > 0; } }),
+      { id: 'l2m', label: 'Existing loan 2: months left', kind: 'int', def: 0, min: 0, max: 480, unit2: 'months', smin: 0, smax: 120, sstep: 1, show: function (v) { return v.l2e > 0; } },
+      money('l3e', 'Existing loan 3: monthly EMI', 0, 0, 1e7, { unit2: 'a month', smin: 0, smax: 150000, sstep: 1000, show: function (v) { return v.l2e > 0; } }),
+      { id: 'l3m', label: 'Existing loan 3: months left', kind: 'int', def: 0, min: 0, max: 480, unit2: 'months', smin: 0, smax: 120, sstep: 1, show: function (v) { return v.l3e > 0; } },
+      money('price', 'Price of what you want to buy', 1000000, 10000, 1e10, { smin: 100000, smax: 20000000, sstep: 50000, words: true, hint: 'The on-road or all-in price, for a car, or the agreed price, for anything else.' }),
+      money('down', 'Down payment you will make', 200000, 0, 1e10, { smin: 0, smax: 10000000, sstep: 25000, words: true, hint: 'The loan is the price minus this amount.' }),
+      rate('rate', 'Loan interest rate', 9, { max: 40, smax: 24, sstep: 0.1, hint: 'Yearly rate on the loan offer. Rates differ with the lender, the type of loan and your credit record.' }),
+      years('tenure', 'Loan period', 5, 1, 30, { smax: 25 }),
+      rate('fee', 'Processing fee and other charges', 0.5, { max: 10, smax: 5, sstep: 0.1, hint: 'As a share of the loan, paid once at the start. Use 0 if there are none.' }),
+      money('running', 'New running costs each month', 5000, 0, 1e7, { unit2: 'a month', smin: 0, smax: 50000, sstep: 500, hint: 'Fuel, insurance, parking and upkeep for a vehicle, or maintenance for a home. These come on top of the EMI.' }),
+      money('emergency', 'Emergency fund you have now', 300000, 0, 1e10, { smin: 0, smax: 3000000, sstep: 25000, hint: 'Cash and near-cash you can reach in days, that is not meant for anything else.' }),
+      sel('dpFrom', 'Where does the down payment come from?', 'savings', [['savings', 'Other savings, not the emergency fund'], ['emergency', 'The emergency fund']], { hint: 'Paying from the emergency fund lowers your safety net for the same loan.' }),
+      money('extra', 'Extra you could pay each month toward the loan (optional)', 0, 0, 1e8, { unit2: 'a month', smin: 0, smax: 100000, sstep: 1000, hint: 'Leave at 0 to skip this comparison. Check your loan terms for rules and charges on part payments.' }),
+      rate('invRet', 'Yearly return if you invested it instead', 9, { max: 30, smax: 16, sstep: 0.1, hint: 'An example, not a forecast. Returns change every year and can be negative.', show: function (v) { return v.extra > 0; } }),
+      rate('invTax', 'Tax on the gain from investing', 12.5, { max: 40, smax: 30, sstep: 0.5, hint: 'Applied to the gain when you count the final value.', show: function (v) { return v.extra > 0; } })
+    ],
+    run: function (v) {
+      if (v.down >= v.price) return { error: 'The down payment covers the whole price, so there is no loan to test. Lower the down payment to see the loan.' };
+      var r = AF().analyze(v), cards, msg, lv = r.verdict.level;
+      var head = lv === 'ok' ? 'This looks <b>comfortable</b>' : lv === 'tight' ? 'This looks <b>tight</b>' : 'This <b>does not fit</b>';
+      msg = head + ' on the numbers you gave.' + (r.verdict.reasons.length ? ' ' + r.verdict.reasons.map(function (x, i) { return (i ? '; ' : 'Because ') + esc(x); }).join('') + '.' : ' All EMIs stay under ' + pct(AF().T.SHARE_TIGHT * 100, 0) + ' of take-home pay and you keep a cushion.') + ' These are rules of thumb on your own figures, not advice, and a lender will apply its own rules.';
+      cards = [
+        { l: 'Money left each month, with the loan', v: I(Math.round(r.left1)), s: 'was ' + I(Math.round(r.leftNo1)) + ' without it', main: 1, tone: r.left1 < 0 ? 'warn' : '' },
+        { l: 'All EMIs as a share of take-home', v: pct(r.share * 100, 0), s: 'was ' + pct(r.shareNo * 100, 0) + ' before the new loan', tone: r.share > AF().T.SHARE_TIGHT ? 'warn' : '' },
+        { l: 'New loan EMI', v: I(Math.round(r.newEmi)), s: 'on ' + S(r.loanAmt) + ' for ' + FC.ym(r.n) },
+        { l: 'Emergency fund cover', v: r.cover.toFixed(1).replace(/\.0$/, '') + ' months', s: 'of living costs and EMIs, after the down payment' + (v.dpFrom === 'emergency' ? ' (taken from it)' : ''), tone: r.cover < AF().T.COVER_TIGHT ? 'warn' : '' },
+        { l: 'Cash needed today', v: S(r.cash), s: 'down payment plus the processing fee' }
+      ];
+      var out = {
+        msg: msg, cards: cards,
+        chart: { type: 'line', x: r.timeline.map(function (x) { return x.year; }), series: [{ name: 'Money left, without the loan', c: 'b', vals: r.timeline.map(function (x) { return x.leftNo; }), dash: true }, { name: 'Money left, with the loan', c: 'a', vals: r.timeline.map(function (x) { return x.left; }) }], desc: 'Average money left each month after all costs, by year. Everything is in today\'s money, so income and costs are assumed to rise together.', tipPrefix: 'Year ' },
+        sens: [{ title: 'The same loan over different periods', head: ['Loan period', 'EMI', 'Total interest', 'All EMIs, share of take-home', 'Money left each month', 'Verdict'], rows: r.rows.map(function (x) { return [FC.ym(x.tenure * 12) + (x.chosen ? ' (yours)' : ''), I(Math.round(x.emi)), S(x.interest), pct(x.share * 100, 0), I(Math.round(x.left)), x.level === 'ok' ? 'Comfortable' : x.level === 'tight' ? 'Tight' : 'Does not fit']; }) }],
+        notes: ['A shorter period costs less interest but a higher EMI. A longer one eases each month and costs more in total. Whether a lender allows part payments or charges for them is a matter of your loan agreement, so read it or ask the lender in writing.']
+      };
+      if (r.prepay) {
+        var pp = r.prepay, better = pp.diff > 0;
+        out.sens.push({ title: 'Paying extra versus investing the same money', head: ['', 'Pay ' + I(v.extra) + ' extra each month', 'Invest ' + I(v.extra) + ' each month'], rows: [['Loan ends', FC.ym(pp.k) + ' (' + FC.ym(pp.monthsSaved) + ' earlier)', FC.ym(r.n)], ['Interest saved', S(pp.interestSaved), '0'], ['Money you hold at the end of the loan period', S(pp.finalPrepay), S(pp.finalInvest)]] });
+        out.notes.push('At ' + pct(v.invRet) + ' a year after tax, ' + (better ? 'investing' : 'paying extra') + ' ends <b>' + S(Math.abs(pp.diff)) + ' ahead</b>. The break-even return, where both end level, is about <b>' + pct(pp.breakEven) + '</b> a year. Investment returns are not guaranteed and the loan interest saved is.');
+      }
+      return out;
+    }
+  };
+
+
+  /* ================= Family cash-flow planner ================= */
+  function CF() { return window.CASHFLOW || require('./cash_core.js'); }
+  var kidsN = function (v) { return Math.round(v.kids || 0); };
+  var brkOn = function (v) { return v.brkWho === 'you' || v.brkWho === 'partner'; };
+  D.cash = {
+    groups: [
+      { title: '1. You and your partner', sub: 'Ages, and when each of you stops earning', open: true, ids: ['age', 'retAge', 'pAge', 'pStop'] },
+      { title: '2. Income', sub: 'Take-home pay and how fast it grows', open: true, ids: ['inc', 'incG', 'pInc', 'pIncG', 'oth', 'othG', 'othStop', 'inflow', 'inflowAge'] },
+      { title: '3. A career break', sub: 'Optional: a stretch of lower pay or none', ids: ['brkWho', 'brkAge', 'brkYears', 'brkPct', 'rejoinPct'] },
+      { title: '4. Spending', sub: 'Living costs and how prices rise', open: true, ids: ['living', 'extraYear', 'infl'] },
+      { title: '5. Children', sub: 'How many, when, and what each stage costs', ids: ['kids', 'kid1Age', 'kid2Age', 'kid3Age', 'cost0', 'cost6', 'cost18', 'kidInfl'] },
+      { title: '6. Loans and big one-off costs', sub: 'EMIs with months left, and costs like a car or a wedding', ids: ['loan1e', 'loan1m', 'loan2e', 'loan2m', 'big1', 'big1Age', 'big2', 'big2Age'] },
+      { title: '7. What you have saved', sub: 'Investments, emergency fund and returns', ids: ['invNow', 'emergency', 'ret'] }
+    ],
+    inputs: [
+      { id: 'age', label: 'Your age today', kind: 'int', def: 30, min: 18, max: 80, unit2: 'years', smin: 20, smax: 60, sstep: 1 },
+      { id: 'retAge', label: 'Age you plan to stop earning', kind: 'int', def: 55, min: 19, max: 90, unit2: 'years', smin: 35, smax: 70, sstep: 1, hint: 'The plan runs from today to this age. After that, your retirement plan takes over.' },
+      { id: 'pAge', label: 'Your partner\'s age (0 if none)', kind: 'int', def: 27, min: 0, max: 80, unit2: 'years', smin: 0, smax: 60, sstep: 1 },
+      { id: 'pStop', label: 'Age your partner stops earning', kind: 'int', def: 55, min: 0, max: 90, unit2: 'years', smin: 35, smax: 70, sstep: 1, show: function (v) { return v.pAge > 0; } },
+      money('inc', 'Your take-home pay', 120000, 0, 1e8, { unit2: 'a month', smin: 0, smax: 500000, sstep: 5000, hint: 'After tax, in today\'s money.' }),
+      rate('incG', 'Yearly rise in your pay', 7, { min: -10, max: 30, smax: 15, sstep: 0.5, hint: 'An example, not a forecast. Pay can stall or fall, and the scenarios below test a slower rise.' }),
+      money('pInc', 'Your partner\'s take-home pay', 33000, 0, 1e8, { unit2: 'a month', smin: 0, smax: 500000, sstep: 5000, show: function (v) { return v.pAge > 0; } }),
+      rate('pIncG', 'Yearly rise in your partner\'s pay', 7, { min: -10, max: 30, smax: 15, sstep: 0.5, show: function (v) { return v.pAge > 0 && v.pInc > 0; } }),
+      money('oth', 'Other income (rent, a family business and so on)', 0, 0, 1e8, { unit2: 'a month', smin: 0, smax: 300000, sstep: 5000, hint: 'Count only income you can rely on.' }),
+      rate('othG', 'Yearly rise in other income', 5, { min: -10, max: 30, smax: 12, sstep: 0.5, show: function (v) { return v.oth > 0; } }),
+      { id: 'othStop', label: 'Other income lasts until your age', kind: 'int', def: 90, min: 0, max: 100, unit2: 'years', smin: 40, smax: 90, sstep: 1, show: function (v) { return v.oth > 0; } },
+      money('inflow', 'A one-time sum you expect (inheritance, sale)', 0, 0, 1e10, { smin: 0, smax: 50000000, sstep: 500000, words: true, hint: 'Counted only in the year you enter below. Do not count it unless you are sure of the timing. Enter it in today\'s money.' }),
+      { id: 'inflowAge', label: 'Your age when it arrives', kind: 'int', def: 50, min: 0, max: 100, unit2: 'years', smin: 30, smax: 70, sstep: 1, show: function (v) { return v.inflow > 0; } },
+      sel('brkWho', 'Who takes a career break?', 'none', [['none', 'No one'], ['partner', 'My partner'], ['you', 'Me']]),
+      { id: 'brkAge', label: 'Your age when the break starts', kind: 'int', def: 35, min: 18, max: 80, unit2: 'years', smin: 25, smax: 60, sstep: 1, show: brkOn },
+      { id: 'brkYears', label: 'How long the break lasts', kind: 'int', def: 3, min: 0, max: 30, unit2: 'years', smin: 0, smax: 10, sstep: 1, show: brkOn },
+      { id: 'brkPct', label: 'Pay during the break, as a share of normal', kind: 'pct', def: 0, min: 0, max: 100, step: 5, unit2: '%', smin: 0, smax: 100, sstep: 5, show: brkOn, hint: '0 means no pay. 50 means half, for example part-time work.' },
+      { id: 'rejoinPct', label: 'Pay after the break, as a share of what it would have been', kind: 'pct', def: 80, min: 0, max: 150, step: 5, unit2: '%', smin: 40, smax: 120, sstep: 5, show: brkOn, hint: 'Returning to work often means starting lower than the path you would have followed. 100 means no loss.' },
+      money('living', 'Living costs each month', 45000, 0, 1e8, { unit2: 'a month', smin: 10000, smax: 300000, sstep: 2500, hint: 'Rent, food, bills, transport and the rest, in today\'s money. Leave out loan EMIs and the child costs below.' }),
+      money('extraYear', 'Yearly extras (travel, gifts, insurance premiums)', 100000, 0, 1e9, { unit2: 'a year', smin: 0, smax: 1000000, sstep: 10000 }),
+      rate('infl', 'Yearly price rise (inflation)', 6, { max: 20, smax: 12, chips: [4, 5, 6, 7] }),
+      { id: 'kids', label: 'Children you plan to have, or already have', kind: 'int', def: 2, min: 0, max: 3, unit2: 'children', smin: 0, smax: 3, sstep: 1 },
+      { id: 'kid1Age', label: 'Your age at the first child\'s birth', kind: 'int', def: 32, min: 18, max: 80, unit2: 'years', smin: 25, smax: 45, sstep: 1, show: function (v) { return kidsN(v) >= 1; }, hint: 'Use your age at the birth, or the age you had then if the child is already here.' },
+      { id: 'kid2Age', label: 'Your age at the second child\'s birth', kind: 'int', def: 36, min: 18, max: 80, unit2: 'years', smin: 25, smax: 48, sstep: 1, show: function (v) { return kidsN(v) >= 2; } },
+      { id: 'kid3Age', label: 'Your age at the third child\'s birth', kind: 'int', def: 39, min: 18, max: 80, unit2: 'years', smin: 25, smax: 50, sstep: 1, show: function (v) { return kidsN(v) >= 3; } },
+      money('cost0', 'Cost of a child, up to age 5', 15000, 0, 1e7, { unit2: 'a month', smin: 0, smax: 60000, sstep: 1000, show: function (v) { return kidsN(v) >= 1; }, hint: 'Extra costs for each child, in today\'s money: food, health, childcare, nursery.' }),
+      money('cost6', 'Cost of a child, ages 6 to 17', 25000, 0, 1e7, { unit2: 'a month', smin: 0, smax: 100000, sstep: 1000, show: function (v) { return kidsN(v) >= 1; }, hint: 'School fees, activities, tuition and daily costs.' }),
+      money('cost18', 'Cost of a child, ages 18 to 21', 40000, 0, 1e7, { unit2: 'a month', smin: 0, smax: 150000, sstep: 2500, show: function (v) { return kidsN(v) >= 1; }, hint: 'College and living costs. If you keep a separate education fund, enter only what is not covered by it.' }),
+      rate('kidInfl', 'Yearly rise in child costs', 8, { max: 20, smax: 14, sstep: 0.5, show: function (v) { return kidsN(v) >= 1; }, hint: 'Education and childcare costs have tended to rise faster than general prices.' }),
+      money('loan1e', 'Loan 1: monthly EMI', 0, 0, 1e7, { unit2: 'a month', smin: 0, smax: 150000, sstep: 1000 }),
+      { id: 'loan1m', label: 'Loan 1: months left', kind: 'int', def: 0, min: 0, max: 480, unit2: 'months', smin: 0, smax: 240, sstep: 1, show: function (v) { return v.loan1e > 0; } },
+      money('loan2e', 'Loan 2: monthly EMI', 0, 0, 1e7, { unit2: 'a month', smin: 0, smax: 150000, sstep: 1000, show: function (v) { return v.loan1e > 0; } }),
+      { id: 'loan2m', label: 'Loan 2: months left', kind: 'int', def: 0, min: 0, max: 480, unit2: 'months', smin: 0, smax: 240, sstep: 1, show: function (v) { return v.loan2e > 0; } },
+      money('big1', 'A big one-off cost (car, wedding, home work)', 0, 0, 1e10, { smin: 0, smax: 10000000, sstep: 100000, words: true, hint: 'Today\'s money. It rises with inflation until the year you enter.' }),
+      { id: 'big1Age', label: 'Your age at that cost', kind: 'int', def: 40, min: 0, max: 100, unit2: 'years', smin: 30, smax: 70, sstep: 1, show: function (v) { return v.big1 > 0; } },
+      money('big2', 'A second big one-off cost', 0, 0, 1e10, { smin: 0, smax: 10000000, sstep: 100000, words: true, show: function (v) { return v.big1 > 0; } }),
+      { id: 'big2Age', label: 'Your age at the second cost', kind: 'int', def: 45, min: 0, max: 100, unit2: 'years', smin: 30, smax: 70, sstep: 1, show: function (v) { return v.big2 > 0; } },
+      money('invNow', 'Investments today', 4000000, 0, 1e10, { smin: 0, smax: 50000000, sstep: 100000, words: true, hint: 'Money you can invest for this plan, kept apart from the emergency fund.' }),
+      money('emergency', 'Emergency fund today', 500000, 0, 1e10, { smin: 0, smax: 5000000, sstep: 25000 }),
+      rate('ret', 'Yearly return on investments, after tax', 8, { max: 25, smax: 14, sstep: 0.1, chips: [6, 8, 10], hint: 'An example, not a forecast. Real returns change every year and can be negative.' })
+    ],
+    run: function (v) {
+      var C = CF(), s = C.simulate(v);
+      if (s.error) return { error: s.error };
+      var sc = C.scenarios(v), br = C.bridge(v, s), rows = s.rows, tn = s.tight;
+      var hold = s.shortYears === 0;
+      var msg = hold ? 'On these figures the money <b>holds up</b> every year to age ' + v.retAge + '. You end with about <b>' + S(s.end) + '</b> (' + S(s.endReal) + ' in today\'s money).'
+        : 'On these figures the money <b>runs short from age ' + s.runsOut + '</b>, and there are ' + s.shortYears + ' year' + (s.shortYears > 1 ? 's' : '') + ' where spending is more than the money you have. The sooner and the deeper, the more you would have to change.';
+      var cards = [
+        { l: 'Investments at age ' + v.retAge, v: S(s.end), s: S(s.endReal) + ' in today\'s money', main: 1, tone: s.end < 0 ? 'warn' : '' },
+        { l: 'Average saving each month', v: I(Math.round(s.avgSave)), s: 'in today\'s money, across all years' },
+        { l: 'Tightest year', v: 'Age ' + tn.age, s: I(Math.round(tn.realSurplus / 12)) + ' a month left, in today\'s money', tone: tn.realSurplus < 0 ? 'warn' : '' },
+        { l: 'Years of overspending', v: String(s.shortYears), s: s.shortYears ? 'the money is below zero from age ' + s.runsOut : 'the balance stays above zero', tone: s.shortYears ? 'warn' : '' },
+        { l: 'Emergency fund cover', v: s.cover.toFixed(1).replace(/\.0$/, '') + ' months', s: 'of living costs and EMIs today', tone: s.cover < 3 ? 'warn' : '' }
+      ];
+      var res = {
+        msg: msg, cards: cards,
+        charts: [
+          { type: 'line', x: rows.map(function (r) { return r.age; }), series: [{ name: 'Spending, with children and loans', c: 'w', vals: rows.map(function (r) { return r.realOutgo; }), dash: true }, { name: 'Money coming in', c: 'a', vals: rows.map(function (r) { return r.realIncome; }) }], desc: 'Money in and money out each year, in today\'s money. When the dashed line is above the solid one, the year runs at a loss.', tipPrefix: 'Age ', axis: 'Horizontal axis: your age.' },
+          { type: 'line', x: rows.map(function (r) { return r.age; }), series: [{ name: 'In the money of that year', c: 'b', vals: rows.map(function (r) { return r.balance; }), dash: true }, { name: 'In today\'s money', c: 'a', vals: rows.map(function (r) { return r.realBalance; }) }], desc: 'Your investments at the end of each year.', tipPrefix: 'Age ', axis: 'Horizontal axis: your age.' }
+        ],
+        sens: [{ title: 'What if things go less well?', head: ['Case', 'Investments at age ' + v.retAge + ', today\'s money', 'Years of overspending'], rows: sc.map(function (x) { return [x.name, x.error ? '-' : S(x.endReal), x.error ? '-' : (x.shortYears ? x.shortYears + ' (from age ' + x.runsOut + ')' : 'None')]; }) }],
+        notes: ['<a href="calculator-simple.html#' + hashFor(v, br) + '">Continue to the retirement plan calculator with these figures</a>. It takes your age, savings today, the first year\'s saving per month (' + I(br.sip) + ') and a yearly rise (' + br.step + '%) that gives about the same pot. This is an approximation, and you can change every box there.',
+          'Income, costs and returns are steady yearly figures here. Real life has job changes, health costs and market falls, which is why the table above tests a few of them. Everything is a planning aid and not advice.'],
+        table: { head: ['Year', 'Age', 'Income', 'Spending', 'Left over', 'Investments at year end', 'Investments in today\'s money'], rows: rows.map(function (r) { return [r.year, r.age, r.income, r.outgo, r.surplus, r.balance, r.realBalance]; }), money: [2, 3, 4, 5, 6] }
+      };
+      return res;
+    }
+  };
+  function hashFor(v, br) {
+    var o = { age: Math.round(v.age), retAge: Math.round(v.retAge), savings: Math.round(v.invNow || 0), sip: br.sip, sipStep: br.step, dependents: Math.round(v.kids || 0), monthlyExp: Math.round((v.living || 0) + (v.extraYear || 0) / 12) };
+    if (v.pAge > 0) { o.couple = true; o.spAge = Math.round(v.pAge); }
+    return btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  }
 
   /* ================= FD and RD ================= */
   D.fdrd = {
@@ -935,7 +1282,8 @@
     var h = '';
     if (res.msg) h += '<div class="fc-msg">' + res.msg + '</div>';
     h += '<div class="fc-cards">' + res.cards.map(function (c, i) { return '<div class="fc-card' + (c.main ? ' main' : '') + (c.tone === 'warn' ? ' warn' : '') + '"><div class="fc-l">' + esc(c.l) + '</div><div class="fc-v">' + esc(c.v) + '</div>' + (c.s ? '<div class="fc-s">' + esc(c.s) + '</div>' : '') + '</div>'; }).join('') + '</div>';
-    if (res.chart) h += '<figure class="fc-fig"><div class="fc-leg" id="fc-leg"></div><div class="fc-svgw" id="fc-svg"></div><figcaption>' + esc(res.chart.desc || '') + ' Horizontal axis: years from today.</figcaption></figure>';
+    var chs = res.charts || (res.chart ? [res.chart] : []);
+    chs.forEach(function (ch, ci) { h += '<figure class="fc-fig"' + (ci ? ' style="margin-top:14px"' : '') + '><div class="fc-leg" id="fc-leg' + (ci ? ci + 1 : '') + '"></div><div class="fc-svgw" id="fc-svg' + (ci ? ci + 1 : '') + '"></div><figcaption>' + esc(ch.desc || '') + ' ' + esc(ch.axis || 'Horizontal axis: years from today.') + '</figcaption></figure>'; });
     (res.sens ? (Array.isArray(res.sens) ? res.sens : [res.sens]) : []).forEach(function (sn) { h += '<div class="fc-sens"><h3>' + esc(sn.title) + '</h3><div class="fc-tw"><table><thead><tr>' + sn.head.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + sn.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>'; });
     if (res.notes) h += res.notes.map(function (n) { return '<p class="fc-note">' + n + '</p>'; }).join('');
     if (res.table) {
@@ -946,7 +1294,7 @@
     h += '<div class="fc-act2"><button type="button" class="btn ghost small" id="fc-copy">Copy a link to this result</button><span class="fc-mini">The link holds your numbers in its address. Nothing is sent to us.</span></div>';
     out.innerHTML = h;
     els.last = res;
-    if (res.chart) FC.drawChart(res.chart, els.out.querySelector('#fc-svg'), els.out.querySelector('#fc-leg'));
+    chs.forEach(function (ch, ci) { FC.drawChart(ch, els.out.querySelector('#fc-svg' + (ci ? ci + 1 : '')), els.out.querySelector('#fc-leg' + (ci ? ci + 1 : ''))); });
     var csv = out.querySelector('#fc-csv'); if (csv) csv.addEventListener('click', function () { downloadCsv(res.table); });
     var cp = out.querySelector('#fc-copy'); if (cp) cp.addEventListener('click', copyLink);
     window.dispatchEvent(new Event('fc-rendered'));
