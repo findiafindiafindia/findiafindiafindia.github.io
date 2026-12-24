@@ -734,3 +734,10 @@ a.btn.fc-jump{display:none}
   .sitenav .mp.two .ms:nth-child(3){border-top:1px solid var(--line);margin-top:4px;padding-top:2px}
 }
 @media (hover:hover) and (min-width:801px) and (max-width:900px){.sitenav .mp.two{min-width:290px}}
+
+/* market test panel on the family cash-flow planner */
+.cf-mc{margin:18px 0;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.cf-mc h3{margin:0 0 6px}
+.cf-mc p{margin:0 0 12px;color:var(--muted);font-size:14.5px;line-height:1.5}
+.cf-mc #cf-mc-out{margin-top:14px}
+.cf-mc #cf-mc-out .fc-cards{margin-top:10px}

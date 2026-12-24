@@ -51,6 +51,8 @@ function genPaths(p){
         medU=new Float64Array(n*Y), ltcU=new Float64Array(n*Y);
   const rngH=mulberry32((Math.floor(p.seed)||1)*7919+13);   // separate stream: health shocks don't change market paths
   for(let j=0;j<n*Y;j++){medU[j]=rngH();ltcU[j]=rngH();}
+  /* optional job-loss draws for a year-by-year saving path: their own stream, made only when asked for, so nothing else moves */
+  let jobU=null; if(p.savePath&&p.jobProb>0){ const rngJ=mulberry32((Math.floor(p.seed)||1)*1299709+31); jobU=new Float64Array(n*Y); for(let j=0;j<n*Y;j++) jobU[j]=rngJ(); }
   const df=Math.max(3,Math.round(X(p,'dfT',5))), tScale=Math.sqrt((df-2)/df);
   const tDraw=()=>{const z=N();let c=0;for(let k=0;k<df;k++){const x=N();c+=x*x;}return z/Math.sqrt(c/df)*tScale;};
   const M=modalAge(p), GB=X(p,'gompB',GOMP_B), blk=Math.max(1,Math.round(X(p,'blockLen',6)));
@@ -89,7 +91,7 @@ function genPaths(p){
   }
   const phZ=new Float64Array(n), Nph=makeNormal(mulberry32((Math.floor(p.seed)||1)*104729+7));   // own stream: the timing of slower years never changes market paths
   for(let j=0;j<n;j++) phZ[j]=Nph();
-  return {n,Y,eq,intl,gold,debt,infl,death,medU,ltcU,phZ};
+  return {n,Y,eq,intl,gold,debt,infl,death,medU,ltcU,phZ,jobU};
 }
 
 /* ---------- Tax (FY 2026-27, new regime) ---------- */
@@ -315,6 +317,12 @@ function simulate(p,P,s,ov,out,rec){
     if(!isRet){
       const sx=Math.pow(1+p.sipStep/100,i);
       contrib=sip*12*sx;
+      /* optional saving path: what is left each year in today's money (can be negative), carried at the simulated price level.
+         A job loss takes away some months of the earner's income in that year. */
+      if(p.savePath&&i<p.savePath.length){
+        contrib=p.savePath[i]*cum;
+        if(P.jobU&&p.jobProb>0&&P.jobU[b+i]<p.jobProb/100&&p.saveInc) contrib-=(p.saveInc[i]||0)*cum*Math.min(12,p.jobMonths||0)/12;
+      }
       const e=p.epfMonthly*12*(egr==null?sx:Math.pow(1+egr/100,i)), pp=Math.min(ppfCap,p.ppfYearly), nn=p.npsMonthly*12*(ngr==null?sx:Math.pow(1+ngr/100,i));
       epf+=e; ppf+=pp; nps+=nn; acct=e+pp+nn;
     }

@@ -590,7 +590,7 @@
       bal = open * (open > 0 ? 1 + ret : 1) + surplus * (surplus > 0 ? 1 + ret / 2 : 1);
       if (bal < 0) { shortYears++; if (runsOut == null) runsOut = a; }
       var dY = Math.pow(1 + infl, t + 1);
-      rows.push({ year: t + 1, age: a, income: incomeT + inflow, outgo: outgo, surplus: surplus, balance: bal,
+      rows.push({ year: t + 1, age: a, realYou: you / cI, income: incomeT + inflow, outgo: outgo, surplus: surplus, balance: bal,
         realIncome: (incomeT + inflow) / cI, realOutgo: outgo / cI, realSurplus: surplus / cI, realBalance: bal / dY, living: living, kids: kidCost, emi: emi, big: big });
     }
     var last = rows[rows.length - 1], tight = rows[0], sumS = 0;
@@ -894,7 +894,8 @@
       { title: '4. Spending', sub: 'Living costs and how prices rise', open: true, ids: ['living', 'extraYear', 'infl'] },
       { title: '5. Children', sub: 'How many, when, and what each stage costs', ids: ['kids', 'kid1Age', 'kid2Age', 'kid3Age', 'cost0', 'cost6', 'cost18', 'kidInfl'] },
       { title: '6. Loans and big one-off costs', sub: 'EMIs with months left, and costs like a car or a wedding', ids: ['loan1e', 'loan1m', 'loan2e', 'loan2m', 'big1', 'big1Age', 'big2', 'big2Age'] },
-      { title: '7. What you have saved', sub: 'Investments, emergency fund and returns', ids: ['invNow', 'emergency', 'ret'] }
+      { title: '7. What you have saved', sub: 'Investments, emergency fund and returns', ids: ['invNow', 'emergency', 'ret'] },
+      { title: '8. After you stop earning (for the market test)', sub: 'Used only when you press Run the market test', ids: ['lifeAge', 'postMonthly', 'postPremium', 'postHealth', 'mix', 'jobOn', 'jobProb', 'jobMonths'] }
     ],
     inputs: [
       { id: 'age', label: 'Your age today', kind: 'int', def: 30, min: 18, max: 80, unit2: 'years', smin: 20, smax: 60, sstep: 1 },
@@ -936,11 +937,20 @@
       { id: 'big2Age', label: 'Your age at the second cost', kind: 'int', def: 45, min: 0, max: 100, unit2: 'years', smin: 30, smax: 70, sstep: 1, show: function (v) { return v.big2 > 0; } },
       money('invNow', 'Investments today', 4000000, 0, 1e10, { smin: 0, smax: 50000000, sstep: 100000, words: true, hint: 'Money you can invest for this plan, kept apart from the emergency fund.' }),
       money('emergency', 'Emergency fund today', 500000, 0, 1e10, { smin: 0, smax: 5000000, sstep: 25000 }),
-      rate('ret', 'Yearly return on investments, after tax', 8, { max: 25, smax: 14, sstep: 0.1, chips: [6, 8, 10], hint: 'An example, not a forecast. Real returns change every year and can be negative.' })
+      rate('ret', 'Yearly return on investments, after tax', 8, { max: 25, smax: 14, sstep: 0.1, chips: [6, 8, 10], hint: 'An example, not a forecast. Real returns change every year and can be negative.' }),
+      { id: 'lifeAge', label: 'Plan the money to your age', kind: 'int', def: 90, min: 60, max: 110, unit2: 'years', smin: 80, smax: 100, sstep: 1, hint: 'The market test checks that the money lasts to this age.' },
+      money('postMonthly', 'Spending each month after you stop earning', 60000, 0, 1e8, { unit2: 'a month', smin: 10000, smax: 400000, sstep: 2500, hint: 'In today\'s money, without medical costs, which come next. Children may have left home by then and some costs may have ended, so it need not match your spending now.' }),
+      money('postPremium', 'Health insurance premiums each year', 30000, 0, 1e8, { unit2: 'a year', smin: 0, smax: 300000, sstep: 5000, hint: 'The family\'s premiums once you stop earning, in today\'s money. They rise faster than prices and jump with age bands.' }),
+      money('postHealth', 'Other health costs each year', 15000, 0, 1e8, { unit2: 'a year', smin: 0, smax: 300000, sstep: 5000, hint: 'Routine visits, medicines and tests that insurance does not pay. Rare big events are added by the test on its own.' }),
+      sel('mix', 'Share of equity in your investments', 'high', [['low', '40% falling to 30% as you age'], ['mid', '60% falling to 40%'], ['high', '70% falling to 50% (the retirement calculators\' default)']], { hint: '"Equity" here means a blended mix of pure equity, hybrid and multi-asset funds, and "debt" means FDs, government bonds and the like. We do not name or recommend any fund. A SEBI-registered investment adviser can help you choose what fits you.' }),
+      sel('jobOn', 'Include the risk of losing your job?', 'no', [['no', 'No, test the markets only'], ['yes', 'Yes, with a yearly chance']], { hint: 'When on, each year has a chance that you lose some months of your pay, and the test shows how the plan copes.' }),
+      rate('jobProb', 'Chance of a job loss in any year', 4, { max: 30, smax: 15, sstep: 0.5, show: function (v) { return v.jobOn === 'yes'; }, hint: 'An assumption of yours. Pick something you think fits your field.' }),
+      { id: 'jobMonths', label: 'Months without pay each time', kind: 'int', def: 6, min: 1, max: 24, unit2: 'months', smin: 1, smax: 18, sstep: 1, show: function (v) { return v.jobOn === 'yes'; }, hint: 'Your living costs carry on, so the months without pay come straight out of your savings.' }
     ],
     run: function (v) {
       var C = CF(), s = C.simulate(v);
       if (s.error) return { error: s.error };
+      window.CASHFLOW_LAST = { v: v, s: s };
       var sc = C.scenarios(v), br = C.bridge(v, s), rows = s.rows, tn = s.tight;
       var hold = s.shortYears === 0;
       var msg = hold ? 'On these figures the money <b>holds up</b> every year to age ' + v.retAge + '. You end with about <b>' + S(s.end) + '</b> (' + S(s.endReal) + ' in today\'s money).'
@@ -961,6 +971,7 @@
         sens: [{ title: 'What if things go less well?', head: ['Case', 'Investments at age ' + v.retAge + ', today\'s money', 'Years of overspending'], rows: sc.map(function (x) { return [x.name, x.error ? '-' : S(x.endReal), x.error ? '-' : (x.shortYears ? x.shortYears + ' (from age ' + x.runsOut + ')' : 'None')]; }) }],
         notes: ['<a href="calculator-simple.html#' + hashFor(v, br) + '">Continue to the retirement plan calculator with these figures</a>. It takes your age, savings today, the first year\'s saving per month (' + I(br.sip) + ') and a yearly rise (' + br.step + '%) that gives about the same pot. This is an approximation, and you can change every box there.',
           'Income, costs and returns are steady yearly figures here. Real life has job changes, health costs and market falls, which is why the table above tests a few of them. Everything is a planning aid and not advice.'],
+        extra: '<section class="cf-mc" aria-labelledby="cf-mc-h"><h3 id="cf-mc-h">Now test it against market ups and downs</h3><p>The numbers above use one steady return. Real markets do not. This runs your year-by-year saving through the same simulation as the retirement calculators, 2,000 different futures, and carries on into your years after you stop earning. Set the boxes in group 8 first.</p><button type="button" class="btn green" id="cf-mc-run">Run the market test</button><div id="cf-mc-out" aria-live="polite"></div></section>',
         table: { head: ['Year', 'Age', 'Income', 'Spending', 'Left over', 'Investments at year end', 'Investments in today\'s money'], rows: rows.map(function (r) { return [r.year, r.age, r.income, r.outgo, r.surplus, r.balance, r.realBalance]; }), money: [2, 3, 4, 5, 6] }
       };
       return res;
@@ -1286,6 +1297,7 @@
     chs.forEach(function (ch, ci) { h += '<figure class="fc-fig"' + (ci ? ' style="margin-top:14px"' : '') + '><div class="fc-leg" id="fc-leg' + (ci ? ci + 1 : '') + '"></div><div class="fc-svgw" id="fc-svg' + (ci ? ci + 1 : '') + '"></div><figcaption>' + esc(ch.desc || '') + ' ' + esc(ch.axis || 'Horizontal axis: years from today.') + '</figcaption></figure>'; });
     (res.sens ? (Array.isArray(res.sens) ? res.sens : [res.sens]) : []).forEach(function (sn) { h += '<div class="fc-sens"><h3>' + esc(sn.title) + '</h3><div class="fc-tw"><table><thead><tr>' + sn.head.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + sn.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>'; });
     if (res.notes) h += res.notes.map(function (n) { return '<p class="fc-note">' + n + '</p>'; }).join('');
+    if (res.extra) h += res.extra;
     if (res.table) {
       var money = res.table.money || [];
       h += '<details class="fc-tab"><summary>Year by year table</summary><div class="fc-tw"><table><thead><tr>' + res.table.head.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' +
