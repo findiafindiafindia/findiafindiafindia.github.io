@@ -1003,6 +1003,19 @@ $("loadFile").addEventListener("change",async e=>{
     else {const s=localStorage.getItem(STORE_KEY); if(s) v={...v,...JSON.parse(s)};}
   }catch(e){}
   $("mode").value=document.body.dataset.mode||"simple";
+  let imported=null, impAsOf="";
+  try{                                                    // numbers handed over by the Import your holdings page, used once
+    const raw=localStorage.getItem("findia_import");
+    if(raw){ localStorage.removeItem("findia_import"); const q=JSON.parse(raw), ok=(x,lo,hi)=>typeof x==="number"&&isFinite(x)&&x>=lo&&x<=hi;
+      if(q&&typeof q==="object"){ imported={}; if(typeof q.asOf==="string") impAsOf=q.asOf.replace(/[^0-9A-Za-z \-\/]/g,"").slice(0,20);
+        if(ok(q.savings,0,1e12)) {v.savings=Math.round(q.savings); imported.savings=v.savings;}
+        if(ok(q.eqPre,0,100)) {v.eqPre=Math.round(q.eqPre); imported.eqPre=v.eqPre;}
+        if(ok(q.goldPct,0,50)) {v.goldPct=Math.round(q.goldPct); imported.goldPct=v.goldPct;}
+        if(ok(q.intlShare,0,100)) {v.intlShare=Math.round(q.intlShare); imported.intlShare=v.intlShare;}
+        if(v.eqPre+v.goldPct>100) v.eqPre=100-v.goldPct;
+        if(!Object.keys(imported).length) imported=null; } }
+  }catch(e){ imported=null; }
   setForm(v);
+  if(imported){ const el=$("status"); if(el) el.textContent="Filled from your statement"+(impAsOf?" (as on "+impAsOf+")":"")+": savings and your starting mix. Everything else is as you had it. Check the boxes, then press Calculate."; }
   if(/[?&]run=1/.test(location.search)) setTimeout(()=>$("runBtn").click(),200);     // story links open a plan and calculate straight away
 })();

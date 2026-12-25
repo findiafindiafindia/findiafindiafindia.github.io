@@ -741,3 +741,18 @@ a.btn.fc-jump{display:none}
 .cf-mc p{margin:0 0 12px;color:var(--muted);font-size:14.5px;line-height:1.5}
 .cf-mc #cf-mc-out{margin-top:14px}
 .cf-mc #cf-mc-out .fc-cards{margin-top:10px}
+/* Import your holdings */
+.imp-steps{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px;font-size:13px;color:var(--muted)}.imp-steps span{border:1px solid var(--line);border-radius:999px;padding:3px 12px}.imp-steps .on{background:var(--brand-soft);color:var(--text);border-color:var(--brand)}
+.imp-card{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--card);margin:0 0 16px}
+.imp-drop{border:2px dashed var(--line);border-radius:12px;padding:26px 14px;text-align:center;cursor:pointer;margin:6px 0 14px;background:var(--input)}.imp-drop:hover,.imp-drop.hot,.imp-drop:focus-visible{border-color:var(--brand);outline:none}.imp-link{color:var(--brand);text-decoration:underline}
+.imp-file{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:0 0 8px;font-size:14px}.imp-fn{font-weight:600;word-break:break-all}.imp-fs{flex:1 1 200px;color:var(--muted)}.imp-file.done .imp-fs{color:var(--good)}.imp-file.fail .imp-fs,.imp-file.pw .imp-fs{color:var(--bad)}
+.btn.small{padding:4px 10px;font-size:13px;min-height:0}
+.imp-bar{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--line);margin:10px 0 8px}.imp-bar span{display:block;min-width:2px;box-shadow:inset -2px 0 0 var(--card)}
+.imp-leg{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}.imp-leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.imp-eq{margin:6px 0 12px}.imp-chk{font-size:14px}
+.imp-tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:0 0 10px}.imp-t{width:100%;border-collapse:collapse;font-size:14px}.imp-t th,.imp-t td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}.imp-t th{background:var(--band1);font-size:13px;position:sticky;top:0}.imp-t .num{text-align:right;white-space:nowrap}.imp-t tr.off{opacity:.5}.imp-t tr.chk td{background:rgba(240,195,109,.12)}
+.imp-t select,.imp-t input[type=number],.imp-t input[type=date]{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--input);color:var(--text);padding:4px 6px;max-width:100%}.imp-t input[type=number]{width:64px;text-align:right}
+.imp-nm{font-weight:600}.imp-w{color:#b7791f;cursor:help}.imp-fl{font-size:12.5px;color:#8a5a00;margin-top:3px}:root[data-theme="dark"] .imp-fl{color:#f0d48a}.imp-why{opacity:.8}
+.imp-use{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:760px){.imp-use{grid-template-columns:1fr}}.imp-use h3{margin:0 0 6px}
+.imp-more{margin-top:14px}.imp-more summary{cursor:pointer;font-weight:600}.imp-more select{font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--input);color:var(--text);padding:3px 6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
