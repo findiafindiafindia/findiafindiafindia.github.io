@@ -1,0 +1,11 @@
+Import your holdings: what goes where
+
+Main folder (all of these):   every .html file, and isin-cat.json
+assets folder:                import.js, pdf.min.js, pdf.worker.min.js, pdfjs-LICENSE.txt, site.css, calc.js
+Then hard-refresh with Ctrl+Shift+R.
+
+isin-cat.json is the list of scheme categories and AMFI codes built from AMFI's public NAVAll.txt file.
+It goes stale as new funds launch. build_isin_cat.py rebuilds it, the same way build_funds.py rebuilds fund-list.json.
+If you already refresh fund-list.json with a GitHub action, add this script to the same action.
+
+pdf.js (Mozilla, Apache-2.0) is included unmodified. Its licence text is pdfjs-LICENSE.txt.
