@@ -74,6 +74,7 @@
   if (typeof document !== 'undefined') document.addEventListener('click', function (ev) {
     var b = ev.target && ev.target.closest ? ev.target.closest('#cf-mc-run') : null; if (!b) return;
     var last = window.CASHFLOW_LAST, host = document.getElementById('cf-mc-out'); if (!last || !host) return;
+    if (!(Math.round(last.v.lifeAge) > Math.round(last.v.retAge))) { host.innerHTML = '<p class="fc-note" role="alert">Set the age to plan the money to (group 8) later than the age you stop earning, then run the test again.</p>'; return; }
     b.disabled = true; b.textContent = 'Running 2,000 futures...'; host.innerHTML = '';
     setTimeout(function () {
       try { render(host, runPlan(last.v, last.s, 2000, 20261), last); }
