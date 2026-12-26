@@ -460,6 +460,75 @@
     return rows;
   };
 
+  /* ---------- XIRR: the yearly rate that matches your purchases and withdrawals, on their dates, to today's value ---------- */
+  function dayNo(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 : null; }
+  /* flows: [[dayNumber, amount], ...], money you put in is negative, money you got back (and today's value) is positive. Same day count as Excel (365). */
+  CAS.xirr = function (flows) {
+    var pos = false, neg = false, t0 = Infinity, i;
+    for (i = 0; i < flows.length; i++) { if (!isFinite(flows[i][0]) || !isFinite(flows[i][1])) return null; if (flows[i][1] > 0) pos = true; else if (flows[i][1] < 0) neg = true; if (flows[i][0] < t0) t0 = flows[i][0]; }
+    if (!pos || !neg) return null;
+    function f(r) { var sum = 0, k; for (k = 0; k < flows.length; k++) sum += flows[k][1] / Math.pow(1 + r, (flows[k][0] - t0) / 365); return sum; }
+    var lo = -0.999999, hi = 1, flo = f(lo), fhi = f(hi), n = 0;
+    while (flo * fhi > 0 && hi < 1e6 && n++ < 40) { hi *= 2; fhi = f(hi); }
+    if (!(flo * fhi <= 0) || !isFinite(flo) || !isFinite(fhi)) return null;
+    for (i = 0; i < 300; i++) {
+      var mid = (lo + hi) / 2, fm = f(mid);
+      if (fm === 0 || (hi - lo) < 1e-13) return mid;
+      if (flo * fm < 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+    }
+    return (lo + hi) / 2;
+  };
+  /* the cash flows of one scheme, or {why} when they cannot be trusted */
+  CAS.schemeFlows = function (f, asOf) {
+    if (!f || !f.txns || !f.txns.length) return { why: 'none', msg: 'This statement has no dated transactions for it.' };
+    if (Math.abs(+f.open || 0) > 0.0005) return { why: 'partial', msg: 'You held units before this statement starts, and it does not say what they were worth then.' };
+    if ((f.flags || []).some(function (x) { return /units do not add up|closing balance line not found/.test(x); })) return { why: 'check', msg: 'The units on this fund do not add up, so a rate would be wrong.' };
+    var fl = [], i, x, a, d;
+    for (i = 0; i < f.txns.length; i++) {
+      x = f.txns[i]; d = dayNo(x.date); a = Math.abs(+x.amount || 0);
+      if (d == null) return { why: 'check', msg: 'A transaction date could not be read.' };
+      if (!a) continue;
+      if (/^(PURCHASE|PURCHASE_SIP|SWITCH_IN|SWITCH_IN_MERGER|SEGREGATION)$/.test(x.type) && x.units > 0) fl.push([d, -a]);
+      else if (/^(REDEMPTION|SWITCH_OUT|SWITCH_OUT_MERGER)$/.test(x.type) && x.units < 0) fl.push([d, a]);
+      else if (x.type === 'DIV_PAYOUT') fl.push([d, a]);
+      else if (x.type === 'REVERSAL' && x.units != null && x.units !== 0) fl.push([d, x.units < 0 ? a : -a]);   /* a rejected purchase, money returned */
+      /* reinvested dividends, tax lines and other notes are not new money, so they are left out */
+    }
+    var end = dayNo(f.navDate) != null ? dayNo(f.navDate) : dayNo(asOf);
+    if (end == null) return { why: 'check', msg: 'The statement date could not be read.' };
+    var val = f.value != null ? +f.value : (f.nav != null ? (+f.close || 0) * f.nav : null);
+    if (val == null) return { why: 'check', msg: 'No valuation was found for it.' };
+    if (val > 0) fl.push([end, val]);
+    if (fl.length < 2) return { why: 'none', msg: 'Not enough transactions.' };
+    return { flows: fl, end: end, value: val };
+  };
+  /* rate for each included scheme and for the whole set of schemes whose full history is in the statement */
+  CAS.returns = function (rows, include, asOf) {
+    var by = {}, all = [], covered = 0, totalVal = 0, nCov = 0, minD = Infinity, maxD = -Infinity, invested = 0;
+    rows.forEach(function (r) {
+      if (include && include[r.id] === false) return;
+      var v = +r.value || 0; if (v > 0) totalVal += v;
+      if (!r.fundRef) { by[r.id] = { state: 'none', msg: 'Shares, bonds and demat holdings have no purchase dates in a CAS.' }; return; }
+      var sf = CAS.schemeFlows(r.fundRef, asOf);
+      if (!sf.flows) { by[r.id] = { state: sf.why, msg: sf.msg }; return; }
+      var first = Infinity, last = -Infinity, k; sf.flows.forEach(function (z) { if (z[0] < first) first = z[0]; if (z[0] > last) last = z[0]; });
+      var rate = CAS.xirr(sf.flows), days = sf.end - first;
+      if (rate == null) { by[r.id] = { state: 'check', msg: 'A rate could not be worked out for it.' }; return; }
+      by[r.id] = { state: days < 365 ? 'short' : 'ok', rate: rate, years: days / 365, msg: days < 365 ? 'Less than a year of history, so the yearly rate can mislead.' : '' };
+      sf.flows.forEach(function (z) { all.push(z); if (z[1] < 0) invested += -z[1]; if (z[0] < minD) minD = z[0]; if (z[0] > maxD) maxD = z[0]; });
+      covered += Math.max(0, sf.value); nCov++;
+    });
+    var port = { rate: null, years: 0, covered: covered, total: totalVal, n: nCov, invested: invested, reason: '' };
+    if (!nCov) port.reason = 'none';
+    else {
+      port.years = (maxD - minD) / 365;
+      var endD = -Infinity; all.forEach(function (z) { if (z[0] > endD) endD = z[0]; });
+      if (endD - minD < 180) port.reason = 'short';
+      else { port.rate = CAS.xirr(all); if (port.rate == null) port.reason = 'fail'; }
+    }
+    return { byId: by, portfolio: port };
+  };
+
   /* ---------- totals by class ---------- */
   CAS.totals = function (rows, include) {
     var t = { total: 0, eq: 0, debt: 0, liq: 0, gold: 0, other: 0, hybridEq: 0, hybridDebt: 0, intl: 0, arb: 0, byClass: {} }, any = 0;
@@ -575,7 +644,7 @@
     '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/></patternFill></fill></fills>' +
     '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="9"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<cellXfs count="10"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
     '<xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>' +
@@ -583,7 +652,8 @@
     '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
     '<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
     '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
-    '<xf numFmtId="164" fontId="0" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    '<xf numFmtId="164" fontId="0" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/>' +
+    '<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   /* sheet: {name, widths:[..], rows:[[cell,...]]}; cell: value | {v, s, d(date iso)} */
   function sheetXml(sh) {
     var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0">' + (sh.freeze ? '<pane ySplit="' + sh.freeze + '" topLeftCell="A' + (sh.freeze + 1) + '" activePane="bottomLeft" state="frozen"/>' : '') + '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>';
@@ -654,6 +724,31 @@
   function inr(x) { x = Math.round(+x || 0); return '\u20B9' + x.toLocaleString('en-IN'); }
   function words(x) { x = +x || 0; if (x >= 1e7) return '\u20B9' + (x / 1e7).toFixed(2) + ' crore'; if (x >= 1e5) return '\u20B9' + (x / 1e5).toFixed(2) + ' lakh'; return inr(x); }
   function pct(x) { return (Math.round(x * 10) / 10) + '%'; }
+  function xp(r) { var v = Math.round(r * 1000) / 10; return (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(1) + '%'; }
+  var XIRR_HOW = '<details class="imp-xh"><summary>How this is worked out</summary><p>XIRR is the yearly rate that makes every purchase, SIP, switch and withdrawal in your statement, on its actual date, add up to what the funds are worth today. Dividends paid out count as money back. Dividends that were reinvested are not new money, so they are left out.</p>' +
+    '<p>Only funds whose whole history is in the statement are used. A fund you already held before the statement starts is left out, because the statement does not say what it was worth on its first date. A detailed statement from the very beginning (choose the earliest date) includes them.</p>' +
+    '<p>It uses the amounts printed in the statement. It shows what happened in the past, after fund costs. It leaves out your own tax and any exit load on units you still hold. It is not a forecast, and it is not a reason to buy or sell any fund. For advice about your own situation, speak to a SEBI-registered investment adviser.</p></details>';
+  function xirrCell(x) {
+    if (!x) return '<td class="num">\u2013</td>';
+    if (x.rate != null) return '<td class="num"' + (x.msg ? ' title="' + esc(x.msg) + '"' : '') + '>' + xp(x.rate) + (x.state === 'short' ? '*' : '') + '</td>';
+    return '<td class="num imp-na" title="' + esc(x.msg || '') + '">\u2013</td>';
+  }
+  function xirrBadge(R, t) {
+    var P = R.portfolio, h;
+    if (P.rate != null) {
+      var cov = t.total > 0 ? Math.round(P.covered / t.total * 100) : 0;
+      h = '<div class="imp-xirr" role="note"><div class="k">Your XIRR</div><div class="v">' + xp(P.rate) + ' <span>a year</span></div>' +
+          '<div class="s">Worked out from ' + words(P.invested) + ' put in over ' + (P.years >= 1 ? P.years.toFixed(1) + ' years' : Math.round(P.years * 12) + ' months') + ', across ' + P.n + ' fund' + (P.n === 1 ? '' : 's') + ' whose full history is in the statement. That is <b>' + cov + '%</b> of the value of your holdings.</div>' + XIRR_HOW + '</div>';
+    } else {
+      var st = {}, k; Object.keys(R.byId).forEach(function (id) { st[R.byId[id].state] = (st[R.byId[id].state] || 0) + 1; });
+      var why = P.reason === 'short' ? 'The history in this statement is under six months, which is too short for a yearly rate to mean much.' :
+        st.partial ? 'The funds in this statement were already held when it begins, and a statement does not say what they were worth then. Ask for a detailed statement from the earliest date to see your XIRR.' :
+        st.none && !st.ok && !st.short ? 'A summary or demat statement has no purchase dates. A detailed statement from CAMS or KFintech, from the earliest date, would show it.' :
+        'A rate could not be worked out from this statement.';
+      h = '<div class="imp-xirr off" role="note"><div class="k">XIRR not available</div><div class="s">' + why + '</div>' + XIRR_HOW + '</div>';
+    }
+    return h;
+  }
   function $(sel, el) { return (el || root).querySelector(sel); }
   function fmtDate(iso) { if (!iso) return ''; var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso); if (!m) return iso; return +m[3] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + m[1]; }
 
@@ -831,7 +926,8 @@
     if (!S.rows.length) { elOut.innerHTML = ''; return; }
     var t = CAS.totals(S.rows, S.inc), res = S.res, nflag = 0;
     S.rows.forEach(function (r) { if (r.flags.length) nflag++; });
-    var h = '<section class="sect imp-card" id="imp-s2"><h2>2. Check what we found</h2>';
+    S.ret = CAS.returns(S.rows, S.inc, res.period.to);
+    var h = '<section class="sect imp-card" id="imp-s2"><h2>2. Check what we found</h2>' + xirrBadge(S.ret, t);
     h += '<p class="sm">' + esc(res.kinds.join(' and ')) + (res.period.to ? ', as on <b>' + esc(fmtDate(res.period.to)) + '</b>' : '') + '. ' + S.rows.length + ' holdings, <b>' + words(t.total) + '</b> in total for the rows ticked. ' +
          (S.lookup ? 'Asset classes come from the AMFI category list dated ' + esc(S.asof || 'recently') + ', then the fund name.' : 'The AMFI category list could not be loaded, so asset classes come from fund names only. Please check them.') + '</p>';
     res.warnings.forEach(function (w) { h += '<div class="warnbox">' + esc(w) + '</div>'; });
@@ -844,7 +940,7 @@
       h += '<p class="imp-eq"><b>Equity share, counting your hybrid funds by their equity part: ' + pct(t.eqPct) + '</b>. Debt side ' + pct(t.total ? t.debt / t.total * 100 : 0) + (t.gold ? ', gold ' + pct(t.gold / t.total * 100) : '') + (t.other ? ', other ' + pct(t.other / t.total * 100) : '') + '.</p>';
     }
     h += '<p><label class="imp-chk"><input type="checkbox" id="imp-only"' + (S.onlyCheck ? ' checked' : '') + '> Show only rows to check</label></p>';
-    h += '<div class="imp-tw"><table class="imp-t"><thead><tr><th><span class="sr">Include</span></th><th>Holding</th><th>Asset class</th><th class="num">Equity part</th><th class="num">Units</th><th class="num">Value</th></tr></thead><tbody>';
+    h += '<div class="imp-tw"><table class="imp-t"><thead><tr><th><span class="sr">Include</span></th><th>Holding</th><th>Asset class</th><th class="num">Equity part</th><th class="num">Units</th><th class="num">Value</th><th class="num" title="Yearly rate on this fund, only when its full history is in the statement">XIRR</th></tr></thead><tbody>';
     S.rows.forEach(function (r) {
       if (S.onlyCheck && !r.flags.length) return;
       var inc = S.inc[r.id] !== false;
@@ -853,9 +949,9 @@
            (r.flags.length ? '<div class="imp-fl">' + r.flags.map(esc).join('<br>') + '</div>' : '') + '<div class="sm imp-why">' + esc(r.why) + '</div></td>' +
            '<td>' + selCls(r) + '</td>' +
            '<td class="num">' + (r.cls === 'HYB' ? '<input type="number" min="0" max="100" step="5" value="' + Math.round((r.eq || 0) * 100) + '" data-f="eq" data-id="' + r.id + '" aria-label="Equity percent inside ' + esc(r.name) + '"> %' : '<span class="sm">' + Math.round((r.eq || 0) * 100) + '%</span>') + '</td>' +
-           '<td class="num">' + (r.qty != null ? (+r.qty).toLocaleString('en-IN', { maximumFractionDigits: 3 }) : '') + '</td><td class="num">' + inr(r.value) + '</td></tr>';
+           '<td class="num">' + (r.qty != null ? (+r.qty).toLocaleString('en-IN', { maximumFractionDigits: 3 }) : '') + '</td><td class="num">' + inr(r.value) + '</td>' + xirrCell(S.ret.byId[r.id]) + '</tr>';
     });
-    h += '</tbody></table></div><p class="sm">Hybrid funds are split by an equity part we assume from their category. Change it if you know the fund\u2019s real mix. Untick a row to leave it out, for example a holding that is not yours to plan with.</p></section>';
+    h += '</tbody></table></div><p class="sm">Hybrid funds are split by an equity part we assume from their category. Change it if you know the fund\u2019s real mix. Untick a row to leave it out, for example a holding that is not yours to plan with. A * beside a rate means less than a year of history, so the yearly rate can mislead. A dash means this statement cannot show a rate for that row. Point at it to see why.</p></section>';
     /* use it */
     var gold = t.total ? t.gold / t.total * 100 : 0, intl = t.eq ? t.intl / t.eq * 100 : 0;
     h += '<section class="sect imp-card" id="imp-s3"><h2>3. Use it</h2>';
@@ -925,9 +1021,10 @@
     fundList.forEach(function (f) { fu.push([f.name, f.amfi || f.code, f.asset, f.tax, '', '', { v: f.nav == null ? '' : f.nav, s: 5 }, f.code]); });
     var po = [['Fund', 'Bucket'].map(function (x) { return { v: x, s: 2 }; })];
     var seen = {}; tk.transactions.forEach(function (x) { var k = x.fund + '|' + x.bucket; if (!seen[k]) { seen[k] = 1; po.push([x.fund, x.bucket]); } });
-    var ho = [['Holding', 'ISIN', 'AMFI code', 'Account or folio', 'Asset class', 'Equity part %', 'Units', 'Price or NAV', 'Value', 'Cost if shown', 'Included', 'Notes'].map(function (x) { return { v: x, s: 2 }; })];
-    S.rows.forEach(function (r) { ho.push([r.name, r.isin, lookupCode(r.isin), r.account, CAS.CLASSES[r.cls], Math.round((r.eq || 0) * 100), { v: r.qty == null ? '' : r.qty, s: 6 }, { v: r.price == null ? '' : r.price, s: 5 }, { v: r.value, s: 5 }, { v: r.cost == null ? '' : r.cost, s: 5 }, S.inc[r.id] === false ? 'No' : 'Yes', r.flags.join(' | ')]); });
+    var ho = [['Holding', 'ISIN', 'AMFI code', 'Account or folio', 'Asset class', 'Equity part %', 'Units', 'Price or NAV', 'Value', 'Cost if shown', 'Included', 'XIRR (full history only)', 'Notes'].map(function (x) { return { v: x, s: 2 }; })];
+    S.rows.forEach(function (r) { ho.push([r.name, r.isin, lookupCode(r.isin), r.account, CAS.CLASSES[r.cls], Math.round((r.eq || 0) * 100), { v: r.qty == null ? '' : r.qty, s: 6 }, { v: r.price == null ? '' : r.price, s: 5 }, { v: r.value, s: 5 }, { v: r.cost == null ? '' : r.cost, s: 5 }, S.inc[r.id] === false ? 'No' : 'Yes', (S.ret && S.ret.byId[r.id] && S.ret.byId[r.id].rate != null) ? { v: Math.round(S.ret.byId[r.id].rate * 10000) / 10000, s: 9 } : '', r.flags.join(' | ')]); });
     ho.push([{ v: 'Total of included rows', s: 7 }, '', '', '', '', '', '', '', { v: Math.round(t.total * 100) / 100, s: 5 }]);
+    if (S.ret && S.ret.portfolio.rate != null) ho.push([{ v: 'XIRR of the funds with full history in the statement', s: 7 }, '', '', '', '', '', '', '', '', '', '', { v: Math.round(S.ret.portfolio.rate * 10000) / 10000, s: 9 }]);
     var chk = [['Holding', 'What to check'].map(function (x) { return { v: x, s: 2 }; })];
     S.rows.forEach(function (r) { r.flags.forEach(function (f) { chk.push([r.name, f]); }); });
     tk.notes.forEach(function (n) { chk.push(['Import note', n]); });
@@ -937,7 +1034,7 @@
       { name: 'Transactions', widths: [12, 44, 16, 20, 13, 10, 12, 14, 18, 3, 3, 3, 3, 60], rows: tx, freeze: 1 },
       { name: 'Funds', widths: [44, 16, 14, 12, 11, 13, 20, 16], rows: fu, freeze: 1 },
       { name: 'Positions', widths: [44, 20], rows: po, freeze: 1 },
-      { name: 'Holdings', widths: [44, 16, 12, 24, 16, 10, 12, 12, 14, 14, 9, 60], rows: ho, freeze: 1 },
+      { name: 'Holdings', widths: [44, 16, 12, 24, 16, 10, 12, 12, 14, 14, 9, 14, 60], rows: ho, freeze: 1 },
       { name: 'Check these', widths: [44, 110], rows: chk, freeze: 1 }
     ];
   }
