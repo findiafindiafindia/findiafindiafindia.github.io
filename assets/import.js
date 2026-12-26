@@ -234,11 +234,12 @@
   var RE_NAVON = new RegExp('NAV\\s+on\\s+(' + DATE_TXT + ')\\s*:?\\s*(?:INR|Rs\\.?|₹)?\\s*([\\d,]+(?:\\.\\d+)?)', 'i');
   var RE_COST = /Total\s+Cost\s+Value\s*:?\s*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)/i;
   var RE_MKT = new RegExp('(?:Market|Valuation)\\s+(?:Value\\s+)?on\\s+(' + DATE_TXT + ')\\s*:?\\s*(?:INR|Rs\\.?|₹)?\\s*([\\d,]+(?:\\.\\d+)?)', 'i');
+  var RE_NOTXN = /no\s+transactions?\s+during/i;
   var RE_AMC = /^(.{2,70}?\s+(?:Mutual\s*Fund|MF)|Franklin\s+Templeton\s+Investments?)\s*$/i;
 
   CAS.parseMFDetailed = function (lines, period) {
     var schemes = [], cur = null, folio = null, amc = '', pan = '', warnings = [], i, line, m;
-    var lastTxn = null;
+    var lastTxn = null, orphans = [];
     function pushCur() { if (cur) { schemes.push(cur); cur = null; } }
     for (i = 0; i < lines.length; i++) {
       line = lines[i].replace(/\t+/g, '  ');
@@ -261,12 +262,17 @@
       if (!cur) continue;
       if ((m = RE_OPEN.exec(line))) { cur.open = CAS.num(m[1]); cur.closeCalc = cur.open; lastTxn = null; continue; }
       var gotClose = false;
-      if ((m = RE_CLOSE.exec(line))) { cur.close = CAS.num(m[1]); gotClose = true; }
+      if (RE_NOTXN.test(line)) { cur.noTxn = true; lastTxn = null; continue; }
+      if ((m = RE_CLOSE.exec(line))) { cur.close = CAS.num(m[1]); cur._closed = true; gotClose = true; }
       if ((m = RE_NAVON.exec(line))) { cur.navDate = CAS.date(m[1]); cur.nav = CAS.num(m[2]); gotClose = true; }
       if ((m = RE_COST.exec(line))) { cur.cost = CAS.num(m[1]); gotClose = true; }
       if ((m = RE_MKT.exec(line))) { cur.value = CAS.num(m[2]); if (!cur.navDate) cur.navDate = CAS.date(m[1]); gotClose = true; }
       if (gotClose) { lastTxn = null; continue; }
       var tx = CAS.parseTxnLine(line);
+      if (tx && cur._closed) {
+        /* a fund's transactions come before its closing balance line. A transaction line after it belongs to a fund whose heading was not recognised, so it is not filed under this one. */
+        orphans.push({ fund: cur.name, date: tx.date, desc: tx.desc }); lastTxn = null; continue;
+      }
       if (tx) {
         var type = txnType(tx.desc, tx.units, tx.units != null);
         tx.type = type; tx.line = i + 1;
@@ -287,8 +293,9 @@
       }
     }
     pushCur();
+    if (orphans.length) warnings.push(orphans.length + ' transaction line' + (orphans.length === 1 ? '' : 's') + ' came after the closing balance of "' + orphans[0].fund + '" and were not attributed to any fund (first one dated ' + orphans[0].date + '). A fund heading in the statement may not have been recognised, so a fund could be missing from the results. Check the statement.');
     schemes.forEach(function (s) {
-      delete s._lastBal;
+      delete s._lastBal; delete s._closed;
       if (s.close == null) { s.close = r3(s.closeCalc); s.flags.push('closing balance line not found, worked out from the transactions'); }
       s.closeCalc = r3(s.closeCalc);
       if (Math.abs(s.closeCalc - s.close) > 0.0051) s.flags.push('units do not add up: opening ' + s.open + ' plus movements gives ' + s.closeCalc + ' but the statement closes at ' + s.close);
@@ -407,9 +414,9 @@
     lines = (lines || []).filter(function (l) { return typeof l === 'string'; });
     var det = CAS.detect(lines), per = CAS.period(lines), res = { kind: det.kind, source: det.source, period: per, funds: [], securities: [], warnings: [], checks: [] };
     if (det.mfCentral) res.warnings.push('This looks like an MF Central statement. Its layout is different and is not fully supported. If the numbers below look wrong, download the statement from CAMS or KFintech instead.');
-    if (det.kind === 'mf-detailed') { var r = CAS.parseMFDetailed(lines, per); res.funds = r.schemes; }
-    else if (det.kind === 'mf-summary') { var s = CAS.parseMFSummary(lines, per); res.funds = s.schemes; }
-    else if (det.kind === 'demat') { var dm = CAS.parseDemat(lines, per); res.securities = dm.holdings; }
+    if (det.kind === 'mf-detailed') { var r = CAS.parseMFDetailed(lines, per); res.funds = r.schemes; res.warnings = res.warnings.concat(r.warnings || []); }
+    else if (det.kind === 'mf-summary') { var s = CAS.parseMFSummary(lines, per); res.funds = s.schemes; res.warnings = res.warnings.concat(s.warnings || []); }
+    else if (det.kind === 'demat') { var dm = CAS.parseDemat(lines, per); res.securities = dm.holdings; res.warnings = res.warnings.concat(dm.warnings || []); }
     else {
       /* unknown layout: try everything and keep what reconciles */
       var a = CAS.parseMFSummary(lines, per), b = CAS.parseDemat(lines, per);

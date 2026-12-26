@@ -234,11 +234,12 @@
   var RE_NAVON = new RegExp('NAV\\s+on\\s+(' + DATE_TXT + ')\\s*:?\\s*(?:INR|Rs\\.?|₹)?\\s*([\\d,]+(?:\\.\\d+)?)', 'i');
   var RE_COST = /Total\s+Cost\s+Value\s*:?\s*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)/i;
   var RE_MKT = new RegExp('(?:Market|Valuation)\\s+(?:Value\\s+)?on\\s+(' + DATE_TXT + ')\\s*:?\\s*(?:INR|Rs\\.?|₹)?\\s*([\\d,]+(?:\\.\\d+)?)', 'i');
+  var RE_NOTXN = /no\s+transactions?\s+during/i;
   var RE_AMC = /^(.{2,70}?\s+(?:Mutual\s*Fund|MF)|Franklin\s+Templeton\s+Investments?)\s*$/i;
 
   CAS.parseMFDetailed = function (lines, period) {
     var schemes = [], cur = null, folio = null, amc = '', pan = '', warnings = [], i, line, m;
-    var lastTxn = null;
+    var lastTxn = null, orphans = [];
     function pushCur() { if (cur) { schemes.push(cur); cur = null; } }
     for (i = 0; i < lines.length; i++) {
       line = lines[i].replace(/\t+/g, '  ');
@@ -261,12 +262,17 @@
       if (!cur) continue;
       if ((m = RE_OPEN.exec(line))) { cur.open = CAS.num(m[1]); cur.closeCalc = cur.open; lastTxn = null; continue; }
       var gotClose = false;
-      if ((m = RE_CLOSE.exec(line))) { cur.close = CAS.num(m[1]); gotClose = true; }
+      if (RE_NOTXN.test(line)) { cur.noTxn = true; lastTxn = null; continue; }
+      if ((m = RE_CLOSE.exec(line))) { cur.close = CAS.num(m[1]); cur._closed = true; gotClose = true; }
       if ((m = RE_NAVON.exec(line))) { cur.navDate = CAS.date(m[1]); cur.nav = CAS.num(m[2]); gotClose = true; }
       if ((m = RE_COST.exec(line))) { cur.cost = CAS.num(m[1]); gotClose = true; }
       if ((m = RE_MKT.exec(line))) { cur.value = CAS.num(m[2]); if (!cur.navDate) cur.navDate = CAS.date(m[1]); gotClose = true; }
       if (gotClose) { lastTxn = null; continue; }
       var tx = CAS.parseTxnLine(line);
+      if (tx && cur._closed) {
+        /* a fund's transactions come before its closing balance line. A transaction line after it belongs to a fund whose heading was not recognised, so it is not filed under this one. */
+        orphans.push({ fund: cur.name, date: tx.date, desc: tx.desc }); lastTxn = null; continue;
+      }
       if (tx) {
         var type = txnType(tx.desc, tx.units, tx.units != null);
         tx.type = type; tx.line = i + 1;
@@ -287,8 +293,9 @@
       }
     }
     pushCur();
+    if (orphans.length) warnings.push(orphans.length + ' transaction line' + (orphans.length === 1 ? '' : 's') + ' came after the closing balance of "' + orphans[0].fund + '" and were not attributed to any fund (first one dated ' + orphans[0].date + '). A fund heading in the statement may not have been recognised, so a fund could be missing from the results. Check the statement.');
     schemes.forEach(function (s) {
-      delete s._lastBal;
+      delete s._lastBal; delete s._closed;
       if (s.close == null) { s.close = r3(s.closeCalc); s.flags.push('closing balance line not found, worked out from the transactions'); }
       s.closeCalc = r3(s.closeCalc);
       if (Math.abs(s.closeCalc - s.close) > 0.0051) s.flags.push('units do not add up: opening ' + s.open + ' plus movements gives ' + s.closeCalc + ' but the statement closes at ' + s.close);
@@ -407,9 +414,9 @@
     lines = (lines || []).filter(function (l) { return typeof l === 'string'; });
     var det = CAS.detect(lines), per = CAS.period(lines), res = { kind: det.kind, source: det.source, period: per, funds: [], securities: [], warnings: [], checks: [] };
     if (det.mfCentral) res.warnings.push('This looks like an MF Central statement. Its layout is different and is not fully supported. If the numbers below look wrong, download the statement from CAMS or KFintech instead.');
-    if (det.kind === 'mf-detailed') { var r = CAS.parseMFDetailed(lines, per); res.funds = r.schemes; }
-    else if (det.kind === 'mf-summary') { var s = CAS.parseMFSummary(lines, per); res.funds = s.schemes; }
-    else if (det.kind === 'demat') { var dm = CAS.parseDemat(lines, per); res.securities = dm.holdings; }
+    if (det.kind === 'mf-detailed') { var r = CAS.parseMFDetailed(lines, per); res.funds = r.schemes; res.warnings = res.warnings.concat(r.warnings || []); }
+    else if (det.kind === 'mf-summary') { var s = CAS.parseMFSummary(lines, per); res.funds = s.schemes; res.warnings = res.warnings.concat(s.warnings || []); }
+    else if (det.kind === 'demat') { var dm = CAS.parseDemat(lines, per); res.securities = dm.holdings; res.warnings = res.warnings.concat(dm.warnings || []); }
     else {
       /* unknown layout: try everything and keep what reconciles */
       var a = CAS.parseMFSummary(lines, per), b = CAS.parseDemat(lines, per);
@@ -649,10 +656,17 @@
   var SELL = /^(REDEMPTION|SWITCH_OUT)$/;
   var HOLD = /^(SWITCH_IN_MERGER|SWITCH_OUT_MERGER|SEGREGATION)$/;
 
+  /* A fund is used only if its units reconcile: opening plus movements must equal the closing balance printed on the statement. */
+  G.problem = function (f) {
+    var bad = (f.flags || []).filter(function (x) { return /units do not add up|closing balance line not found|unit balance does not follow/.test(x); });
+    if (bad.length) return 'The units for this fund do not add up on the statement (' + bad[0].replace(/^[\d-]+:\s*/, '') + '). Its sales are left out so a wrong figure is not shown. Check it against your statement.';
+    if (f.noTxn && f.txns && f.txns.length) return 'The statement says this fund had no transactions, but some were read for it. They are left out. Check it against your statement.';
+    return '';
+  };
   /* lots and sales for one scheme, over its whole history in the statement */
   G.matchScheme = function (f, group, fyFrom, fyTo) {
     var out = { rows: [], notes: [], unknown: [], sold: 0, ok: true };
-    if (!f.txns || !f.txns.length) { out.ok = false; out.notes.push('No transactions in this statement for this fund, so no sales can be matched.'); return out; }
+    if (!f.txns || !f.txns.length) { out.ok = false; out.lots = f.open > 0.0005 ? [{ date: null, units: f.open, cost: null, left: f.open, opening: true }] : []; return out; }
     var lots = [];
     if (f.open > 0.0005) lots.push({ date: null, units: f.open, cost: null, left: f.open, opening: true });
     var tx = f.txns.map(function (t, i) { t._i = i; return t; }).filter(function (t) { return t.date; });
@@ -741,6 +755,8 @@
     var fy = G.fy(y), res = { fy: fy, rows: [], funds: [], unknown: [], notes: [], buckets: { eqShort: 0, eqLong: 0, slab: 0, othLong: 0 }, sales: 0, proceeds: 0 };
     funds.forEach(function (f, i) {
       var key = f.isin || f.name, group = (groups && groups[key]) || G.groupOf(f.cls, f.eq);
+      var pr = G.problem(f);
+      if (pr) { res.funds.push({ key: key, name: f.name, isin: f.isin, folio: f.folio, group: group, rows: [], unknown: [], notes: [pr], ok: false, blocked: true }); return; }
       var m = G.matchScheme(f, group, fy.from, fy.to);
       var any = m.rows.length || m.unknown.length;
       if (!any && !m.notes.length) return;
@@ -772,7 +788,7 @@
     var R = G.RULES, out = { rows: [], funds: [], buckets: { eqShort: 0, eqLong: 0, slab: 0, othLong: 0 }, unknown: [], asOf: '' };
     funds.forEach(function (f) {
       var key = f.isin || f.name, group = (groups && groups[key]) || G.groupOf(f.cls, f.eq);
-      if (!(f.nav > 0) || !f.navDate || !(f.close > 0.0005)) return;
+      if (!(f.nav > 0) || !f.navDate || !(f.close > 0.0005) || G.problem(f)) return;
       var m = G.matchScheme(f, group, '9999-01-01', '9999-12-31');
       if (!m.lots) return;
       out.asOf = out.asOf < f.navDate ? f.navDate : out.asOf;
@@ -922,6 +938,7 @@
     S.files.forEach(function (f) {
       if (!f.res) return;
       f.res.funds.forEach(function (x) { m.funds.push(x); });
+      (f.res.warnings || []).forEach(function (w) { if (m.warnings.indexOf(w) < 0) m.warnings.push(w); });
       var to = f.res.period && f.res.period.to; if (to && (!m.period.to || to > m.period.to)) m.period.to = to;
       var fr = f.res.period && f.res.period.from; if (fr && (!m.period.from || fr < m.period.from)) m.period.from = fr;
       m.kinds.push(f.res.kind);
@@ -995,11 +1012,16 @@
     if (cur.startsLate) h += '<p class="warnbox"><b>The statement starts after this year began</b> (' + fd(S.res.period.from) + '), so sales earlier in the year are missing.</p>';
     if (cur.endsEarly) h += '<p class="warnbox"><b>The year is not complete in this statement.</b> It ends on ' + fd(S.res.period.to) + ', so these are the gains so far.</p>';
     if (S.res.funds.some(function (f) { return f.open > 0.0005; })) h += '<p class="warnbox"><b>Some funds were already held when the statement begins.</b> Sales of those older units have no known cost and are listed separately, not added to the totals. For a full picture ask for a statement from your first purchase.</p>';
-    if (!C.rows.length && !C.unknown.length) h += '<p>No sales or switches out in ' + esc(C.fy.label) + ' in this statement.</p>';
+    var warns = (S.res.warnings || []).filter(function (w) { return /came after the closing balance|units do not add up/i.test(w); });
+    if (warns.length) h += '<p class="warnbox"><b>Check these before you rely on any figure.</b><br>' + warns.map(esc).join('<br>') + '</p>';
+    if (!C.rows.length && !C.unknown.length) {
+      h += '<p>No sales or switches out in ' + esc(C.fy.label) + ' in this statement.</p>';
+      C.funds.filter(function (f) { return f.blocked; }).forEach(function (f) { h += '<p class="warnbox"><b>' + esc(f.name) + '.</b> ' + esc(f.notes[0]) + '</p>'; });
+    }
     else {
       h += '<div class="cg-tw"><table class="imp-table cg-table"><caption class="sr">Sales in ' + esc(C.fy.label) + ', matched first in first out</caption><thead><tr><th>Fund</th><th>Bought</th><th>Sold</th><th class="n">Units</th><th class="n">Cost</th><th class="n">Sale value</th><th class="n">Gain or loss</th><th>Term</th></tr></thead><tbody>';
       C.funds.forEach(function (f) {
-        h += '<tr class="cg-fh"><td colspan="8"><b>' + esc(f.name) + '</b> <span class="sm">Tax type:</span> ' + grpSel(f) + (f.notes.length ? '<div class="sm">' + f.notes.map(esc).join('<br>') + '</div>' : '') + '</td></tr>';
+        h += '<tr class="cg-fh"><td colspan="8"><b>' + esc(f.name) + '</b> ' + (f.blocked ? '' : '<span class="sm">Tax type:</span> ' + grpSel(f)) + (f.notes.length ? '<div class="sm">' + f.notes.map(esc).join('<br>') + '</div>' : '') + '</td></tr>';
         f.rows.forEach(function (r) {
           h += '<tr><td class="sm">' + (r.grandUsed ? 'Cost uses the 31 Jan 2018 price' : '') + '</td><td>' + fd(r.buyDate) + '</td><td>' + fd(r.sellDate) + '</td><td class="n">' + units(r.units) + '</td><td class="n">' + inr(r.cost) + '</td><td class="n">' + inr(r.proceeds) + '</td><td class="n ' + (r.gain < 0 ? 'neg' : '') + '">' + inr(r.gain) + '</td><td>' + (r.slabOnly ? 'Slab rate' : (r.long ? 'Long term' : 'Short term')) + '</td></tr>';
         });
