@@ -1,11 +1,12 @@
-Import your holdings: what goes where
+Start here, Find box and Import your holdings (this zip includes everything in import1.zip, so upload only this one)
 
-Main folder (all of these):   every .html file, and isin-cat.json
-assets folder:                import.js, pdf.min.js, pdf.worker.min.js, pdfjs-LICENSE.txt, site.css, calc.js
+Main folder:   every .html file (the menu changed on all of them), and isin-cat.json
+assets folder: finder.js, site.css, calc.js, import.js, pdf.min.js, pdf.worker.min.js, pdfjs-LICENSE.txt
 Then hard-refresh with Ctrl+Shift+R.
 
-isin-cat.json is the list of scheme categories and AMFI codes built from AMFI's public NAVAll.txt file.
-It goes stale as new funds launch. build_isin_cat.py rebuilds it, the same way build_funds.py rebuilds fund-list.json.
-If you already refresh fund-list.json with a GitHub action, add this script to the same action.
-
-pdf.js (Mozilla, Apache-2.0) is included unmodified. Its licence text is pdfjs-LICENSE.txt.
+What is new
+- Start here page, and a "Start here" button first in the menu
+- Find box (the magnifier in the menu, or press / on a computer)
+- "What brings you here?" cards on the home page
+- "Tell us what confused you" link in the footer (opens the visitor's own email app)
+- Import your holdings (see import1 notes: build_isin_cat.py rebuilds isin-cat.json, add it to the fund-list refresh action)
