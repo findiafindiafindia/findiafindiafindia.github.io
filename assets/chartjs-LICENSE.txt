@@ -1,0 +1,2 @@
+Chart.js v4.4.1, (c) 2023 Chart.js Contributors, MIT License. https://www.chartjs.org
+The file chart.umd.min.js is the unmodified official bundle.

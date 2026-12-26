@@ -659,9 +659,15 @@
 
   /* ---------- loading pdf.js and the category list only when needed ---------- */
   function loadScript(src) { return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { bad(new Error('Could not load ' + src)); }; document.head.appendChild(s); }); }
+  /* Everything the page needs is fetched as soon as the page opens and kept in memory, so the statement can be read with the internet switched off. */
   function ensurePdf() {
-    if (window.pdfjsLib) { window.pdfjsLib.GlobalWorkerOptions.workerSrc = CFG.worker; return Promise.resolve(); }
-    if (!S.pdfReady) S.pdfReady = loadScript(CFG.pdf).then(function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = CFG.worker; });
+    if (S.pdfReady) return S.pdfReady;
+    S.pdfReady = loadScript(CFG.pdf).then(function () {
+      return fetch(CFG.worker).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(b);   // worker held in memory, no later request
+      }, function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = CFG.worker; });
+    });
+    S.pdfReady.catch(function () { S.pdfReady = null; });   // allow a retry if the first try failed
     return S.pdfReady;
   }
   function ensureLookup() {
@@ -744,7 +750,7 @@
       '<div class="fcf"><label for="imp-pw">PDF password</label><input type="password" id="imp-pw" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Usually your PAN in capitals"><div class="hint">CAMS and KFintech use the password you chose when you asked for the statement. NSDL and CDSL usually use your PAN in capitals. The password is used here and is not saved or sent anywhere.</div></div>' +
       '<div id="imp-files" aria-live="polite"></div>' +
       '<p><button type="button" class="btn" id="imp-read">Read the statement</button> <button type="button" class="btn ghost" id="imp-clear">Clear everything</button></p>' +
-      '<p class="sm" id="imp-msg" role="status"></p></section>' +
+      '<p class="sm" id="imp-msg" role="status"></p><p class="sm" id="imp-ready" role="status">Loading the statement reader…</p></section>' +
       '<div id="imp-out"></div>';
     elDrop = $('#imp-drop'); elFiles = $('#imp-files'); elOut = $('#imp-out');
     var inp = $('#imp-file');
@@ -986,4 +992,10 @@
     else if (f === 'ci') { var c = parseFloat(el.value); r.costInput = c > 0 ? c : 0; edit(id, { costInput: r.costInput }); }
   });
   build();
+  var rd = $('#imp-ready');
+  Promise.all([ensurePdf(), ensureLookup()]).then(function () {
+    if (rd) rd.textContent = 'The reader is loaded in this page. You can switch off your internet now and it will still read your statement.';
+  }, function () {
+    if (rd) rd.textContent = 'The reader could not be loaded. Check your internet connection and reload this page.';
+  });
 })();

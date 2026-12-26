@@ -341,7 +341,8 @@ $("runBtn").addEventListener("click",async()=>{
 });
 
 function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
-function drawChart(id,cfg){ if(charts[id]) charts[id].destroy(); charts[id]=new Chart($(id),cfg); }
+function drawChart(id,cfg){ if(typeof Chart==="undefined") return;   /* numbers still show if the chart library is missing */
+  if(charts[id]) charts[id].destroy(); charts[id]=new Chart($(id),cfg); }
 const retLine=(idx)=>({id:"retLine",afterDatasetsDraw(c){
   if(idx<=0) return; const x=c.scales.x.getPixelForValue(idx), {top,bottom}=c.chartArea, g=c.ctx;
   g.save(); g.strokeStyle=cssVar("--muted"); g.setLineDash([5,4]); g.lineWidth=1.5; g.beginPath(); g.moveTo(x,top); g.lineTo(x,bottom); g.stroke();
@@ -684,8 +685,8 @@ function render(R){
   const H=horizon(p), Y=P.Y, n=main.n, ages=Array.from({length:Y},(_,i)=>p.age+i);
   const tgt=p.target/100, pre=p.retAge>p.age, retIdx=p.retAge-p.age;
   $("results").classList.add("show");
-  Chart.defaults.color=cssVar("--muted"); Chart.defaults.borderColor=cssVar("--line");
-  Chart.defaults.font.family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif";
+  if(typeof Chart!=="undefined"){ Chart.defaults.color=cssVar("--muted"); Chart.defaults.borderColor=cssVar("--line");
+  Chart.defaults.font.family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif"; }
   const lastFunded=Array.from(main.depl,d=>d===-1?Infinity:p.age+d-1);
   const surv=ages.map(a=>lastFunded.filter(x=>x>=a).length/n);
   const succ=main.success;
