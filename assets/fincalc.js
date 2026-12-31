@@ -48,6 +48,23 @@
     return out;
   };
 
+  /* ---------- Regular plan against direct plan ----------
+     p: {mode: 'lump'|'sip', amount, ret (yearly return of the direct plan), gap (extra yearly cost of the regular plan, in percentage points), years, infl}
+     The regular plan earns the same gross return but pays the higher expense ratio, so its yearly return is ret - gap. */
+  FC.regdirect = function (p) {
+    var net = p.ret - p.gap;
+    function one(r, y) { return p.mode === 'sip' ? FC.sip({ monthly: p.amount, ret: r, years: y, stepType: 'none', infl: p.infl }) : FC.lumpsum({ amount: p.amount, ret: r, years: y, infl: p.infl }); }
+    var d = one(p.ret, p.years), g = one(net, p.years), rows = [];
+    for (var i = 0; i < d.rows.length; i++) {
+      var dv = d.rows[i].value, gv = g.rows[i].value, yr = d.rows[i].year;
+      rows.push({ year: yr, direct: dv, regular: gv, loss: dv - gv, lossReal: deflate(dv - gv, p.infl, yr), invested: d.rows[i].invested });
+    }
+    var loss = d.value - g.value;
+    return { direct: d.value, regular: g.value, loss: loss, lossReal: deflate(loss, p.infl, p.years), lossPct: d.value > 0 ? loss / d.value * 100 : 0,
+             invested: d.invested, gainDirect: d.value - d.invested, lossOfGain: (d.value - d.invested) > 0 ? loss / (d.value - d.invested) * 100 : 0, rows: rows, net: net };
+  };
+  FC.regdirectAt = function (p, list) { return list.map(function (y) { var q = FC.regdirect({ mode: p.mode, amount: p.amount, ret: p.ret, gap: p.gap, years: y, infl: p.infl }); return { years: y, direct: q.direct, regular: q.regular, loss: q.loss, lossReal: q.lossReal, lossPct: q.lossPct }; }); };
+
   /* ---------- CAGR ---------- p: {solve: 'cagr'|'final'|'years', initial, final, years, cagr}
      returns {cagr, final, years, initial, abs, doubling, rows} or {error} */
   FC.cagr = function (p) {
@@ -730,6 +747,41 @@
         chart: { type: 'stack', x: r.rows.map(function (x) { return x.year; }), series: [{ name: 'You put in', c: 'a', vals: r.rows.map(function (x) { return x.invested; }) }, { name: 'Growth', c: 'b', vals: r.rows.map(function (x) { return x.value - x.invested; }) }], desc: 'Bars by year: your one-time amount and the growth on it.' },
         table: { head: ['Year', 'Growth so far', 'Value', 'Value in today\'s money'], rows: r.rows.map(function (x) { return [x.year, x.value - x.invested, x.value, x.value / Math.pow(1 + v.infl / 100, x.year)]; }), money: [1, 2, 3] },
         sens: { title: 'If returns are lower or higher', head: ['Yearly return', 'Value after ' + yrs(v.years), 'In today\'s money'], rows: sens }
+      };
+    }
+  };
+
+  /* ================= Regular plan against direct plan ================= */
+  var RD_KINDS = { index: ['an index fund', 0.5], active: ['an actively managed equity fund', 1.0], hybrid: ['a hybrid or multi asset fund', 1.0], debt: ['a debt fund', 0.5] };
+  D.regdirect = {
+    inputs: [
+      sel('mode', 'How do you invest?', 'lump', [['lump', 'One amount, once'], ['sip', 'A monthly SIP']]),
+      money('lumpA', 'Amount you invest once', 1000000, 1000, 1e10, { smin: 50000, smax: 10000000, sstep: 50000, show: function (v) { return v.mode !== 'sip'; } }),
+      money('sipA', 'Monthly SIP', 10000, 100, 1e8, { unit2: 'a month', smin: 1000, smax: 200000, sstep: 1000, show: function (v) { return v.mode === 'sip'; } }),
+      sel('kind', 'Kind of fund', 'active', [['index', 'Index fund, gap about 0.5'], ['active', 'Active equity fund, gap about 1'], ['hybrid', 'Hybrid or multi asset, gap about 1'], ['debt', 'Debt fund, gap about 0.5'], ['custom', 'I will type the gap']], { hint: 'These gaps are examples for illustration, not the figures of any fund. The real gap is the difference between the expense ratios of the regular and direct plans of one scheme. It is printed in the fund\u2019s documents and on AMFI\u2019s website.' }),
+      rate('gap', 'Extra yearly cost of the regular plan', 1, { max: 5, smax: 3, chips: [0.25, 0.5, 1, 1.5], hint: 'In percentage points a year, charged inside the fund.', show: function (v) { return v.kind === 'custom'; } }),
+      rate('ret', 'Yearly return of the direct plan', 12, { chips: [8, 10, 12, 14], hint: 'One steady return, an example and not a forecast. The regular plan gets this minus the extra cost.' }),
+      years('years', 'For how long', 20, 1, 50, { smax: 40 }),
+      rate('infl', 'Yearly inflation (to show today\u2019s value)', 6, { max: 20, chips: [4, 5, 6, 7], smax: 12 })
+    ],
+    run: function (v) {
+      var gap = v.kind === 'custom' ? v.gap : RD_KINDS[v.kind][1], amount = v.mode === 'sip' ? v.sipA : v.lumpA;
+      if (!(v.ret - gap > -50)) return { error: 'The extra cost is larger than the return. Lower the cost or raise the return.' };
+      var P = { mode: v.mode, amount: amount, ret: v.ret, gap: gap, years: v.years, infl: v.infl }, r = FC.regdirect(P);
+      var hz = [5, 10, 15, 20, 25, 30].filter(function (y) { return y <= 50; }), at = FC.regdirectAt(P, hz);
+      var kinds = Object.keys(RD_KINDS).map(function (k) { var q = FC.regdirect({ mode: v.mode, amount: amount, ret: v.ret, gap: RD_KINDS[k][1], years: v.years, infl: v.infl }); return RD_KINDS[k][0] + ' (gap ' + pct(RD_KINDS[k][1], 1) + '): ' + S(q.lossReal); });
+      var put = v.mode === 'sip' ? I(amount) + ' a month' : I(amount) + ' once';
+      return {
+        msg: 'The only difference between the two is a yearly cost of <b>' + pct(gap, 2) + '</b> inside the fund, so the regular plan grows at ' + pct(r.net, 2) + ' where the direct plan grows at ' + pct(v.ret, 2) + '. Over ' + yrs(v.years) + ' that cost takes about <b>' + pct(r.lossOfGain, 0) + ' of the gain</b> the direct plan makes. For the same ' + put + ' and the same return, the loss in today\u2019s money at other typical gaps would be: ' + kinds.join('; ') + '.',
+        cards: [
+          { l: 'Lost to the extra cost', v: S(r.loss), s: pct(r.lossPct, 1) + ' of the direct plan\u2019s final value', main: 1 },
+          { l: 'In today\u2019s money', v: S(r.lossReal), s: 'after ' + pct(v.infl) + ' yearly inflation' },
+          { l: 'Direct plan after ' + yrs(v.years), v: S(r.direct), s: 'from ' + S(r.invested) + ' put in' },
+          { l: 'Regular plan after ' + yrs(v.years), v: S(r.regular), s: 'same money, same gross return' }
+        ],
+        chart: { type: 'lines', x: r.rows.map(function (x) { return x.year; }), series: [{ name: 'Direct plan', c: 'a', vals: r.rows.map(function (x) { return x.direct; }) }, { name: 'Regular plan', c: 'b', vals: r.rows.map(function (x) { return x.regular; }) }], desc: 'The value of the same money year by year in a direct plan and in a regular plan with the extra cost taken off. The space between the two lines is what the extra cost takes.' },
+        table: { head: ['Year', 'Direct plan', 'Regular plan', 'Lost to the extra cost', 'Lost, in today\u2019s money'], rows: r.rows.map(function (x) { return [x.year, x.direct, x.regular, x.loss, x.lossReal]; }), money: [1, 2, 3, 4] },
+        sens: { title: 'The loss after different numbers of years (same amount, same gap)', head: ['Years', 'Direct plan', 'Regular plan', 'Lost', 'Lost, in today\u2019s money'], rows: at.map(function (x) { return [x.years + ' years', S(x.direct), S(x.regular), S(x.loss), S(x.lossReal)]; }) }
       };
     }
   };
