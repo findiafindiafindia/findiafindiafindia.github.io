@@ -57,13 +57,13 @@
     var d = one(p.ret, p.years), g = one(net, p.years), rows = [];
     for (var i = 0; i < d.rows.length; i++) {
       var dv = d.rows[i].value, gv = g.rows[i].value, yr = d.rows[i].year;
-      rows.push({ year: yr, direct: dv, regular: gv, loss: dv - gv, lossReal: deflate(dv - gv, p.infl, yr), invested: d.rows[i].invested });
+      rows.push({ year: yr, direct: dv, regular: gv, loss: dv - gv, directReal: deflate(dv, p.infl, yr), regularReal: deflate(gv, p.infl, yr), lossReal: deflate(dv - gv, p.infl, yr), invested: d.rows[i].invested });
     }
     var loss = d.value - g.value;
-    return { direct: d.value, regular: g.value, loss: loss, lossReal: deflate(loss, p.infl, p.years), lossPct: d.value > 0 ? loss / d.value * 100 : 0,
+    return { direct: d.value, regular: g.value, directReal: deflate(d.value, p.infl, p.years), regularReal: deflate(g.value, p.infl, p.years), loss: loss, lossReal: deflate(loss, p.infl, p.years), lossPct: d.value > 0 ? loss / d.value * 100 : 0,
              invested: d.invested, gainDirect: d.value - d.invested, lossOfGain: (d.value - d.invested) > 0 ? loss / (d.value - d.invested) * 100 : 0, rows: rows, net: net };
   };
-  FC.regdirectAt = function (p, list) { return list.map(function (y) { var q = FC.regdirect({ mode: p.mode, amount: p.amount, ret: p.ret, gap: p.gap, years: y, infl: p.infl }); return { years: y, direct: q.direct, regular: q.regular, loss: q.loss, lossReal: q.lossReal, lossPct: q.lossPct }; }); };
+  FC.regdirectAt = function (p, list) { return list.map(function (y) { var q = FC.regdirect({ mode: p.mode, amount: p.amount, ret: p.ret, gap: p.gap, years: y, infl: p.infl }); return { years: y, direct: q.direct, regular: q.regular, directReal: q.directReal, regularReal: q.regularReal, loss: q.loss, lossReal: q.lossReal, lossPct: q.lossPct }; }); };
 
   /* ---------- CAGR ---------- p: {solve: 'cagr'|'final'|'years', initial, final, years, cagr}
      returns {cagr, final, years, initial, abs, doubling, rows} or {error} */
@@ -772,16 +772,19 @@
       var kinds = Object.keys(RD_KINDS).map(function (k) { var q = FC.regdirect({ mode: v.mode, amount: amount, ret: v.ret, gap: RD_KINDS[k][1], years: v.years, infl: v.infl }); return RD_KINDS[k][0] + ' (gap ' + pct(RD_KINDS[k][1], 1) + '): ' + S(q.lossReal); });
       var put = v.mode === 'sip' ? I(amount) + ' a month' : I(amount) + ' once';
       return {
-        msg: 'The only difference between the two is a yearly cost of <b>' + pct(gap, 2) + '</b> inside the fund, so the regular plan grows at ' + pct(r.net, 2) + ' where the direct plan grows at ' + pct(v.ret, 2) + '. Over ' + yrs(v.years) + ' that cost takes about <b>' + pct(r.lossOfGain, 0) + ' of the gain</b> the direct plan makes. For the same ' + put + ' and the same return, the loss in today\u2019s money at other typical gaps would be: ' + kinds.join('; ') + '.',
+        msg: '<b>Today\u2019s money</b> means a future amount with ' + pct(v.infl) + ' a year of inflation taken off, so it shows what the amount could buy at today\u2019s prices. It is how to judge a figure that is ' + yrs(v.years) + ' away. Every future value below has its today\u2019s money figure next to it.<br><br>The only difference between the two is a yearly cost of <b>' + pct(gap, 2) + '</b> inside the fund, so the regular plan grows at ' + pct(r.net, 2) + ' where the direct plan grows at ' + pct(v.ret, 2) + '. Over ' + yrs(v.years) + ' that cost takes about <b>' + pct(r.lossOfGain, 0) + ' of the gain</b> the direct plan makes. For the same ' + put + ' and the same return, the loss in today\u2019s money at other typical gaps would be: ' + kinds.join('; ') + '.',
         cards: [
-          { l: 'Lost to the extra cost', v: S(r.loss), s: pct(r.lossPct, 1) + ' of the direct plan\u2019s final value', main: 1 },
-          { l: 'In today\u2019s money', v: S(r.lossReal), s: 'after ' + pct(v.infl) + ' yearly inflation' },
-          { l: 'Direct plan after ' + yrs(v.years), v: S(r.direct), s: 'from ' + S(r.invested) + ' put in' },
-          { l: 'Regular plan after ' + yrs(v.years), v: S(r.regular), s: 'same money, same gross return' }
+          { l: 'Lost to the extra cost, in ' + yrs(v.years) + '\u2019 time', v: S(r.loss), s: pct(r.lossPct, 1) + ' of the direct plan\u2019s final value. In today\u2019s money: ' + S(r.lossReal), main: 1 },
+          { l: 'The same loss in today\u2019s money', v: S(r.lossReal), s: 'what it could buy at today\u2019s prices, with ' + pct(v.infl) + ' yearly inflation taken off' },
+          { l: 'Direct plan after ' + yrs(v.years), v: S(r.direct), s: 'in today\u2019s money: ' + S(r.directReal) + '. From ' + S(r.invested) + ' put in' },
+          { l: 'Regular plan after ' + yrs(v.years), v: S(r.regular), s: 'in today\u2019s money: ' + S(r.regularReal) + '. Same money, same gross return' }
         ],
         chart: { type: 'lines', x: r.rows.map(function (x) { return x.year; }), series: [{ name: 'Direct plan', c: 'a', vals: r.rows.map(function (x) { return x.direct; }) }, { name: 'Regular plan', c: 'b', vals: r.rows.map(function (x) { return x.regular; }) }], desc: 'The value of the same money year by year in a direct plan and in a regular plan with the extra cost taken off. The space between the two lines is what the extra cost takes.' },
-        table: { head: ['Year', 'Direct plan', 'Regular plan', 'Lost to the extra cost', 'Lost, in today\u2019s money'], rows: r.rows.map(function (x) { return [x.year, x.direct, x.regular, x.loss, x.lossReal]; }), money: [1, 2, 3, 4] },
-        sens: { title: 'The loss after different numbers of years (same amount, same gap)', head: ['Years', 'Direct plan', 'Regular plan', 'Lost', 'Lost, in today\u2019s money'], rows: at.map(function (x) { return [x.years + ' years', S(x.direct), S(x.regular), S(x.loss), S(x.lossReal)]; }) }
+        table: { head: ['Year', 'Direct plan', 'Regular plan', 'Lost', 'Direct, today\u2019s money', 'Regular, today\u2019s money', 'Lost, today\u2019s money'], rows: r.rows.map(function (x) { return [x.year, x.direct, x.regular, x.loss, x.directReal, x.regularReal, x.lossReal]; }), money: [1, 2, 3, 4, 5, 6] },
+        sens: [
+          { title: 'After 5 to 30 years, in the rupees of that year', head: ['Years', 'Direct plan', 'Regular plan', 'Lost'], rows: at.map(function (x) { return [x.years + ' years', S(x.direct), S(x.regular), S(x.loss)]; }) },
+          { title: 'The same figures in today\u2019s money (' + pct(v.infl) + ' yearly inflation taken off)', head: ['Years', 'Direct plan', 'Regular plan', 'Lost'], rows: at.map(function (x) { return [x.years + ' years', S(x.directReal), S(x.regularReal), S(x.lossReal)]; }) }
+        ]
       };
     }
   };
